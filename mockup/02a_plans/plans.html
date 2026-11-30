@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Time Budget Plans v8</title>
+<title>Time Budget Plans v9</title>
 <!--
   Plans mockup v2 (step 02a_plans_design, 2026-11-12). New in v2 (Samuel's feedback on v1):
   calendar dates = always fixed start + planned length; day types (weekday / weekend, weekend can become Work) + themes;
@@ -321,7 +321,8 @@ h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
   </div>
 
   <div class="notes">
-    <h2>New in Plans v8</h2>
+    <h2>New in Plans v9</h2><ul><li><b>Repeats</b> row in every block editor: only this day · every week · every other week · custom (every X days / weeks / months). Same wording as the Yes-check screen (08); mockup only, nothing is repeated on the other days yet.</li></ul>
+    <h2>Plans v8</h2>
     <ul>
       <li><b>Delete a block with −:</b> on a 15-min block, one more − shows <b>"0 min · delete Chores?"</b> over the row: <b>Delete</b> (warm red) or <b>Keep 15 min</b>. Tapping anywhere else also keeps it. Works in Day and Templates. Calendar dates have no −, so they can't be deleted this way.</li>
       <li><b>Undo for delete:</b> after a delete the bottom message says "Chores deleted (not saved yet)" with an <b>Undo</b> button for 7 seconds. It puts the block back in the same place. After that, "Undo changes" in the bar still takes back everything since the last Plan done.</li>
@@ -507,7 +508,7 @@ function tileArt(tid) {
 
 // ================= Plans v2 =================
 const TEXT_TILES = {};
-const TITLE = { a09: 'Work', a08: 'Commute', a05: 'Chores', a06: 'Food', a01: 'Family', a02: 'Friends', a04: 'Hobby', a03: 'Chill' };
+const TITLE = { a09: 'Work', a08: 'Commute', a05: 'Chores', a06: 'Food', a01: 'Family', a02: 'Friends', a04: 'Hobby', a03: 'Self Care' };
 const TINT = { a09: '#7E9BB6', a08: '#4FA3A0', a05: '#C9A98A', a06: '#E0A25A', a01: '#C77FA3', a02: '#D88A72', a04: '#9C88CC', a03: '#E0B45F' };
 const ALL8 = ['a09', 'a08', 'a05', 'a06', 'a01', 'a02', 'a04', 'a03'];
 const DETAIL = {
@@ -550,7 +551,7 @@ const EV_FIRST = { 11: [{ k: 'a09', d: 'Client call', start: 600, dur: 60 }], 12
 const EV_NEW = { 14: [{ k: 'a02', d: 'Birthday party', start: 900, dur: 180 }], 20: [{ k: 'a08', d: 'Car service', start: 480, dur: 60 }] };
 const DONE_F = { a09: 1.08, a08: 1.3, a05: .7, a06: 1, a01: .85, a02: .6, a04: 1.5, a03: 1.2 };
 const GOALS = { a09: ['about', 150], a05: ['min', 25], a01: ['min', 40], a02: ['min', 12], a04: ['min', 30], a03: ['max', 95] };
-const RW = { a09: 'Work logged.', a08: 'Commute logged.', a05: 'Chores logged.', a06: 'Food logged. Mmm.', a01: 'Family time logged.', a02: 'Friend time logged.', a04: 'Hobby time logged. Protect it.', a03: 'Chilling logged. No guilt.' };
+const RW = { a09: 'Work logged.', a08: 'Commute logged.', a05: 'Chores logged.', a06: 'Food logged. Mmm.', a01: 'Family time logged.', a02: 'Friend time logged.', a04: 'Hobby time logged. Protect it.', a03: 'Self Care logged. No guilt.' };
 const NOTES = {
   evening: 'A: you plan tomorrow right after the evening checkout. Press "Play this moment" to see it.',
   before: 'B: in the morning the tap screen asks first; the timer starts only after you said yes, adjusted, or skipped.',
@@ -754,7 +755,7 @@ function renderBlocks(p, L, ctx) {
     ${isTheme ? `<span class="muted small">${fmtT(p.wake)}</span>` : `<span class="stepper"><button type="button" data-wake="-15" aria-label="15 min earlier">−</button><span>${fmtT(p.wake)}</span><button type="button" data-wake="15" aria-label="15 min later">+</button></span>`}</div>
     ${isTheme ? '' : `<button type="button" class="linkbtn${linked ? ' on' : ''}" data-link="1">${linked ? `🔗 linked: moving wake-up or bedtime moves both (awake ${fmtD(p.bed - p.wake)}, sleep ${fmtD(1440 - (p.bed - p.wake))})` : '⛓️‍💥 not linked: wake-up and bedtime move separately'}</button>`}`;
   L.segs.forEach(r => {
-    if (r.gap != null) { h += `<div class="gaprow">${fmtT(r.at)}–${fmtT(r.at + r.gap)} · ${fmtD(r.gap)} ${isTheme && r.tail ? 'left over → becomes Chill on the day' : 'unplanned'}</div>`; return; }
+    if (r.gap != null) { h += `<div class="gaprow">${fmtT(r.at)}–${fmtT(r.at + r.gap)} · ${fmtD(r.gap)} ${isTheme && r.tail ? 'left over → becomes Self Care on the day' : 'unplanned'}</div>`; return; }
     const x = p.blocks[r.i], on = sel === r.i;
     const tags = (x.isNew ? '<span class="tag new">new · approve</span>' : '') + (x.changed ? '<span class="tag chg">changed · goes to calendar with Plan done</span>' : '') + (x.pendingAdd ? '<span class="tag chg">added · goes to calendar with Plan done</span>' : '') + (x.cal ? `<span class="tag cal">${x.mine ? 'in calendar (from app)' : 'calendar'}</span>` : '') + (x.pin != null && !x.cal ? '<span class="tag pin">fixed time</span>' : '') + (x.focus ? '<span class="tag focus">focus</span>' : '') + (x.ess ? '<span class="tag ess">always-do</span>' : '') + (x.fill ? '<span class="tag ess">leftover</span>' : '');
     const handle = x.pin != null ? `<span class="drag fixed" title="fixed: order cannot change" aria-label="fixed">📌</span>` : `<button type="button" class="drag" data-drag="${r.i}" aria-label="drag to reorder ${btitle(x)}" title="drag to reorder">⠿</button>`;
@@ -772,6 +773,13 @@ function renderBlocks(p, L, ctx) {
     ${isTheme ? `<span class="muted small">${fmtT(p.bed)}</span>` : `<span class="stepper"><button type="button" data-bed="-15" aria-label="15 min earlier">−</button><span>${fmtT(p.bed)}</span><button type="button" data-bed="15" aria-label="15 min later">+</button></span>`}</div>`;
   return h;
 }
+function repRow(x) {   // v9: how often this block comes back (matches the Yes-check screen, 08)
+  const m = x.rep || 'once', n = x.repN || 3, u = x.repU || 'weeks';
+  const C = [['once', 'only this day'], ['week', 'every week'], ['other', 'every other week'], ['custom', 'custom…']];
+  return `<div class="sec">Repeats</div><div class="chips">${C.map(c => `<button type="button" class="chip${m === c[0] ? ' on' : ''}" data-rep="${c[0]}">${c[1]}</button>`).join('')}
+    ${m === 'custom' ? `<span class="small">every</span><span class="stepper"><button type="button" data-repn="-1" aria-label="one less">−</button><span>${n}</span><button type="button" data-repn="1" aria-label="one more">+</button></span>${['days', 'weeks', 'months'].map(w => `<button type="button" class="chip${u === w ? ' on' : ''}" data-repu="${w}">${w}</button>`).join('')}` : ''}</div>
+    ${m !== 'once' ? `<div class="small muted">Comes back ${m === 'week' ? 'every week' : m === 'other' ? 'every other week' : 'every ' + n + ' ' + u} on this weekday. In Goals it counts as the weekly average.</div>` : ''}`;
+}
 function editor(x, r, ctx) {
   if (x.cal) {
     const ed = calEdit === r.i;
@@ -780,6 +788,7 @@ function editor(x, r, ctx) {
       ${ed ? `<div class="chips" style="margin-top:8px"><span class="small">Start</span><span class="stepper"><button type="button" data-cpin="-15" aria-label="15 min earlier">−</button><span>${fmtT(x.pin)}</span><button type="button" data-cpin="15" aria-label="15 min later">+</button></span>
           <span class="small">Length</span><span class="stepper"><button type="button" data-cdur="-15" aria-label="15 min shorter">−</button><span>${fmtD(x.dur)}</span><button type="button" data-cdur="15" aria-label="15 min longer">+</button></span></div>
         <div class="chips" style="margin-top:8px"><button type="button" class="btn primary" data-cpush="1">Done changing</button><span class="small muted">sent to your calendar with Plan done</span></div>` : ''}
+      ${repRow(x)}
       <div class="nextrow" style="justify-content:flex-start;margin-top:6px">${$('sync').value === 'off' ? '<span class="small muted">Calendar sync is off (Settings).</span>' : ed ? '' : `<button type="button" class="textlink" data-cedit="${r.i}">change</button>`}<button type="button" class="textlink" data-sel="${r.i}">done</button></div></div>`;
   }
   return `<div class="editor">
@@ -792,6 +801,7 @@ function editor(x, r, ctx) {
       ${x.pin != null ? `<span class="stepper"><button type="button" data-pinm="-15" aria-label="15 min earlier">−</button><span>${fmtT(x.pin)}</span><button type="button" data-pinm="15" aria-label="15 min later">+</button></span>` : ''}</div>
     ${x.pin != null && ctx === 'day' && $('sync').value !== 'off' ? `<div class="chips" style="margin-top:6px"><button type="button" class="btn" data-tocal="1">+ Add to calendar</button><span class="small muted">optional: e.g. not if you only sometimes pick them up</span></div>` : ''}
     ${ctx === 'tpl' && TPLS[selTpl].kind === 'theme' ? `<div class="chips" style="margin-top:6px"><button type="button" class="chip${x.focus ? ' on' : ''}" data-focus="1">counts as this theme's focus</button></div>` : ''}
+    ${repRow(x)}
     <div class="rule">Still on ${TITLE[x.k]} after ${fmtT(r.end)} without tapping "next"? The extra time is <b>overtime</b> and waits in the evening checkout.${x.ess ? ' Always-do item (from Empty): stays on every themed day.' : ''}</div>
     <div class="nextrow" style="justify-content:flex-start;margin-top:8px"><button type="button" class="textlink" data-mv="-1">↑ move up</button><button type="button" class="textlink" data-mv="1">↓ move down</button><button type="button" class="textlink" data-del="1">delete</button><button type="button" class="textlink" data-sel="${r.i}">done</button></div>
   </div>`;
@@ -1140,6 +1150,9 @@ document.addEventListener('click', ev => {
     p.blocks[i].dur = Math.max(15, p.blocks[i].dur + d); touched(); render(); return; }
   if ((e = q('[data-sel]'))) { const i = +e.dataset.sel; sel = sel === i ? -1 : i; calEdit = -1; adding = false; render(); return; }
   if ((e = q('[data-setk]'))) { p.blocks[sel].k = e.dataset.setk; p.blocks[sel].d = null; touched(); render(); return; }
+  if ((e = q('[data-rep]'))) { p.blocks[sel].rep = e.dataset.rep; touched(); render(); return; }
+  if ((e = q('[data-repn]'))) { const b = p.blocks[sel]; b.repN = Math.max(1, (b.repN || 3) + +e.dataset.repn); touched(); render(); return; }
+  if ((e = q('[data-repu]'))) { p.blocks[sel].repU = e.dataset.repu; touched(); render(); return; }
   if ((e = q('[data-setd]'))) { p.blocks[sel].d = e.dataset.setd || null; touched(); render(); return; }
   if ((e = q('[data-pin]'))) {
     const x = p.blocks[sel];

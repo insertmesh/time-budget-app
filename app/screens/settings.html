@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Time Budget Settings</title>
+<script src="../data/time24.js"></script>
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
 <script src="settings.logic.js"></script>
@@ -98,7 +99,7 @@ button { cursor: pointer; }
 .opt .d { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .def { font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; margin-left: auto; }
 
-input[type="time"] { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; background: var(--surface); }
+input[data-t24] { width: 5em; text-align: center; font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; background: var(--surface); }
 select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; background: var(--surface); }
 
 /* tile preview (felt Chill tile from ../v6/assets) */
@@ -236,14 +237,14 @@ body { padding: 0; }
     <div class="sec" id="s-day"><h2>Day &amp; sleep</h2><button class="textlink small" type="button" data-reset="day">reset section</button></div>
     <div class="card">
       <div class="row" data-key="wake">
-        <div class="top"><span class="name">Wake-up<span class="dot"></span></span><input type="time" data-time="wake"></div>
+        <div class="top"><span class="name">Wake-up<span class="dot"></span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="wake"></div>
       </div>
       <div class="row" data-key="bed">
-        <div class="top"><span class="name">Bedtime<span class="dot"></span></span><input type="time" data-time="bed"></div>
+        <div class="top"><span class="name">Bedtime<span class="dot"></span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="bed"></div>
         <div class="hint">At bedtime the Sleep tile comes up with its bar.</div>
       </div>
       <div class="row" data-key="daystart">
-        <div class="top"><span class="name">New day starts at<span class="dot"></span></span><input type="time" data-time="daystart"></div>
+        <div class="top"><span class="name">New day starts at<span class="dot"></span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="daystart"></div>
         <div class="hint">Staying up past midnight still counts as the evening before. Morning steps start at the first open after this time.</div>
       </div>
       <div class="row" data-key="planahead">
@@ -257,15 +258,15 @@ body { padding: 0; }
       </div>
     </div>
 
-    <div class="sec"><h2 style="font-size:16px">Untapped time</h2></div>
+    <div class="sec"><h2 style="font-size:16px">Gaps without a tap</h2></div>
     <div class="card">
       <div class="row" data-key="untap">
         <div class="hint" style="margin-top:0">What the app logs while <b>no activity is running</b> (the Stuck "?" tile is showing and you haven't tapped yet).<br>
           Example: you tapped <b>Work</b> at 11:30, stopped tapping at 11:50, tapped <b>Hobby</b> at 12:40. The plan said <b>Lunch 12:00–12:30</b>.</div>
         <div class="opts" data-opts="untap">
-          <button class="opt" type="button" data-v="A"><span class="t"><span class="radio"></span>A · Strict</span><span class="d">Every untapped minute is logged as "Untapped". You assign it in the evening checkout. Most honest, most checkout work.</span></button>
-          <button class="opt" type="button" data-v="B"><span class="t"><span class="radio"></span>B · Short gaps vanish</span><span class="d">Gaps shorter than a limit go to the next (or previous) activity. Longer gaps = untapped, assigned in the checkout.</span></button>
-          <button class="opt" type="button" data-v="C"><span class="t"><span class="radio"></span>C · Plan fills in<span class="def">default</span></span><span class="d">"Too lazy to tap?" Untapped time is logged as what the plan said, marked "from plan". The checkout shows these as already approved, with one tap for "wrong". Where nothing was planned it stays untapped.</span></button>
+          <button class="opt" type="button" data-v="A"><span class="t"><span class="radio"></span>A · Strict</span><span class="d">Every gap stays unplanned time. You assign it in the evening checkout. Most honest, most checkout work.</span></button>
+          <button class="opt" type="button" data-v="B"><span class="t"><span class="radio"></span>B · Short gaps vanish</span><span class="d">Gaps shorter than a limit go to the next (or previous) activity. Longer gaps = unplanned time, assigned in the checkout.</span></button>
+          <button class="opt" type="button" data-v="C"><span class="t"><span class="radio"></span>C · Plan fills in<span class="def">default</span></span><span class="d">"Too lazy to tap?" A gap is logged as what the plan said, marked "from plan". The checkout shows these as already approved, with one tap for "wrong". Where nothing was planned it stays unplanned. Time the missed-tap rule already logged as unplanned is never filled.</span></button>
         </div>
         <div class="sub" id="untapB" hidden>
           <div class="top" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small"><b>Gaps shorter than</b></span>
@@ -277,20 +278,19 @@ body { padding: 0; }
       </div>
     </div>
 
-    <!-- v3 (04j_missed_tap, 2026-11-26): a tile that keeps running because you forgot to tap -->
+    <!-- 04k_missed_tap_build (2026-11-30, design 02m). Stored values: A = Autopilot, BC = Ask me; an old "both" counts as Ask me. -->
     <div class="sec"><h2 style="font-size:16px">When I forget to tap</h2></div>
     <div class="card">
       <div class="row" data-key="forget">
-        <div class="hint" style="margin-top:0">A tile keeps running long after its planned time (e.g. Commute still runs at lunch). What should the app do?</div>
+        <div class="hint" style="margin-top:0">A tile should have ended and you did not tap: its planned end, 4 hours without a plan, or your wake-up time for Sleep.</div>
         <div class="opts" data-opts="forget">
-          <button class="opt" type="button" data-v="A"><span class="t"><span class="radio"></span>Only switch on its own</span><span class="d">A few minutes past the planned end, the next planned tile starts by itself, counted from the planned end. Marked "auto", one tap to undo.</span></button>
-          <button class="opt" type="button" data-v="BC"><span class="t"><span class="radio"></span>Only ask me</span><span class="d">Nothing switches. The tap screen shows the overtime with three choices: Revert to planned time · Split · Continue.</span></button>
-          <button class="opt" type="button" data-v="both"><span class="t"><span class="radio"></span>Both<span class="def">default</span></span><span class="d">The choices show as soon as the tile runs over. If you don't answer, it switches on its own.</span></button>
+          <button class="opt" type="button" data-v="BC"><span class="t"><span class="radio"></span>Ask me<span class="def">default</span></span><span class="d">The ? tile takes over as unplanned time. You change it only if you want.</span></button>
+          <button class="opt" type="button" data-v="A"><span class="t"><span class="radio"></span>Autopilot</span><span class="d">On days with a plan the tiles follow it on their own. After 8 hours awake without a tap, it is unplanned time.</span></button>
         </div>
         <div class="sub" id="forgetA">
-          <div class="top" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small"><b>Switch after</b></span>
+          <div class="top" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small"><b>Take over after</b></span>
             <span class="seg" data-seg="forget_min"><button type="button" data-v="5">5 min</button><button type="button" data-v="10">10 min</button><button type="button" data-v="15">15 min</button><button type="button" data-v="20">20 min</button><button type="button" data-v="30">30 min</button></span></div>
-          <div class="hint">past the planned end. "Correct" on the tap screen fixes any tap right away.</div>
+          <div class="hint">past the moment the tile should have ended. The time counts from that moment.</div>
         </div>
       </div>
     </div>
@@ -456,7 +456,7 @@ const DEF = {
   bar_suggest: '120', bar_morning: '60', bar_first: '180', bar_bed: '300',
   wake: '07:00', bed: '22:30', daystart: '04:00', planahead: 'before',
   untap: 'C', gap: '10', gapto: 'next',
-  forget: 'both', forget_min: '10',   // v3 (04j): when I forget to tap
+  forget: 'BC', forget_min: '10',     // 04k: when I forget to tap (BC = Ask me, A = Autopilot)
   autofix: 'auto', chains: true, chainwhen: 'unplanned',
   selfcare: 'log', toilet: false, bath: 'chill',
   comments: true, sounds: false, snd_good: true, snd_neutral: true, snd_bad: false, pack: 'felt', theme: 'felt', plain: false,
@@ -481,7 +481,7 @@ $('alerts').innerHTML = ALERTS.map(([k, n, h]) => `<div class="row" data-key="${
   <div class="hint">${h}</div>
   <div class="ctl" data-show="${k}_on">
     <span class="seg" data-seg="${k}_type">${TYPES.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</span>
-    ${k === 'al_check' ? `<input type="time" data-time="al_check_t" style="margin-left:6px">` : ''}
+    ${k === 'al_check' ? `<input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="al_check_t" style="margin-left:6px">` : ''}
     ${k === 'al_next' ? `<div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="small"><b>When</b></span><span class="seg" data-seg="al_next_lead"><button type="button" data-v="0">at the change</button><button type="button" data-v="5">5 min before</button><button type="button" data-v="10">10 min before</button></span></div>
       <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px"><span class="small"><b>For</b></span><span class="seg" data-seg="al_next_which"><button type="button" data-v="all">all planned blocks</button><button type="button" data-v="fixed">only fixed times</button></span></div>` : ''}
   </div></div>`).join('') +
@@ -505,7 +505,7 @@ let S = { ...DEF };
 // 04h: real values (type setting, id = key; DATA_MODEL §5). Saved on every change; synced by 04f.
 TBDefaults.ensure(TBData);
 let saved = {};
-function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(k, DEF[k]); saved[k] = S[k]; }); }
+function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(k, DEF[k]); if (k === 'forget' && S[k] !== 'A') S[k] = 'BC'; saved[k] = S[k]; }); }
 function saveSettings() { Object.keys(DEF).forEach(k => { if (!eq(S[k], saved[k])) { TBData.setSetting(k, S[k]); saved[k] = S[k]; } }); }
 function owned() { const o = new Set(['felt']); TBData.list('reward_unlock').forEach(r => { if (r.kind === 'theme') o.add(r.id.replace(/^theme_/, '')); }); return o; }
 loadSettings();
@@ -558,11 +558,11 @@ function timeline() {
       cap = `The 50 min gap is shorter than ${fmt(lim * 60)}, so it goes to the ${S.gapto === 'next' ? 'next activity (Hobby)' : 'previous activity (Work)'}. Nothing to assign.`;
     } else {
       lane = seg('work', 20, 'Work') + seg('untap', 50, 'Untapped 50 min') + seg('hobby', 10, 'Hobby');
-      cap = `50 min is longer than ${fmt(lim * 60)} → untapped, assigned in the checkout. A gap of 8 min would go to the ${S.gapto === 'next' ? 'next' : 'previous'} activity.`;
+      cap = `50 min is longer than ${fmt(lim * 60)} → unplanned time, assigned in the checkout. A gap of 8 min would go to the ${S.gapto === 'next' ? 'next' : 'previous'} activity.`;
     }
   } else {
     lane = seg('work', 20, 'Work') + seg('untap', 10, '10') + seg('lunch fromplan', 30, 'Lunch · from plan') + seg('untap', 10, '10') + seg('hobby', 10, 'Hobby');
-    cap = 'Lunch 12:00–12:30 is logged from the plan (pre-approved, tap "wrong" in the checkout to change it). The 2 × 10 min around it had no plan → untapped.';
+    cap = 'Lunch 12:00–12:30 is logged from the plan (pre-approved, tap "wrong" in the checkout to change it). The 2 × 10 min around it had no plan → unplanned.';
   }
   $('tl').innerHTML = plan + `<div class="lane">${lane}</div><div class="ticks"><span>11:30</span><span>11:50</span><span>12:10</span><span>12:30</span><span>12:50</span></div><div class="cap">${cap}</div>`;
 }
@@ -584,7 +584,6 @@ function render() {
 
   // sub panels
   $('untapB').hidden = S.untap !== 'B';
-  $('forgetA').hidden = S.forget === 'BC';
   $('chainsSub').hidden = !S.chains;
   $('selfcareSub').hidden = S.selfcare !== 'log';
   $('soundsSub').hidden = !S.sounds;

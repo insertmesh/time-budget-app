@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Time Budget · Progress &amp; Rewards</title>
+<!--
+  Progress + Rewards + Guess your week (step 04h3, 2026-11-29).
+  Look + flow = mockup\02d_rewards\rewards.html v3.
+  Logic = rewards.logic.js (tests\rewards.test.js) + checkin.logic.js + plans.logic.js.
+  Data = TBData (entries, checkin, reward_event, reward_unlock, treat, treat_slot, guess, category, subcategory, goal, day, template, calendar_date).
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
+<link rel="stylesheet" href="rewards.css">
+<script src="../data/store.js"></script><script src="../data/defaults.js"></script>
+<script src="checkin.logic.js"></script><script src="plans.logic.js"></script>
+<script src="rewards.logic.js"></script><script src="rewards.fx.js"></script>
+</head>
+<body>
+<div class="phone" id="phone" data-skin="felt">
+  <div class="page" id="page"></div>
+  <nav class="tabs" id="tabs">
+    <button type="button" data-tab="checkin" aria-pressed="false"><span class="ic">✓</span>Checkout</button>
+    <button type="button" data-tab="progress" aria-pressed="false"><span class="ic">▦</span>Progress</button>
+    <button type="button" data-tab="rewards" aria-pressed="false"><span class="ic">★</span>Rewards</button>
+  </nav>
+</div>
+<script>
+'use strict';
+TBDefaults.ensure(TBData);
+const C = TBCheckin, P = TBPlansLogic, R = TBRewards, FX = TBFX, esc = FX.esc;
+const $ = id => document.getElementById(id);
+const page = $('page'), phone = $('phone');
+FX.init(phone, page);
+
+const THEME_CATS = ['work', 'food', 'family', 'chill'];
+const THEME_IMG = (t, c) => `../../mockup/02d_rewards/assets/themes/${t}_${c}.png`;
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MAXH = 50;
+const WEEK_BONUS = 15;
+
+let tab = 'progress';
+let gen = 0;
+let game = null;       // { ws, cats, g, phase, back, paid }
+let addingTreat = false;
+
+const set = (k, d) => TBData.setting(k, d);
+const cut = () => C.hmMin(set('daystart', '04:00'));
+const todayKey = () => C.dayKey(Date.now(), cut());
+const fmtMin = m => (m >= 60 ? Math.floor(m / 60) + ' h ' : '') + (m % 60 ? m % 60 + ' min' : '').trim() || '0 min';
+const minHm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(Math.round(m) % 60).padStart(2, '0');
+
+function loadState() {
+  const now = Date.now();
+  const today = todayKey();
+  const entries = TBData.entries();
+  const checkins = TBData.list('checkin');
+  const events = TBData.list('reward_event');
+  const unlocks = TBData.list('reward_unlock');
+  const treats = ensureTreats();
+  const slots = TBData.list('treat_slot');
+  const guesses = TBData.list('guess');
+  const cats = TBData.list('category');
+  const subs = TBData.list('subcategory');
+  const goals = TBData.list('goal');
+  const dayRecords = TBData.list('day');
+  const tpls = {};
+  TBData.list('template').forEach(t => { tpls[t.id] = t; });
+  const calendar = TBData.list('calendar_date');
+  const wake = C.hmMin(set('wake', '07:00'));
+  const bed = C.hmMin(set('bed', '22:30'));
+  const dayMap = {};
+  dayRecords.forEach(d => { dayMap[d.id] = d; });
+  const plans = iso => P.planFor(iso, { day: dayMap[iso] || null, templates: tpls, dayRecords, calendar, wake, bed });
+
+  const catCol = {}, catName = {};
+  cats.forEach(c => { catCol[c.id] = c.colour || '#7A8682'; catName[c.id] = c.name; });
+  const capSubs = new Set(), capCats = new Set();
+  goals.filter(g => g.type === 'cap').forEach(g => {
+    if (g.sub) capSubs.add(g.sub);
+    if (g.cat) capCats.add(g.cat);
+  });
+
+  const w = C.wallet(events);
+  const owned = R.owned(unlocks);
+  return { now, today, entries, checkins, events, unlocks, treats, slots, guesses, cats, subs, goals, plans, catCol, catName, capSubs, capCats, wallet: w, owned };
+}
+
+function ensureTreats() {
+  let list = TBData.list('treat');
+  if (!list.length && !TBData.list('treat', { withDeleted: true }).length) {
+    R.STARTER_TREATS.forEach(([name, price, minutes]) => TBData.put('treat', { name, price, minutes }));
+    list = TBData.list('treat');
+  }
+  return list;
+}
+
+function monthLabel(iso) {
+  const [, m] = iso.split('-').map(Number);
+  return MONTHS[m - 1] || '';
+}
+function rangeLabel(ws) {
+  const we = C.addDays(ws, 6);
+  const [y1, m1, d1] = ws.split('-').map(Number);
+  const [y2, m2, d2] = we.split('-').map(Number);
+  return m1 === m2 ? `${MONTHS[m1 - 1]} ${d1}–${d2}` : `${MONTHS[m1 - 1]} ${d1}–${MONTHS[m2 - 1]} ${d2}`;
+}
+
+function pieceHtml(dp, catCol, cls = '', date = '', clickable = false) {
+  const col = dp && dp.cat ? (catCol[dp.cat] || '#3D6B5E') : '';
+  const style = col ? `background:${col};--c:${col}` : '';
+  const tag = clickable && date ? `button type="button" data-day="${date}"` : 'div';
+  const endTag = clickable && date ? '</button>' : '</div>';
+  if (!dp) return `<${tag} class="patch rest ${cls}" title="${date} · rest day">·${endTag}`;
+  const label = dp.score != null ? `${dp.score}%` : '';
+  const edge = FX.skin === 'felt' ? '<svg class="edge" viewBox="0 0 40 40" preserveAspectRatio="none"><rect class="draw" x="2" y="2" width="36" height="36" rx="6" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="1.5" stroke-dasharray="3 2.5"/></svg>' : '';
+  return `<${tag} class="patch ${cls}" style="${style}" title="${date}">${edge}${label}${endTag}`;
+}
+
+// ---------- Progress ----------
+function renderProgress(st, animateNew) {
+  const sk = FX.S();
+  const ws = C.weekStart(st.today);
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = C.addDays(ws, i);
+    const future = d > st.today;
+    const dp = future ? null : R.dayPiece(d, st.entries, st.checkins, st.now);
+    return { d, future, dp };
+  });
+  const checkedCount = weekDays.filter(x => x.dp).length;
+
+  // 35-day collection ending on this week's Sunday
+  const gridStart = C.addDays(ws, -28);
+  const grid = Array.from({ length: 35 }, (_, i) => {
+    const d = C.addDays(gridStart, i);
+    if (d > st.today) return `<div class="patch future"></div>`;
+    const dp = R.dayPiece(d, st.entries, st.checkins, st.now);
+    if (!dp) return `<button type="button" class="patch rest" data-day="${d}" title="${d} · rest day" style="border-radius:5px"></button>`;
+    const col = st.catCol[dp.cat] || '#3D6B5E';
+    return `<button type="button" class="patch" data-day="${d}" style="background:${col};--c:${col}" title="${d} · ${st.catName[dp.cat] || ''}"></button>`;
+  }).join('');
+
+  const gw = R.guessWeek(st.today, st.checkins, st.guesses);
+  const gameCard = gw ? `<div class="gcard"><span class="big">🎯</span><div style="flex:1"><b>Guess your week</b><div class="small muted">${rangeLabel(gw)} is done. Guess before you look! Up to +9 ${esc(sk.pts)}.</div></div><button class="btn sm main" type="button" data-game="${gw}">Play</button></div>` : '';
+
+  const miles = R.milestones({ checkins: st.checkins, events: st.events, calendar: TBData.list('calendar_date').length > 0, skin: sk });
+
+  page.innerHTML = `<h2>Progress</h2>
+    <div class="wallet">${FX.ico()}<span class="n">${st.wallet}</span><span class="lbl">${esc(sk.pts)}</span></div>
+    <div class="sec">This week · ${rangeLabel(ws)}</div>
+    <div class="week">${weekDays.map((x, i) => `<div class="day">${x.future ? '<div class="patch future"></div>' : pieceHtml(x.dp, st.catCol, x.d === st.today ? 'today' : '', x.d, false)}<span class="muted">${DAYS[i]}</span></div>`).join('')}</div>
+    <p class="small muted" style="margin:6px 0 0">${checkedCount === 7 ? `${esc(sk.week)} +${WEEK_BONUS} ${esc(sk.pts)}.` : `${checkedCount}/7 days checked out this week.`}</p>
+    ${gameCard}
+    <div class="sec">Your ${esc(sk.coll)} · ${monthLabel(st.today)}</div>
+    <div class="quilt">${grid}</div>
+    <p class="small muted" style="margin:6px 0 0">One ${esc(sk.piece)} per checked-out day, colour = biggest category. Dashed = rest day (no penalty). Tap a day to view it in Overviews.</p>
+    <div class="sec">Milestones</div>
+    <div class="card">${miles.map(([ic, n, d, a, b]) =>
+      `<div class="mile"><div class="badge${a < b ? ' locked' : ''}">${ic}</div><div style="flex:1"><b>${esc(n)}</b> <span class="muted small">· ${esc(d)}</span><div class="bar2"><i style="width:${b ? 100 * a / b : 0}%"></i></div></div><span class="small muted">${a}/${b}</span></div>`).join('')}</div>
+    <p class="small muted">"Honest" counts sorted Stuck times on purpose: naming a bad hour is progress.</p>`;
+
+  if (animateNew) {
+    const g = gen;
+    FX.runFX(async () => {
+      await FX.fxPiece(page.querySelector('.week .today'));
+      if (g !== gen) return;
+      if (checkedCount === 7 && !st.events.some(e => e.why === 'week' && e.ref === ws)) {
+        TBData.put('reward_event', { at: Date.now(), points: WEEK_BONUS, why: 'week', ref: ws });
+        await FX.fxWeek(WEEK_BONUS);
+        if (g !== gen) return;
+        const wEl = page.querySelector('.wallet .n');
+        if (wEl) wEl.textContent = st.wallet + WEEK_BONUS;
+        await FX.fxBadge('🗓️', sk.week.replace('!', ''), `7 days in one week · +${WEEK_BONUS} ${sk.pts}`);
+      }
+    });
+  }
+}
+
+// ---------- Rewards ----------
+function renderRewards(st) {
+  const sk = FX.S(), w = st.wallet;
+  const ws = C.weekStart(st.today);
+  const fr = R.freed({ weekStartDate: ws, entries: st.entries, checkins: st.checkins, plans: st.plans, cap: st.capSubs, subs: st.subs, slots: st.slots, now: st.now });
+  const activeSlots = st.slots.filter(s => !s.undone && C.weekStart(s.date) === ws);
+  const slotReady = fr.left >= R.SLOT_MIN;
+  const targetDay = R.slotDate(st.today, C.hmMin(new Date().toTimeString().slice(0, 5)));
+  const targetLabel = DAYS[(C.weekday(targetDay) + 6) % 7];
+  const curTheme = FX.pickSkin(TBData);
+  const curSound = set('pack', 'felt');
+
+  page.innerHTML = `<h2>Rewards</h2>
+    <div class="wallet">${FX.ico()}<span class="n">${w}</span><span class="lbl">${esc(sk.pts)} to spend</span></div>
+
+    <div class="sec">Real-life treats</div>
+    <div class="freed"><b>Freed this week: ${fmtMin(fr.total)}</b>
+      <div class="small">Used less than planned on "want less" goals. From 1 h freed, the app makes a treat slot.</div>
+      <div class="bar2" style="margin-top:6px"><i style="width:${Math.min(100, 100 * fr.total / 120)}%;background:var(--accent)"></i></div></div>
+    ${activeSlots.map(s => {
+      const tr = st.treats.find(t => t.id === s.treat);
+      const title = s.treat === 'free' ? 'Free time' : (tr ? tr.name : 'Treat');
+      const endMin = s.start + (s.dur || 60);
+      const tRange = `${minHm(s.start)}–${minHm(endMin)}`;
+      return `<div class="slot"><div class="top"><span>🎁 ${esc(title)}</span><span class="small">${DAYS[(C.weekday(s.date) + 6) % 7]} ${tRange}</span></div>
+        <div class="small muted">Treat slot · ${s.price ? `−${s.price} ${esc(sk.pts)} · ` : ''}<button class="textlink" type="button" data-unslot="${esc(s.id)}">undo</button></div></div>`;
+    }).join('')}
+    ${slotReady ? `<div class="slot"><div class="top"><span>🎁 Treat slot ready</span><span class="small">${targetLabel} 19:00–20:00</span></div>
+      <div class="small" style="margin:2px 0 6px">Made from your freed time. Fill it with a treat, or keep it as free time.</div>
+      <div class="chips">${st.treats.map(t => `<button type="button" class="chip" data-treat="${esc(t.id)}" ${w >= t.price ? '' : 'disabled style="opacity:.45"'}>${esc(t.name)} · ${t.price}</button>`).join('')}<button type="button" class="chip quiet" data-treat="free">Just free time</button></div></div>` : ''}
+    <div class="card">
+      ${st.treats.map(t => `<div class="row2"><span><b>${esc(t.name)}</b> <span class="muted small">· ${fmtMin(t.minutes)}</span></span><span class="price">${t.price} ${FX.mini()}</span></div>`).join('')}
+      ${addingTreat ? `<form id="treatForm" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">
+        <input id="tName" type="text" placeholder="Treat name" required style="flex:2;min-width:120px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
+        <input id="tPrice" type="number" min="10" step="10" value="100" title="Points" style="width:72px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
+        <input id="tMin" type="number" min="15" step="15" value="60" title="Minutes" style="width:72px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
+        <button class="btn sm main" type="submit">Add</button>
+        <button class="btn sm" type="button" data-canceltreat="1">Cancel</button>
+      </form>` : `<div class="row2"><button class="textlink" type="button" data-addtreat="1">+ add your own treat</button></div>`}
+    </div>
+
+    <div class="sec">Tile themes</div>
+    ${R.THEMES.map(t => {
+      const own = st.owned.has('theme_' + t.id);
+      return `<div class="theme${own ? '' : ' locked'}" data-card="${t.id}"><div class="top"><span><span class="nm">${esc(t.name)}</span> <span class="small muted">· ${esc(t.note)}</span></span>
+        ${own ? (curTheme === t.id ? `<span class="owned">✓ in use</span>` : `<button class="btn sm main" type="button" data-use="${t.id}">Use</button>`) : `<span class="price">${t.price} ${FX.mini()}</span>`}</div>
+        <div class="tiles">${THEME_CATS.map(c => `<img src="${THEME_IMG(t.id, c)}" alt="${esc(t.name)} ${c} tile">`).join('')}${own ? '' : `<div class="wrapper"><span>LOCKED</span></div>`}</div>
+        ${own ? '' : `<div style="display:flex;gap:8px;justify-content:flex-end;align-items:center"><button class="textlink" type="button" data-preview="${t.id}">preview</button><button class="btn${w >= t.price ? ' main' : ''}" type="button" data-buytheme="${t.id}" ${w >= t.price ? '' : 'disabled style="opacity:.5"'}>${w >= t.price ? 'Unlock' : 'Need ' + (t.price - w) + ' more'}</button></div>`}</div>`;
+    }).join('')}
+    <p class="small muted">Previews are static composites. Earned only by using the app, never bought with money.</p>
+
+    <div class="sec">Sound packs <span class="small">(preview beeps)</span></div>
+    <div class="card">${R.SOUNDS.map(s => {
+      const own = st.owned.has('sound_' + s.id);
+      return `<div class="row2"><span><b>${esc(s.name)}</b> <span class="muted small">· ${esc(s.note)}</span></span><span>${own ? (curSound === s.id ? '<span class="owned">✓ in use</span>' : `<button class="btn sm" type="button" data-usesnd="${s.id}">Use</button>`) : `<span class="price">${s.price} ${FX.mini()}</span> <button class="btn sm${w >= s.price ? ' main' : ''}" type="button" data-buysnd="${s.id}" ${w >= s.price ? '' : 'disabled style="opacity:.5"'}>Unlock</button>`} <button class="textlink" type="button" data-beep="${s.id}">▶</button></span></div>`;
+    }).join('')}</div>`;
+}
+
+function previewModal(id) {
+  const t = R.THEMES.find(x => x.id === id); if (!t) return;
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="box"><b>${esc(t.name)}</b> <span class="small muted">· how your tap tiles would look</span><div class="grid">${THEME_CATS.map(c => `<img src="${THEME_IMG(id, c)}" alt="">`).join('')}</div>
+    <div style="text-align:right"><button class="btn" type="button" data-close="1">close</button></div></div>`;
+  phone.appendChild(m);
+}
+
+// ---------- Guess your week ----------
+function startGame(st, ws) {
+  const from = C.dayStartMs(ws), to = C.dayStartMs(C.addDays(ws, 7));
+  const realMins = R.catMinutes(st.entries, st.checkins, from, to, st.now);
+  const realH = {}, planH = {};
+  Object.keys(realMins).forEach(k => { realH[k] = realMins[k] / 60; });
+  for (let i = 0; i < 7; i++) {
+    const p = st.plans(C.addDays(ws, i));
+    if (p) p.blocks.forEach(b => { if (b.k && b.k !== 'sleep') planH[b.k] = (planH[b.k] || 0) + b.dur / 60; });
+  }
+  const cats = R.guessCats(realH, planH, st.capCats, ws);
+  const g = {};
+  cats.forEach(c => { g[c.cat] = Math.max(0, Math.min(MAXH, Math.round((c.plan || 10) * 2) / 2)); });
+  game = { ws, cats, g, phase: 'guess', back: 'progress', paid: false };
+  tab = 'game';
+}
+
+function renderGame(st) {
+  if (!game) { tab = 'progress'; renderProgress(st, false); return; }
+  const sk = FX.S(), rev = game.phase === 'reveal';
+  const rows = game.cats.map(c => ({ cat: c.cat, why: c.why, guess: game.g[c.cat], real: c.real, plan: c.plan }));
+  const tot = R.guessTotal(rows);
+  const past = st.guesses.filter(g => !g.skipped && g.rows && g.rows.length).sort((a, b) => a.id.localeCompare(b.id)).slice(-4);
+  const nowMiss = R.avgMiss(rows);
+
+  page.innerHTML = `<h2>Guess your week</h2>
+    <div class="wallet">${FX.ico()}<span class="n">${st.wallet}</span><span class="lbl">${esc(sk.pts)}</span><span class="pend">${rev ? (game.paid ? 'banked ✓' : 'win +' + tot) : 'win up to +9'}</span></div>
+    <p class="small" style="margin:10px 0 0">${rev ? `${rangeLabel(game.ws)}. Here is how your week really went.` : `${rangeLabel(game.ws)} is done. Before you look: how many hours went to each of these?`}</p>
+    ${rows.map(r => {
+      const nm = st.catName[r.cat] || r.cat, col = st.catCol[r.cat] || '#3D6B5E', pt = R.gPts(r.guess, r.real);
+      return `<div class="grow"><div class="top"><span>${esc(nm)} <span class="small muted">· ${esc(r.why)}</span></span><span class="val">${rev ? 'real ' + R.hfmt(r.real) : 'guess ' + R.hfmt(r.guess)}</span></div>
+        ${rev ? `<div class="gtrack"><div class="real" style="width:${Math.min(100, 100 * r.real / MAXH)}%;background:${col}"></div><div class="plan" style="left:${Math.min(100, 100 * r.plan / MAXH)}%"></div><div class="guess" style="left:${Math.min(100, 100 * r.guess / MAXH)}%">▼</div></div>
+          <div class="gres"><span>you guessed ${R.hfmt(r.guess)} · ${r.guess === r.real ? 'exact!' : 'off by ' + R.hfmt(Math.abs(r.guess - r.real))} · plan ${R.hfmt(r.plan)}</span><span class="st">${pt[1]} +${pt[0]}</span></div>`
+        : `<input type="range" min="0" max="${MAXH}" step=".5" value="${r.guess}" data-guess="${esc(r.cat)}" aria-label="Guess hours for ${esc(nm)}">`}</div>`;
+    }).join('')}
+    ${rev ? `<div class="legend"><span>▼ your guess</span><span>┆ your plan</span><span>bar = real hours</span></div>
+      <div class="stamp" id="gtotal" style="width:220px">+${tot} ${esc(sk.pts)}<small>${tot >= 7 ? 'Great time sense!' : tot >= 5 ? 'Not bad at all!' : 'Time is sneaky, right?'}</small></div>
+      <div class="sec">Your time sense · average miss per category</div>
+      <div class="sense">${past.map(g => { const m = R.avgMiss(g.rows); return `<div style="height:${Math.max(4, Math.min(100, m / 7 * 100))}%"><span>${R.hfmt(m)}</span></div>`; }).join('')}<div class="now" style="height:${Math.max(4, Math.min(100, nowMiss / 7 * 100))}%"><span>${R.hfmt(nowMiss)}</span></div></div>
+      <p class="small muted">Lower = closer guesses. No streak: skip a week and the track just waits.</p>
+      <div style="text-align:center;margin-top:12px"><button class="btn main" type="button" data-gdone="1">Done</button></div>`
+    : `<div style="display:flex;gap:10px;justify-content:center;margin-top:18px"><button class="btn main" type="button" data-greveal="1">Lock in my guesses</button></div>
+      <div style="text-align:center;margin-top:6px"><button class="textlink" type="button" data-gskip="1">Just show me</button> <span class="small muted">(no game, no points)</span></div>`}`;
+}
+
+async function fxReveal(st) {
+  const rows = [...page.querySelectorAll('.grow')], stEl = $('gtotal');
+  if (!stEl) return;
+  if (!FX.REDUCE) {
+    rows.forEach(r => { r.querySelector('.real').style.width = '0%'; ['.plan', '.guess', '.gres'].forEach(s => { r.querySelector(s).style.opacity = 0; }); });
+    stEl.style.opacity = 0;
+  }
+  await Promise.all(rows.map((r, i) => FX.wait(i * 400).then(async () => {
+    const real = r.querySelector('.real'), target = Math.min(100, game.cats[i].real / MAXH * 100) + '%';
+    FX.anim(real, [{ width: '0%' }, { width: target }], { duration: 500, easing: 'ease-out' }).then(() => { real.style.width = target; });
+    await FX.wait(300);
+    FX.anim(r.querySelector('.plan'), [{ opacity: 0 }, { opacity: .55 }], { duration: 150 });
+    await FX.wait(200);
+    FX.anim(r.querySelector('.guess'), [{ transform: 'translate(-50%,-22px)', opacity: 0 }, { transform: 'translate(-50%,3px)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,0)', opacity: 1 }], { duration: 200, easing: 'ease-in' });
+    await FX.wait(200);
+    FX.anim(r.querySelector('.gres'), [{ transform: 'translateY(4px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 150, easing: 'ease-out' });
+  })));
+  ['.plan', '.guess', '.gres'].forEach(s => rows.forEach(r => { r.querySelector(s).style.opacity = ''; }));
+  stEl.style.opacity = '';
+  stEl.classList.add('land');
+  if (game.cats.every(c => Math.abs(game.g[c.cat] - c.real) <= 1)) { const p = FX.posIn(stEl); FX.confettiAt(p.x, p.y); }
+}
+
+// ---------- render & wiring ----------
+function applyHash() {
+  const h = (location.hash || '').replace(/^#/, '');
+  if (h === 'rewards') { tab = 'rewards'; return false; }
+  if (h === 'progress-new') { tab = 'progress'; return true; }
+  tab = 'progress';
+  return false;
+}
+
+function render(animateNew = false) {
+  if (FX.busy) return;
+  gen++;
+  FX.setSkin(FX.pickSkin(TBData));
+  phone.dataset.skin = FX.skin;
+  const activeTab = tab === 'game' ? game.back : tab;
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === activeTab));
+  const st = loadState();
+  if (tab === 'progress') renderProgress(st, animateNew);
+  else if (tab === 'rewards') renderRewards(st);
+  else if (tab === 'game') renderGame(st);
+}
+
+const keepScroll = fn => { const s = page.scrollTop; fn(); page.scrollTop = s; };
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled || FX.busy) return;
+  const d = b.dataset;
+  if (d.tab) {
+    if (d.tab === 'checkin') { FX.goTo('checkin'); return; }
+    tab = d.tab; page.scrollTop = 0; render(); return;
+  }
+  if (d.day) { FX.goTo('overviews', 'day=' + d.day); return; }
+  if (d.preview) { previewModal(d.preview); return; }
+  if (d.close) { b.closest('.modal').remove(); return; }
+  if (d.beep) { FX.beep(d.beep); return; }
+  if (d.addtreat) { addingTreat = true; keepScroll(() => render()); return; }
+  if (d.canceltreat) { addingTreat = false; keepScroll(() => render()); return; }
+
+  const st = loadState();
+  if (d.use) { TBData.setSetting('theme', d.use); keepScroll(() => render()); }
+  else if (d.usesnd) { TBData.setSetting('pack', d.usesnd); keepScroll(() => render()); }
+  else if (d.buytheme) {
+    const t = R.THEMES.find(x => x.id === d.buytheme);
+    if (!t || st.wallet < t.price || st.owned.has('theme_' + t.id)) return;
+    TBData.put('reward_unlock', { id: 'theme_' + t.id, at: Date.now(), kind: 'theme', price: t.price });
+    TBData.put('reward_event', { at: Date.now(), points: -t.price, why: 'unlock', ref: 'theme_' + t.id });
+    const card = b.closest('.theme');
+    if (card) {
+      card.classList.remove('locked');
+      const pr = card.querySelector('.top .price');
+      if (pr) pr.outerHTML = `<button class="btn sm main" type="button" data-use="${t.id}" hidden>Try it now?</button>`;
+      b.parentElement.remove();
+      const wEl = page.querySelector('.wallet .n'); if (wEl) wEl.textContent = st.wallet - t.price;
+      FX.runFX(() => FX.fxUnlock(card));
+    } else render();
+  }
+  else if (d.buysnd) {
+    const s = R.SOUNDS.find(x => x.id === d.buysnd);
+    if (!s || st.wallet < s.price || st.owned.has('sound_' + s.id)) return;
+    TBData.put('reward_unlock', { id: 'sound_' + s.id, at: Date.now(), kind: 'sound', price: s.price });
+    TBData.put('reward_event', { at: Date.now(), points: -s.price, why: 'unlock', ref: 'sound_' + s.id });
+    keepScroll(() => render());
+  }
+  else if (d.treat) {
+    const date = R.slotDate(st.today, C.hmMin(new Date().toTimeString().slice(0, 5)));
+    if (d.treat === 'free') {
+      TBData.put('treat_slot', { treat: 'free', price: 0, date, start: 19 * 60, dur: 60 });
+    } else {
+      const t = st.treats.find(x => x.id === d.treat);
+      if (!t || st.wallet < t.price) return;
+      const slot = TBData.put('treat_slot', { treat: t.id, price: t.price, date, start: 19 * 60, dur: t.minutes || 60 });
+      TBData.put('reward_event', { at: Date.now(), points: -t.price, why: 'treat', ref: slot.id });
+    }
+    keepScroll(() => render());
+  }
+  else if (d.unslot) {
+    const slot = TBData.get('treat_slot', d.unslot);
+    if (!slot || slot.undone) return;
+    TBData.patch('treat_slot', slot.id, { undone: true });
+    if (slot.price) TBData.put('reward_event', { at: Date.now(), points: slot.price, why: 'refund', ref: slot.id });
+    keepScroll(() => render());
+  }
+  else if (d.game) { startGame(st, d.game); page.scrollTop = 0; render(); }
+  else if (d.greveal && game) {
+    game.phase = 'reveal';
+    const rows = game.cats.map(c => ({ cat: c.cat, why: c.why, guess: game.g[c.cat], real: c.real, plan: c.plan }));
+    const tot = R.guessTotal(rows), before = st.wallet;
+    TBData.put('guess', { id: game.ws, rows, points: tot });
+    TBData.put('reward_event', { at: Date.now(), points: tot, why: 'guess', ref: game.ws });
+    game.paid = true;
+    page.scrollTop = 0; render();
+    const g0 = gen;
+    FX.runFX(async () => {
+      await fxReveal(st);
+      const stEl = $('gtotal');
+      if (!stEl || g0 !== gen) return;
+      await FX.fxFly(stEl, before, tot);
+    });
+  }
+  else if (d.gskip && game) {
+    TBData.put('guess', { id: game.ws, rows: [], points: 0, skipped: true });
+    tab = game.back; game = null; page.scrollTop = 0; render();
+  }
+  else if (d.gdone && game) { tab = game.back; game = null; page.scrollTop = 0; render(); }
+});
+
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'treatForm') return;
+  e.preventDefault();
+  const name = ($('tName').value || '').trim();
+  const price = Math.max(10, parseInt($('tPrice').value, 10) || 100);
+  const minutes = Math.max(15, parseInt($('tMin').value, 10) || 60);
+  if (!name) return;
+  TBData.put('treat', { name, price, minutes });
+  addingTreat = false;
+  keepScroll(() => render());
+});
+
+document.addEventListener('input', e => {
+  const c = e.target.dataset && e.target.dataset.guess;
+  if (!c || !game) return;
+  game.g[c] = +e.target.value;
+  const v = e.target.closest('.grow').querySelector('.val');
+  if (v) v.textContent = 'guess ' + R.hfmt(game.g[c]);
+});
+
+TBData.onChange(() => { if (!FX.busy) render(); });
+addEventListener('hashchange', () => render(applyHash()));
+render(applyHash());
+</script>
+</body>
+</html>

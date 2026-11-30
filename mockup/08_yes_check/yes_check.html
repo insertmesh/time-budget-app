@@ -3,36 +3,441 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Time Budget Yes-check &amp; Foster / Reduce (placeholder)</title>
-<!-- Placeholder made by 02j_mockup_hub (2026-11-17). Replace this file when step 08 designs the real screen (keep the plain name + the nav line). -->
+<title>Time Budget – Yes-check &amp; Foster / Reduce (08 v5)</title>
 <style>
-:root { --bg:#F4F6F3; --surface:#FFFFFF; --ink:#1D2927; --muted:#5E6D68; --line:#DCE3DF; --accent:#3D6B5E; --accent-soft:#DDEAE4; --font-ui:"Figtree",system-ui,"Segoe UI",sans-serif; --font-head:"Literata",Georgia,serif; }
-@media (prefers-color-scheme: dark) { :root { --bg:#131A18; --surface:#1A2320; --ink:#E3EBE7; --muted:#9DABA5; --line:#2A3632; --accent:#8FC4B3; --accent-soft:#213430; } }
-* { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 var(--font-ui); padding:0 16px 48px; }
-.phone { max-width:420px; margin:0 auto; min-height:560px; border:2px dashed var(--line); border-radius:28px; padding:28px 22px; background:var(--surface); display:flex; flex-direction:column; gap:14px; }
-.badge { align-self:flex-start; background:var(--accent-soft); color:var(--accent); font-weight:700; font-size:12px; letter-spacing:.05em; text-transform:uppercase; padding:4px 10px; border-radius:999px; }
-h1 { font-family:var(--font-head); font-size:26px; line-height:1.2; margin:0; }
-p { margin:0; }
-.muted { color:var(--muted); font-size:14px; }
-ul { margin:0; padding-left:20px; }
-li { margin:4px 0; }
-a { color:var(--accent); }
+:root {
+  --bg: #F4F6F3; --surface: #FFFFFF; --ink: #1D2927; --muted: #5E6D68; --line: #DCE3DF;
+  --accent: #3D6B5E; --accent-soft: #DDEAE4; --warn: #9A4F36; --warn-soft: #F5E4DC; --good: #2F7A4F; --good-soft: #DFF0E5;
+  --under: #3F78A8; --under-soft: #E0EBF4; --neutral: #8F9A96;
+  --font-ui: "Figtree", system-ui, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #131A18; --surface: #1A2320; --ink: #E3EBE7; --muted: #9DABA5; --line: #2A3632;
+    --accent: #8FC4B3; --accent-soft: #213430; --warn: #E3A38A; --warn-soft: #3A2822; --good: #7CC79A; --good-soft: #1F3328;
+    --under: #8DB8DE; --under-soft: #1E2C38; --neutral: #7A8682; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 var(--font-ui); }
+.wrap { max-width: 720px; margin: 0 auto; padding: 12px 16px 70px; }
+h1 { font-size: 20px; margin: 4px 0 2px; }
+h2 { font-size: 16px; margin: 0 0 6px; }
+.sub, .note { color: var(--muted); font-size: 13px; }
+.sub { font-size: 14px; margin: 0 0 10px; }
+button, select, input { font: inherit; color: inherit; }
+input[type=text], input[type=date], select { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 7px 10px; max-width: 100%; }
+.tabs { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
+.tab { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 16px; font-weight: 700; cursor: pointer; }
+.tab.on { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.tab .n { font-size: 12px; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 0 7px; margin-left: 4px; }
+.tab.on .n { background: var(--surface); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 10px 0; }
+.card.hl { border-color: var(--accent); background: var(--accent-soft); }
+.card.warn { border-color: var(--warn); background: var(--warn-soft); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row.sp { justify-content: space-between; }
+.grow1 { flex: 1; min-width: 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 7px 14px; cursor: pointer; font-weight: 600; }
+.seg button.on { background: var(--accent); color: var(--surface); }
+.btn { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 7px 16px; font-weight: 700; cursor: pointer; }
+.btn.pri { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.btn.sm { padding: 3px 10px; font-size: 14px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.lbl { font-size: 13px; color: var(--muted); font-weight: 700; margin: 12px 0 4px; display: block; }
+.chip { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 4px 12px; cursor: pointer; font-size: 14px; }
+.chip:hover { border-color: var(--accent); }
+.pill { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--line); white-space: nowrap; }
+.pill.grow { color: var(--good); border-color: var(--good); } .pill.reduce { color: var(--warn); border-color: var(--warn); } .pill.keep { color: var(--under); border-color: var(--under); }
+.pill.fixed { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+.pill.ord { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft); }
+.step { display: flex; align-items: center; gap: 4px; }
+.step button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 800; font-size: 17px; line-height: 1; }
+.step b { min-width: 74px; text-align: center; }
+.cost { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.cost:first-of-type { border-top: 0; }
+.cost .nm { font-weight: 700; } .cost .hint { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.bar { height: 12px; border-radius: 999px; background: var(--line); overflow: hidden; display: flex; margin: 6px 0; }
+.bar i { display: block; height: 100%; }
+.b1 { background: repeating-linear-gradient(135deg, var(--neutral) 0 2px, transparent 2px 7px); background-color: color-mix(in srgb, var(--line) 70%, var(--surface)); } .b2 { background: var(--under); } .b3 { background: var(--accent); } .b4 { background: var(--warn); }
+.b0 { background: repeating-linear-gradient(90deg, var(--warn) 0 6px, transparent 6px 9px); }
+.hatch { display:inline-block; width:34px; height:12px; border-radius:4px; vertical-align:middle; background: repeating-linear-gradient(135deg, var(--neutral) 0 2px, transparent 2px 7px); background-color: color-mix(in srgb, var(--line) 70%, var(--surface)); }
+.btn.go { background: var(--good); color: #fff; border-color: var(--good); }
+.bar2 { position: relative; margin: 10px 0 8px; height: 14px; }
+.bar2 .tr { display: flex; height: 100%; border-radius: 999px; overflow: hidden; background: var(--line); }
+.bar2 .tr i { display: block; height: 100%; }
+.hd { position: absolute; top: -5px; width: 20px; height: 24px; margin-left: -10px; border-radius: 8px; background: var(--surface); border: 2px solid var(--ink); cursor: ew-resize; touch-action: none; display: flex; align-items: center; justify-content: center; z-index: 2; }
+.hd::after { content: ''; width: 2px; height: 10px; background: var(--ink); border-radius: 2px; box-shadow: 4px 0 0 var(--ink), -4px 0 0 var(--ink); }
+.sl { grid-column: 1 / -1; width: 100%; margin: 2px 0 0; height: 22px; }
+.sl.o1 { accent-color: var(--neutral); } .sl.o2 { accent-color: var(--under); } .sl.o3 { accent-color: var(--accent); } .sl.o4 { accent-color: var(--warn); }
+.openbox { border: 2px dashed var(--warn); border-radius: 12px; padding: 8px 10px; margin-top: 8px; background: repeating-linear-gradient(90deg, transparent 0 6px, color-mix(in srgb, var(--warn) 10%, transparent) 6px 9px); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+td, th { padding: 5px 6px; border-top: 1px solid var(--line); text-align: left; }
+th { font-size: 12px; color: var(--muted); border-top: 0; }
+td.r, th.r { text-align: right; white-space: nowrap; }
+.dim { color: var(--muted); }
+.hist { border-top: 1px solid var(--line); padding: 10px 0; }
+.hist.undone { opacity: .55; }
+.toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.3); z-index: 99; max-width: 92vw; }
+.mini { border: 2px solid var(--line); border-radius: 18px; padding: 8px 10px; background: var(--bg); width: 210px; font-size: 12px; }
+.mini .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin: 6px 0; }
+.mini .tiles i { aspect-ratio: 1; border-radius: 28%; background: var(--accent-soft); border: 1px solid var(--line); }
+.mini .rem { border: 1px dashed var(--accent); border-radius: 999px; padding: 3px 8px; color: var(--accent); font-weight: 700; text-align: center; }
+.mini .badge { background: var(--accent); color: var(--surface); border-radius: 999px; padding: 0 6px; font-weight: 800; }
+ul.plain { margin: 4px 0; padding-left: 20px; } ul.plain li { margin: 3px 0; }
+code { background: var(--accent-soft); border-radius: 5px; padding: 0 5px; font-size: 13px; }
 </style>
 </head>
 <body>
-<div class="phone">
-  <span class="badge">Coming in step 08</span>
-  <h1>Yes-check &amp; Foster / Reduce</h1>
-  <p>Shows what a new commitment costs before you say yes.</p>
-  <ul>
-    <li><b>Yes-check:</b> before you agree to something, see what it pushes out, in this order: unnamed time, then the Games cap, then flexible items, then fixed items (warning only). Accept applies it for real.</li>
-    <li><b>Foster / Reduce:</b> pick one thing to grow and one to shrink, set the amount with a slider, see the change, apply, undo.</li>
-    <li><b>Discovery list:</b> "I just remembered something": park a new activity and sort it into a group later.</li>
-  </ul>
-  <p class="muted">Planned for app version 1.1. First sketch: mockup v5, tab "Plan" (on Drive only, not online).</p>
-  <p class="muted">Not designed yet. This page only holds the place so every screen can be clicked.</p>
+<div class="wrap">
+  <h1>Yes-check &amp; Foster / Reduce <span class="note">· mockup 08 v5 · sample numbers, nothing is saved when you leave the page</span></h1>
+  <p class="sub">Before you say yes, or before you grow something, you see what it moves. Nothing is blocked; fixed things only ask once.</p>
+  <div class="tabs" id="tabs"></div>
+  <div id="view"></div>
 </div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ---------- sample data (same names / numbers style as 02b Categories + Goals) ---------- */
+const AWAKE = 16 * 60 * 7;                       // 112 h awake per week, in minutes
+const CATNAMES = ['Work', 'Commute', 'Chores', 'Food', 'Family', 'Friends', 'Hobby', 'Self Care'];
+const SEED = () => ({
+  goals: [
+    { id: 'work',    n: 'Work',            grp: 'Work',    type: 'fixed', min: 2400, base: 2400 },
+    { id: 'selfc',   n: 'Hygiene & health', grp: 'Self Care',  type: 'fixed', min: 420,  base: 420 },
+    { id: 'commute', n: 'Commute',         grp: 'Commute', type: 'flex',  min: 300,  base: 360 },
+    { id: 'chores',  n: 'Chores',          grp: 'Chores',  type: 'flex',  min: 480,  base: 480 },
+    { id: 'food',    n: 'Food',            grp: 'Food',    type: 'flex',  min: 420,  base: 420 },
+    { id: 'family',  n: 'Family',          grp: 'Family',  type: 'flex',  min: 840,  base: 700 },
+    { id: 'friends', n: 'Friends',         grp: 'Friends', type: 'flex',  min: 180,  base: 150 },
+    { id: 'hobby',   n: 'Hobby',           grp: 'Hobby',   type: 'flex',  min: 360,  base: 300 },
+    { id: 'chill',   n: 'Self Care (Max)', grp: 'Self Care',   type: 'cap',   min: 720,  base: 900 },
+    { id: 'stuck',   n: 'Stuck (Max)',     grp: 'Self Care',   type: 'cap',   min: 240,  base: 300 }
+  ],
+  adj: {},          // this week only: goal id -> minutes added (+) or taken (−)
+  blocks: [],       // this week only: new one-off blocks {id, n, grp, min}
+  rem: [
+    { id: 'r1', text: 'Choir on Thursday evenings?', src: 'Tap screen · Sun 19:40', cat: '', sorting: false },
+    { id: 'r2', text: 'Call the landlord about the heating', src: 'Tap screen · Mon 18:05', cat: '', sorting: false },
+    { id: 'r3', text: 'Fix the bike light', src: 'Evening check-in · Tue 21:10', cat: '', sorting: false }
+  ],
+  recent: [{ name: 'Choir', cat: 'Hobby', amt: 120, scope: 'weekly' }, { name: 'Help a friend move', cat: 'Friends', amt: 300, scope: 'once' }],
+  log: []           // accepted changes (history, each with its own Undo)
+});
+let D = SEED();
+const S = { tab: 'check', mode: 'yes', name: '', cat: 'Hobby', amt: 120, scope: 'weekly', until: false, date: '', target: 'hobby',
+            lines: [], confirm: false, fromRem: null, nextId: 1, n: 3, unit: 'weeks', suggested: false };
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = m => { const s = m < 0 ? '−' : ''; m = Math.abs(Math.round(m)); const h = Math.floor(m / 60), r = m % 60; return s + (h ? (r ? `${h} h ${r} min` : `${h} h`) : `${r} min`); };
+const goal = id => D.goals.find(g => g.id === id);
+const cur = g => g.min + (D.adj[g.id] || 0);                       // this week's plan amount
+const amount = (g, scope) => scope === 'once' ? cur(g) : g.min;   // what a line shows, depending on once / weekly
+const unnamed = () => AWAKE - D.goals.reduce((s, g) => s + cur(g), 0) - D.blocks.reduce((s, b) => s + b.min, 0);
+const dirOf = (v, base) => { const d = v - base, tol = Math.max(5, base * 0.02); return d > tol ? 'grow' : d < -tol ? 'reduce' : 'keep'; };
+const DIRL = { reduce: '▼ reduce', keep: '＝ keep', grow: '▲ grow' };
+const pill = (v, base) => `<span class="pill ${dirOf(v, base)}">${DIRL[dirOf(v, base)]}</span>`;
+const r15 = m => Math.round(m / 15) * 15;
+function toast(t) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 3200); }
+const fmtDate = x => new Date(x + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const today = new Date(); const isoIn = n => { const d = new Date(today.getTime() + n * 864e5); return d.toISOString().slice(0, 10); };
+
+/* ---------- the cost engine (same for Yes-check and Foster) ---------- */
+// Order of what pays: 1 unnamed time → 2 Max caps (up to 25 %) → 3 flexible goals (up to 20 %, "reduce" ones first) → 4 fixed (never automatic).
+// "Suggest" fills only about two thirds of the need; the rest stays open for you to place yourself.
+const FACTOR = () => S.scope === 'once' || S.scope === 'weekly' ? 1 : S.scope === 'other' ? 0.5 : (S.unit === 'days' ? 7 / S.n : S.unit === 'weeks' ? 1 / S.n : 1 / (4.35 * S.n));
+const eff = m => S.scope === 'once' ? m : Math.round(m * FACTOR() / 5) * 5;   // per-time minutes → average per week
+const isOnce = () => S.scope === 'once';
+function freshLines() {   // start: nothing taken yet; show the free unnamed time + one other idea
+  const target = S.mode === 'foster' ? S.target : null;
+  const first = D.goals.filter(g => g.type === 'cap' && g.id !== target).sort((a, b) => cur(b) - cur(a))[0] || D.goals.find(g => g.type === 'flex' && g.id !== target);
+  S.lines = [{ id: 'un', take: 0 }, { id: first.id, take: 0 }]; S.confirm = false; S.suggested = false;
+}
+function suggest() {
+  const need = S.amt, target = S.mode === 'foster' ? S.target : null;
+  let left = Math.max(15, r15(need * 0.67)); if (left >= need) left = Math.max(0, need - 15); const L = [];
+  const take = (id, max) => { const t = Math.max(0, Math.min(left, r15(max))); L.push({ id, take: t }); left -= t; };
+  take('un', Math.min(unnamed() - (unnamed() % 15), left / 2));   // unnamed time pays at most half, so a second source shows up
+  D.goals.filter(g => g.type === 'cap' && g.id !== target).sort((a, b) => cur(b) - cur(a)).forEach(g => take(g.id, cur(g) * 0.25));
+  const flex = D.goals.filter(g => g.type === 'flex' && g.id !== target);
+  flex.sort((a, b) => (dirOf(cur(b), b.base) === 'reduce') - (dirOf(cur(a), a.base) === 'reduce') || cur(b) - cur(a));
+  flex.forEach(g => take(g.id, cur(g) * 0.2));
+  S.lines = L.filter((l, i) => l.take > 0 || i < 2); S.confirm = false; S.suggested = true;
+}
+const covered = () => S.lines.reduce((s, l) => s + l.take, 0);
+const lineCap = l => l.id === 'un' ? Math.max(0, unnamed()) : cur(goal(l.id));
+function setTake(i, v) {   // set one line; the other lines give way (last line first) so the total never passes what is needed
+  const l = S.lines[i]; l.take = Math.max(0, Math.min(lineCap(l), Math.round(v / 15) * 15)); S.confirm = false;
+  let ex = covered() - S.amt;
+  for (let j = S.lines.length - 1; j >= 0 && ex > 0; j--) { if (j === i) continue; const r = Math.min(S.lines[j].take, ex); S.lines[j].take -= r; ex -= r; }
+  if (ex > 0) l.take -= ex;
+}
+const lineMax = l => Math.max(0, Math.min(lineCap(l), l.take + (S.amt - covered())));   // never place more than is needed
+const fixedLines = () => S.lines.filter(l => l.id !== 'un' && goal(l.id).type === 'fixed' && l.take > 0);
+const hasFixed = () => fixedLines().length > 0;
+const ORD = { un: 1, cap: 2, flex: 3, fixed: 4 };
+const ORDL = { 1: '1 · unnamed time', 2: '2 · Max cap', 3: '3 · flexible', 4: '4 · fixed (warning)' };
+const ordOf = l => l.id === 'un' ? 1 : ORD[goal(l.id).type];
+const SCOPES = [['once', 'Just this week'], ['weekly', 'Every week'], ['other', 'Every other week'], ['custom', 'Custom…']];
+const rhythmText = () => S.scope === 'once' ? 'this week only' : S.scope === 'weekly' ? 'every week' : S.scope === 'other' ? 'every other week' : `every ${S.n} ${S.n === 1 ? S.unit.replace(/s$/, '') : S.unit}`;
+
+/* ---------- views ---------- */
+function renderTabs() {
+  const T = [['check', 'Check'], ['rem', 'Remembered', D.rem.length], ['log', 'Changes', D.log.filter(x => !x.undone).length], ['notes', 'Build notes']];
+  $('tabs').innerHTML = T.map(t => `<button class="tab ${S.tab === t[0] ? 'on' : ''}" data-a="tab" data-v="${t[0]}">${t[1]}${t[2] != null ? `<span class="n">${t[2]}</span>` : ''}</button>`).join('');
+}
+
+function viewCheck() {
+  const foster = S.mode === 'foster', need = S.amt, cov = covered(), miss = need - cov, un = unnamed(), once = isOnce();
+  const gOpts = D.goals.map(g => `<option value="${g.id}" ${S.target === g.id ? 'selected' : ''}>${esc(g.n)}</option>`).join('');
+  let h = `<div class="card"><div class="row sp"><div class="seg">
+      <button class="${!foster ? 'on' : ''}" data-a="mode" data-v="yes">Say yes to something</button>
+      <button class="${foster ? 'on' : ''}" data-a="mode" data-v="foster">Grow something</button></div>
+      <button class="btn sm" data-a="reset">Reset sample</button></div>`;
+  if (!foster) {
+    h += `<span class="lbl">What is it?</span>
+      <div class="row"><input type="text" id="nm" class="grow1" placeholder="e.g. Choir, helping a friend move…" value="${esc(S.name)}">
+      <select id="cat">${CATNAMES.map(c => `<option ${S.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+      <div class="row" style="margin-top:6px"><span class="note">Quick fill, from your own earlier yes:</span>${D.recent.map((p, i) => `<button class="chip" data-a="preset" data-v="${i}">${esc(p.name)} · ${fmt(p.amt)}</button>`).join('') || '<span class="note">nothing yet</span>'}</div>
+      ${D.rem.length ? `<div class="row" style="margin-top:6px"><span class="note">From Remembered:</span>${D.rem.map(r => `<button class="chip" data-a="fromrem" data-v="${r.id}">＋ ${esc(r.text.length > 26 ? r.text.slice(0, 25) + '…' : r.text)}</button>`).join('')}</div>` : ''}`;
+  } else {
+    h += `<span class="lbl">Which goal should get more time?</span><div class="row"><select id="tg">${gOpts}</select>
+      <span class="note">now ${fmt(goal(S.target).min)} / week ${pill(goal(S.target).min, goal(S.target).base)}</span></div>`;
+  }
+  h += `<span class="lbl">${once ? 'How much time, in total?' : 'How much time, each time it happens?'}</span>
+    <div class="row"><div class="step"><button data-a="amt" data-v="-15">−</button><b>${fmt(S.amt)}</b><button data-a="amt" data-v="15">＋</button></div></div>
+    <span class="lbl">For how long?</span>
+    <div class="seg" style="flex-wrap:wrap;border-radius:18px">${SCOPES.map(s => `<button class="${S.scope === s[0] ? 'on' : ''}" data-a="scope" data-v="${s[0]}">${s[1]}</button>`).join('')}</div>
+    ${S.scope === 'custom' ? `<div class="row" style="margin-top:8px"><span>every</span><input type="text" id="cn" value="${S.n}" size="2" inputmode="numeric" style="width:56px"><select id="cu">${['days', 'weeks', 'months'].map(u => `<option ${S.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select></div>` : ''}
+    ${!once ? `<div class="row" style="margin-top:8px"><label><input type="checkbox" id="unt" ${S.until ? 'checked' : ''}> only until a date</label>${S.until ? `<input type="date" id="dt" value="${S.date}"><span class="note">then the goals go back to normal</span>` : ''}</div>` : ''}
+    <div class="note" style="margin-top:8px">${once ? 'Just this week: a block goes into this week\'s Plan and the time is taken from this week\'s Plan only. Your Goals stay as they are.' : `Goals change (${rhythmText()}). Goals count per week, so on average this is <b>${fmt(eff(S.amt))} per week</b>. The weeks it happens get the full ${fmt(S.amt)} as a block in Plans.`}</div></div>`;
+
+  /* cost list */
+  const parts = [1, 2, 3, 4].map(o => S.lines.filter(l => ordOf(l) === o).reduce((a, l) => a + l.take, 0));
+  h += `<div class="card"><div class="row sp"><h2>What it costs</h2><button class="btn go" data-a="suggest">Suggest</button></div>
+    <div class="note">Time has to come from somewhere. Listed in this order: unnamed time → Max caps → flexible goals → fixed (only with your OK). "Suggest" fills most of it and leaves the rest for you. Change any line with − / ＋, its slider, or by dragging a handle on the bar; the other lines give way so you never place more than needed.</div>
+    <div class="bar2" id="bar2" title="grey stripes = unnamed time · colours = goals · red stripes = still open. Drag a handle to move time between two neighbours."><div class="tr">${S.lines.filter(l => l.take > 0).map(l => `<i class="b${ordOf(l)}" style="width:${l.take / Math.max(need, 1) * 100}%"></i>`).join('')}${miss > 0 ? `<i class="b0" style="width:${miss / Math.max(need, 1) * 100}%"></i>` : ''}</div>${(() => { let c = 0; return S.lines.map((l, i) => { if (l.take <= 0) return ''; c += l.take; return `<b class="hd" data-h="${i}" style="left:${c / Math.max(need, 1) * 100}%" role="slider" aria-label="end of ${l.id === 'un' ? 'unnamed time' : esc(goal(l.id).n)}"></b>`; }).join(''); })()}</div>
+    ${!once ? `<div class="note" style="margin-top:4px">Amounts on the lines are for <b>each time it happens</b> (${rhythmText()}). The goals' own weekly numbers move by the average (× ${FACTOR().toFixed(2)}); see "after" below each line.</div>` : ''}
+    <div class="row sp"><b>${fmt(cov)} of ${fmt(need)} placed</b><span class="note">${miss > 0 ? fmt(miss) + ' still open' : miss < 0 ? fmt(-miss) + ' extra' : 'all placed'}</span></div>`;
+  S.lines.forEach((l, i) => {
+    const g = l.id === 'un' ? null : goal(l.id), o = ordOf(l);
+    const before = l.id === 'un' ? un : amount(g, S.scope), after = before - eff(l.take);
+    h += `<div class="cost"><div><span class="nm">${l.id === 'un' ? '<i class="hatch"></i> Unnamed time' : esc(g.n)}</span> <span class="pill ${o === 4 ? 'fixed' : 'ord'}">${ORDL[o]}</span></div>
+      <div class="step"><button data-a="take" data-i="${i}" data-v="-15">−</button><b>${l.take ? fmt(-l.take) : '0'}</b><button data-a="take" data-i="${i}" data-v="15">＋</button></div>
+      <div class="hint">${l.id === 'un' ? `${fmt(Math.max(0, un))} free this week` : `${fmt(before)} → ${fmt(after)} ${pill(after, g.base)}`}${o === 4 ? ' · <b style="color:var(--warn)">fixed: moving it needs your OK</b>' : ''}${l.take === 0 && i > 1 ? ' <button class="btn sm" data-a="drop" data-i="' + i + '">remove line</button>' : ''}</div>
+      <input type="range" class="sl o${o}" data-slide="${i}" min="0" max="${Math.floor(lineCap(l) / 15) * 15}" step="15" value="${l.take}" aria-label="Time taken from ${l.id === 'un' ? 'unnamed time' : esc(g.n)}"></div>`;
+  });
+  const used = new Set(S.lines.map(l => l.id)), more = D.goals.filter(g => !used.has(g.id) && !(foster && g.id === S.target));
+  h += `<div class="row" style="margin-top:8px"><select id="addsel"><option value="">＋ take from another goal…</option>${more.map(g => `<option value="${g.id}">${esc(g.n)}${g.type === 'fixed' ? ' (fixed)' : ''}</option>`).join('')}</select></div>`;
+  if (miss > 0) h += `<div class="openbox"><b>${fmt(miss)} still open.</b> ${S.suggested ? 'Your turn: pick where the rest comes from (＋ above or the list). ' : ''}You can still accept: what stays open lands on top of your 112 h awake week and shows as <b>overtime</b> in Overviews.</div>`;
+  if (hasFixed()) { const f = fixedLines().map(l => goal(l.id).n); h += `<div class="card warn" style="margin:10px 0 0"><label><input type="checkbox" id="cf" ${S.confirm ? 'checked' : ''}> <b>I know ${f.join(', ')} ${f.length > 1 ? 'are' : 'is'} fixed.</b> Move it anyway.</label></div>`; }
+  h += `</div>`;
+
+  /* before / after */
+  const tgName = foster ? goal(S.target).n : (S.name.trim() || 'New thing');
+  const tgBefore = foster ? amount(goal(S.target), S.scope) : 0;
+  h += `<div class="card hl"><h2>The result</h2><table><tr><th></th><th class="r">${once ? 'this week now' : 'goal / week now'}</th><th class="r">after</th><th></th></tr>
+    <tr><td><b>${esc(tgName)}</b>${foster ? '' : ' <span class="dim">(new · ' + esc(S.cat) + ')</span>'}</td><td class="r">${fmt(tgBefore)}</td><td class="r"><b>${fmt(tgBefore + eff(S.amt))}</b></td><td>${foster ? pill(tgBefore + eff(S.amt), goal(S.target).base) : '<span class="pill grow">▲ grow</span>'}</td></tr>`;
+  S.lines.filter(l => l.take > 0).forEach(l => {
+    const g = l.id === 'un' ? null : goal(l.id), b = l.id === 'un' ? un : amount(g, S.scope);
+    h += `<tr><td>${l.id === 'un' ? '<i class="hatch"></i> Unnamed time' : esc(g.n)}</td><td class="r">${fmt(b)}</td><td class="r">${fmt(b - eff(l.take))}</td><td>${g ? pill(b - eff(l.take), g.base) : ''}</td></tr>`;
+  });
+  h += `</table><div class="note" style="margin-top:6px">Data only: ${once ? 'this week\'s Plan changes, Goals stay.' : 'Goals change ' + rhythmText() + (S.until && S.date ? ' until ' + fmtDate(S.date) + ', then back to normal' : '') + '.'}${miss > 0 ? ' Overtime +' + fmt(miss) + '.' : ''}</div></div>`;
+
+  const okName = foster || S.name.trim().length > 0, okDate = !(!once && S.until && !S.date), okN = !(S.scope === 'custom' && !(S.n > 0));
+  const can = okName && okDate && okN && S.amt > 0 && (!hasFixed() || S.confirm);
+  h += `<div class="row"><button class="btn pri" data-a="accept" ${can ? '' : 'disabled'}>Accept</button><button class="btn" data-a="skip">Skip it</button>
+    <span class="note">${!okName ? 'Give it a name first.' : !okDate ? 'Pick the end date.' : !okN ? 'Type a number for "every …".' : hasFixed() && !S.confirm ? 'Tick the fixed-time box to accept.' : 'Accept changes it for real; every change can be undone under Changes.'}</span></div>`;
+  return h;
+}
+
+function viewRem() {
+  let h = `<div class="card"><h2>Things you remembered</h2><div class="note">Everything from the "＋ I remembered something" line. Each one gets exactly one of: <b>Drop it</b>, or <b>Sort it</b> (a category is required) and then give it time or say it needs none now. Whatever you choose moves to Changes by itself, where you can undo it.</div>
+    <div class="row" style="margin-top:8px"><input type="text" id="newrem" class="grow1" placeholder="I just remembered…"><button class="btn pri" data-a="addrem">Add</button></div></div>`;
+  if (!D.rem.length) h += `<div class="card note">Nothing waiting. 🌿</div>`;
+  D.rem.forEach(r => {
+    h += `<div class="card"><div class="row sp"><b>${esc(r.text)}</b><span class="note">${esc(r.src)}</span></div>`;
+    if (!r.sorting) h += `<div class="row" style="margin-top:8px"><button class="btn pri sm" data-a="sortopen" data-v="${r.id}">Sort it</button><button class="btn sm" data-a="delrem" data-v="${r.id}">Drop it</button></div>`;
+    else h += `<div class="row" style="margin-top:8px"><span class="note">Step 1 · category:</span><select data-a="remcat" data-v="${r.id}"><option value="">choose…</option>${CATNAMES.map(c => `<option ${r.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select><button class="btn sm" data-a="sortback" data-v="${r.id}">back</button></div>
+      ${r.cat ? `<div class="row" style="margin-top:8px"><span class="note">Step 2 · time:</span><button class="btn pri sm" data-a="give" data-v="${r.id}">Give it time…</button><button class="btn sm" data-a="notime" data-v="${r.id}">Done, no time for now</button></div><div class="note" style="margin-top:4px">"No time for now" saves it as a subcategory in ${esc(r.cat)} with no goal; you can give it time on the Goals page any time later.</div>` : '<div class="note" style="margin-top:4px">Pick a category to continue.</div>'}`;
+    h += `</div>`;
+  });
+  h += `<div class="card"><h2>Where you type it</h2><div class="note">One text line, no sorting at that moment.</div><div class="row" style="gap:18px;margin-top:8px;align-items:flex-start">
+    <div><div class="mini"><b>Tap screen</b><div class="tiles">${'<i></i>'.repeat(10)}</div><div class="rem">＋ I remembered something…</div></div><div class="note" style="margin-top:4px">A thin dashed line under the tiles. Tap, type, done.</div></div>
+    <div><div class="mini"><b>Evening check-in</b><div style="margin:8px 0;display:flex;justify-content:space-between"><span>Remembered today</span><span class="badge">${D.rem.length}</span></div><div class="rem">Sort now</div></div><div class="note" style="margin-top:4px">A row with a count. "Sort now" opens this tab.</div></div></div></div>`;
+  return h;
+}
+
+function viewLog() {
+  if (!D.log.length) return `<div class="card note">No changes yet. Accept, sort or drop something and it shows up here, with its own Undo.</div>`;
+  const K = { yes: 'Yes-check', foster: 'Foster / Reduce', drop: 'Remembered · dropped', sort: 'Remembered · sorted' };
+  let h = `<div class="card"><h2>Changes</h2><div class="note">Newest first. Undo puts back only that change's own amounts; later changes to the same goal stay. Undoing a sort or yes from the Remembered list puts the item back there.</div>`;
+  D.log.slice().reverse().forEach(e => {
+    h += `<div class="hist ${e.undone ? 'undone' : ''}"><div class="row sp"><b>${esc(e.title)}</b><span class="note">${e.when}</span></div>
+      <div class="note">${e.kind === 'drop' || e.kind === 'sort' ? '' : (e.scope === 'once' ? 'This week only (Plan)' : 'Goals · ' + e.rhythm) + (e.until ? ' · until ' + fmtDate(e.until) + ', then back to normal' : '') + ' · '}${K[e.kind]}</div>
+      ${e.lines.length ? `<ul class="plain">${e.lines.map(l => `<li>${esc(l.n)} ${l.d > 0 ? '＋' : l.d < 0 ? '−' : ''}${l.d ? fmt(Math.abs(l.d)) : '(no time yet)'}</li>`).join('')}</ul>` : ''}
+      <button class="btn sm" data-a="undo" data-v="${e.id}">${e.undone ? 'Redo' : 'Undo'}</button>${e.undone ? ' <span class="note">undone</span>' : ''}</div>`;
+  });
+  h += `</div>`;
+  if (D.blocks.length) h += `<div class="card"><h2>Blocks added to this week's Plan</h2>${D.blocks.map(b => `<div>${esc(b.n)} <span class="dim">· ${esc(b.grp)}</span> · <b>${fmt(b.min)}</b></div>`).join('')}</div>`;
+  return h;
+}
+
+function viewNotes() {
+  return `<div class="card"><h2>For the build (not part of the app screen)</h2>
+  <ul class="plain">
+  <li><b>New record type: none for 04f.</b> Everything reuses existing records (goals, plan blocks, discoveries) plus ONE small log record <code>shift</code>.</li>
+  <li><code>shift</code> {id, at, kind: yes|foster|drop|sort, scope: once|weekly|other|custom, every:{n,unit}, until, title, remItem, lines:[{goalId|'unnamed'|newGoalId, d minutes}], undone} = the Changes list. Undo = apply −d to each line (and put <code>remItem</code> back in Remembered); Redo = apply +d. Syncs like any record (id + last-changed).</li>
+  <li><b>Rhythm:</b> goals count per week, so "every other week" / "every 3 days" / "every 2 months" changes the goal by amount × weeks-per-time (the average). <b>Needs a matching rhythm in Plans</b> (a block that repeats every other week / every X): new feature idea for 02a.</li>
+  <li><b>Every week / other / custom:</b> edits the goal's weekly minutes on the goals in <code>lines</code>; "until a date" reuses the goal fields <code>until</code> + <code>after: 'normal'</code> from 02b. A new thing creates a subcategory + goal.</li>
+  <li><b>Just this week:</b> adds a plan block for the new thing and lowers existing plan blocks of this week; Goals untouched.</li>
+  <li><b>Remembered list</b> = record <code>discovery</code> {id, text, src, cat, deleted}. Drop → <code>deleted</code> + a <code>shift</code> (kind drop). Sort + "no time" → subcategory with a 0 goal + a <code>shift</code> (kind sort). Give it time → this screen prefilled; Accept removes it from the list and logs the yes.</li>
+  <li><b>Quick fill</b> = the user's own earlier yes, read from the <code>shift</code> log (kind yes, newest first, one per name). No extra record, no built-in examples.</li>
+  <li>Cost order is code, not data: unnamed time → Max caps (≤ 25 % each) → flexible (≤ 20 %, reduce-direction first) → fixed (never automatic, needs a tick). "Suggest" fills about two thirds and leaves the rest open.</li>
+  <li>Look: grey diagonal stripes = unnamed time (as in Plans / Overviews "untapped"); red vertical stripes = still open / overtime (as in Overviews).</li>
+  <li>Needs from other screens: tap screen gets the "＋ I remembered something…" line; check-in gets the "Remembered today" row; More menu: Yes-check entry (02k).</li>
+  <li>Not blocked: you may accept with time still open; it becomes overtime in Overviews.</li>
+  </ul></div>`;
+}
+
+function render() {
+  renderTabs();
+  const keepFocus = document.activeElement && document.activeElement.id;
+  $('view').innerHTML = { check: viewCheck, rem: viewRem, log: viewLog, notes: viewNotes }[S.tab]();
+  if (keepFocus && $(keepFocus) && $(keepFocus).tagName === 'INPUT' && $(keepFocus).type === 'text') { const el = $(keepFocus); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+}
+
+/* ---------- actions ---------- */
+const stamp = () => today.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' · now';
+function accept() {
+  const foster = S.mode === 'foster', once = isOnce(), lines = [];
+  const id = 'x' + (S.nextId++), until = !once && S.until ? S.date : '';
+  let title, remItem = null;
+  if (foster) {
+    const g = goal(S.target), d = eff(S.amt); title = `Grow ${g.n} by ${fmt(S.amt)} (${rhythmText()})`;
+    once ? D.adj[g.id] = (D.adj[g.id] || 0) + d : g.min += d;
+    lines.push({ ref: g.id, n: g.n, d });
+  } else {
+    title = `Yes to ${S.name.trim()} (${fmt(S.amt)}, ${rhythmText()})`;
+    const gid = 'n' + id, d = eff(S.amt);
+    once ? D.blocks.push({ id: gid, n: S.name.trim(), grp: S.cat, min: S.amt }) : D.goals.push({ id: gid, n: S.name.trim(), grp: S.cat, type: 'flex', min: d, base: d });
+    lines.push({ ref: gid, n: S.name.trim() + ' (new)', d: once ? S.amt : d, isNew: true, grp: S.cat });
+    const pr = D.recent.findIndex(p => p.name === S.name.trim()); if (pr >= 0) D.recent.splice(pr, 1);
+    D.recent.unshift({ name: S.name.trim(), cat: S.cat, amt: S.amt, scope: S.scope });
+    if (S.fromRem) { remItem = D.rem.find(r => r.id === S.fromRem); D.rem = D.rem.filter(r => r.id !== S.fromRem); }
+  }
+  S.lines.filter(l => l.take > 0).forEach(l => {
+    const d = eff(l.take);
+    if (l.id === 'un') { lines.push({ ref: 'un', n: 'Unnamed time', d: -d }); return; }
+    const g = goal(l.id); once ? D.adj[g.id] = (D.adj[g.id] || 0) - d : g.min -= d;
+    lines.push({ ref: g.id, n: g.n, d: -d });
+  });
+  D.log.push({ id, kind: foster ? 'foster' : 'yes', scope: once ? 'once' : 'weekly', rhythm: rhythmText(), until, title, lines, remItem, undone: false, when: stamp() });
+  toast('Done. ' + title + ' · undo under Changes');
+  S.name = ''; S.fromRem = null; S.until = false; S.date = ''; freshLines();
+}
+function logSimple(kind, title, lines, remItem) { D.log.push({ id: 'x' + (S.nextId++), kind, scope: '', rhythm: '', until: '', title, lines, remItem, undone: false, when: stamp() }); }
+function applyLines(e, sign) {   // sign -1 = undo, +1 = redo
+  e.lines.forEach(l => {
+    if (l.ref === 'un') return;
+    if (l.isNew) {
+      if (sign < 0) { e.scope === 'once' ? D.blocks = D.blocks.filter(b => b.id !== l.ref) : D.goals = D.goals.filter(g => g.id !== l.ref); }
+      else { const n = l.n.replace(' (new)', ''); e.scope === 'once' ? D.blocks.push({ id: l.ref, n, grp: l.grp, min: l.d }) : D.goals.push({ id: l.ref, n, grp: l.grp, type: 'flex', min: l.d, base: l.d }); }
+      return;
+    }
+    const g = goal(l.ref); if (!g) return;
+    e.scope === 'once' ? D.adj[g.id] = (D.adj[g.id] || 0) + sign * l.d : g.min += sign * l.d;
+  });
+}
+function undoToggle(e) {
+  const undoing = !e.undone;
+  if (e.kind === 'drop') { undoing ? D.rem.push(e.remItem) : D.rem = D.rem.filter(r => r.id !== e.remItem.id); }
+  else if (e.kind === 'sort') {
+    const l = e.lines[0];
+    if (undoing) { D.goals = D.goals.filter(g => g.id !== l.ref); D.rem.push(Object.assign({}, e.remItem, { sorting: true })); }
+    else { D.goals.push({ id: l.ref, n: l.n.replace(' (new)', ''), grp: l.grp, type: 'flex', min: 0, base: 0 }); D.rem = D.rem.filter(r => r.id !== e.remItem.id); }
+  } else {
+    applyLines(e, undoing ? -1 : 1);
+    if (e.remItem) { undoing ? D.rem.push(Object.assign({}, e.remItem, { sorting: true })) : D.rem = D.rem.filter(r => r.id !== e.remItem.id); }
+  }
+  e.undone = undoing;
+  toast((undoing ? 'Undone: ' : 'Redone: ') + e.title);
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-a]'); if (!b || b.tagName === 'SELECT') return;
+  const a = b.dataset.a, v = b.dataset.v, i = +b.dataset.i;
+  if (a === 'tab') S.tab = v;
+  else if (a === 'mode') { S.mode = v; freshLines(); }
+  else if (a === 'scope') { S.scope = v; freshLines(); }
+  else if (a === 'amt') { S.amt = Math.max(15, S.amt + +v); freshLines(); }
+  else if (a === 'suggest') suggest();
+  else if (a === 'take') { setTake(i, S.lines[i].take + +v); }
+  else if (a === 'drop') S.lines.splice(i, 1);
+  else if (a === 'preset') { const p = D.recent[+v]; S.mode = 'yes'; S.name = p.name; S.cat = p.cat; S.amt = p.amt; S.scope = p.scope; freshLines(); }
+  else if (a === 'fromrem') { const r = D.rem.find(x => x.id === v); S.mode = 'yes'; S.name = r.text.replace(/\?$/, ''); S.cat = r.cat || S.cat; S.fromRem = v; freshLines(); }
+  else if (a === 'accept') accept();
+  else if (a === 'skip') { S.name = ''; S.fromRem = null; freshLines(); toast('Skipped. Nothing changed.'); }
+  else if (a === 'reset') { D = SEED(); S.name = ''; S.fromRem = null; freshLines(); toast('Sample numbers restored'); }
+  else if (a === 'undo') undoToggle(D.log.find(x => x.id === v));
+  else if (a === 'addrem') { const t = $('newrem').value.trim(); if (t) D.rem.push({ id: 'r' + (S.nextId++) + 'm', text: t, src: 'Typed here · now', cat: '', sorting: false }); }
+  else if (a === 'sortopen') D.rem.find(x => x.id === v).sorting = true;
+  else if (a === 'sortback') { const r = D.rem.find(x => x.id === v); r.sorting = false; r.cat = ''; }
+  else if (a === 'delrem') { const r = D.rem.find(x => x.id === v); D.rem = D.rem.filter(x => x.id !== v); logSimple('drop', 'Dropped: ' + r.text, [], r); toast('Dropped · it is in Changes if you want it back'); }
+  else if (a === 'notime') { const r = D.rem.find(x => x.id === v), gid = 'g' + r.id; D.goals.push({ id: gid, n: r.text, grp: r.cat, type: 'flex', min: 0, base: 0 }); D.rem = D.rem.filter(x => x.id !== v); logSimple('sort', `Sorted: ${r.text} → ${r.cat}`, [{ ref: gid, n: r.text + ' (new)', d: 0, grp: r.cat, isNew: true }], r); toast('Sorted into ' + r.cat + ' · no time for now'); }
+  else if (a === 'give') { const r = D.rem.find(x => x.id === v); S.tab = 'check'; S.mode = 'yes'; S.name = r.text.replace(/\?$/, ''); S.cat = r.cat; S.fromRem = r.id; freshLines(); }
+  render();
+});
+document.addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.id === 'cat') S.cat = t.value;
+  else if (t.id === 'tg') { S.target = t.value; freshLines(); }
+  else if (t.id === 'unt') S.until = t.checked;
+  else if (t.id === 'dt') S.date = t.value;
+  else if (t.id === 'cn') { S.n = Math.max(0, parseInt(t.value, 10) || 0); }
+  else if (t.id === 'cu') S.unit = t.value;
+  else if (t.id === 'cf') S.confirm = t.checked;
+  else if (t.id === 'addsel' && t.value) { S.lines.push({ id: t.value, take: 0 }); S.confirm = false; }
+  else if (t.dataset.a === 'remcat') { D.rem.find(x => x.id === t.dataset.v).cat = t.value; }
+  else return;
+  render();
+});
+let DRAG = null;
+function refreshCheck() { const tmp = document.createElement('div'); tmp.id = 'view'; tmp.innerHTML = viewCheck(); morph($('view'), tmp); renderTabs(); }
+document.addEventListener('pointerdown', ev => {
+  const h = ev.target.closest('.hd'); if (!h) return; ev.preventDefault(); h.setPointerCapture(ev.pointerId);
+  const i = +h.dataset.h, order = S.lines.map((l, k) => k).filter(k => S.lines[k].take > 0), at = order.indexOf(i), j = order[at + 1];
+  DRAG = { i, j: j === undefined ? null : j, x0: ev.clientX, w: $('bar2').getBoundingClientRect().width, a0: S.lines[i].take, b0: j === undefined ? 0 : S.lines[j].take, c0: covered() };
+});
+document.addEventListener('pointermove', ev => {
+  if (!DRAG) return; const D0 = DRAG, A = S.lines[D0.i], B = D0.j == null ? null : S.lines[D0.j];
+  let dm = Math.round((ev.clientX - D0.x0) / D0.w * S.amt / 15) * 15;
+  const hi = B ? Math.min(lineCap(A) - D0.a0, D0.b0) : Math.min(lineCap(A) - D0.a0, S.amt - D0.c0);
+  const lo = B ? Math.max(-D0.a0, D0.b0 - lineCap(B)) : -D0.a0;
+  dm = Math.max(lo, Math.min(hi, dm)); A.take = D0.a0 + dm; if (B) B.take = D0.b0 - dm; S.confirm = false; refreshCheck();
+});
+document.addEventListener('pointerup', () => { DRAG = null; });
+function morph(a, b) {   // patch the page in place, so a slider being dragged is not replaced
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b.cloneNode(true)); return; }
+  if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+  if (a.nodeType !== 1) return;
+  [...a.attributes].forEach(x => { if (!b.hasAttribute(x.name)) a.removeAttribute(x.name); });
+  [...b.attributes].forEach(x => { if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value); });
+  if (a.nodeName === 'INPUT') { if (a.type === 'checkbox') a.checked = b.checked; else if (a !== document.activeElement || a.type === 'range') a.value = b.getAttribute('value') || ''; return; }
+  if (a.nodeName === 'SELECT') { a.value = b.value; }
+  const ac = [...a.childNodes], bc = [...b.childNodes];
+  for (let i = 0; i < Math.min(ac.length, bc.length); i++) morph(ac[i], bc[i]);
+  for (let i = bc.length; i < ac.length; i++) ac[i].remove();
+  for (let i = ac.length; i < bc.length; i++) a.appendChild(bc[i].cloneNode(true));
+}
+document.addEventListener('input', ev => {
+  if (ev.target.dataset && ev.target.dataset.slide != null) {
+    setTake(+ev.target.dataset.slide, +ev.target.value);
+    refreshCheck(); return;
+  } if (ev.target.id === 'cn') { S.n = Math.max(0, parseInt(ev.target.value, 10) || 0); render(); return; } if (ev.target.id === 'nm') { S.name = ev.target.value; const b = document.querySelector('[data-a=accept]'); if (b) b.disabled = !(S.name.trim() && (!hasFixed() || S.confirm)); } });
+freshLines(); render();
+</script>
 <script src="../_shared/nav.js"></script>
 </body>
 </html>

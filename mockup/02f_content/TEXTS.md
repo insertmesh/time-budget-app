@@ -69,6 +69,19 @@ Under the quotes (`rules.purpose`, wording from the web chat, Samuel's answer 20
 - `stuck.later` Leave it for later (next / checkout) · v9.2
 - `stuck.startOfDay` Your day was planned to start at <07:00>. What's up? · v9.1
 
+### 3c. What counts as what (content v5, draft; Samuel's rename "Chill" → "Self Care", Decision 2026-11-24; web version in sync via PHILOSOPHY_SHARED.md)
+One line per main category, shown as a hint where a category is explained (Categories page, onboarding, "pick").
+- `cat.work` **Work** · Paid work and what comes with it: calls, emails, admin for the job.
+- `cat.commute` **Commute** · Any longer time in the car or on the way, whatever the reason. Shopping itself isn't.
+- `cat.chores` **Chores** · Things that have to get done: cleaning, dishes, laundry, repairs, errands. Unloved but healthy appointments can live here.
+- `cat.food` **Food** · Cooking, eating, coffee breaks. Even the 15-minute pizza.
+- `cat.family` **Family** · Time with partner, kids and relatives, TV together included.
+- `cat.friends` **Friends** · Meeting, calling, helping out.
+- `cat.hobby` **Hobby** · What you do for the joy of doing it: music, synths, making things.
+- `cat.selfcare` **Self Care** (was Chill) · Rest and looking after yourself: chilling on the couch, a massage, talking with a therapist.
+- SETTLED (Samuel, 2026-11-24): the old SUBcategory "Self care" is now **Body care** (hygiene, toilet time; stays under Chores; default name, changeable). "Calming down after a meltdown" is its own subcategory under Self Care.
+- Old tile lines with "Chill" / "Chilling": none in the app texts (only the demo tile title, now "Self Care"). A line like "Chilling logged. No guilt." would become e.g. "Self Care logged. No guilt." wherever it exists (not in these files).
+
 ## 4. Bedtime and morning
 - `sleep.title` Time to sleep! · v9.2
 - `sleep.over` + <0:25> past bedtime (orange clock) · v9.2
@@ -134,8 +147,8 @@ Label · options · one-line helper. Helpers stay one line.
 - `set.soundPack` **Sound pack** · Felt · Synth · Chalk · Silly · Locked ones unlock with rewards.
 - `set.theme` **Theme** · Felt (+ unlocked) · The look of your tiles and rewards.
 - `set.plainRewards` **Plain rewards** · On · Off · Neutral look instead of the theme's.
-### 7g. Self care
-- `set.selfcare` **Log it** · On · Off · On: toilet time gets its own line and long baths count as Chores or Chill. Off ("Don't care"): it's counted between activities. No judgement either way.
+### 7g. Body care (sub of Chores; renamed from "Self care" 2026-11-24, default name, Samuel can change it)
+- `set.selfcare` **Log it** · On · Off · On: toilet time gets its own line and long baths count as Chores or Self Care. Off ("Don't care"): it's counted between activities. No judgement either way.
 ### 7h. Data and calendar
 - `set.calSync` **Calendar sync** · Off · Daily · First day of the month · Brings your dates in, so planning gets easier.
 - `set.calPush` **Also add my plans to the calendar** · On · Off

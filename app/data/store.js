@@ -73,6 +73,17 @@
         d.del = Object.assign({}, d.del || {}, { [id]: Date.now() });
         ls.setItem(KEY, JSON.stringify(d)); emit('entries');
       },
+      // 04k: change several taps at once (check-in "Change"). fn gets the timer data and may add, change or remove
+      // entries (removals must leave a mark in data.del). Changed and new entries get a fresh `u` stamp.
+      editTimer(fn) {
+        const d = readJSON(KEY); if (!d || !Array.isArray(d.entries)) return null;
+        const strip = e => JSON.stringify(Object.assign({}, e, { u: 0 }));
+        const old = new Map(d.entries.map(e => [e.id, strip(e)]));
+        const out = fn(d);
+        const t = Date.now();
+        d.entries.forEach(e => { if (old.get(e.id) !== strip(e)) e.u = t; });
+        ls.setItem(KEY, JSON.stringify(d)); emit('entries'); return out === undefined ? true : out;
+      },
       onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
     };
     if (win) win.addEventListener('storage', e => { if (e.key === RKEY) emit('records'); else if (e.key === KEY) emit('entries'); });

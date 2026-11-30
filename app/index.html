@@ -147,20 +147,20 @@ const TABS = [['tap','Tap'],['plans','Plans'],['overviews','Overviews'],['reward
 
 /* ---------- screens: the real timer + the approved mockups (plain names, Decision 2026-11-17) ---------- */
 const PAGE = {
-  tap: 'timer.html', plans: M + '02a_plans/plans.html', overviews: M + '02c_overviews/overviews.html', rewards: M + '02d_rewards/rewards.html',
+  tap: 'timer.html', plans: 'screens/plans.html', overviews: 'screens/overviews.html', rewards: 'screens/rewards.html',   // plans/overviews/rewards: REAL (04h)
   categories: 'screens/categories.html', goals: 'screens/categories.html#goals',   // REAL (04h)
   settings: 'screens/settings.html',   // REAL (04h)
 
   rules: M + '02f_content/content.html#tbshow=rules', tour: M + '02f_content/content.html#tbshow=onb',
-  checkin: M + '06_checkin/checkin.html', journey: 'screens/journey.html', yes: M + '08_yes_check/yes_check.html', more: null,
+  checkin: 'screens/checkin.html', journey: 'screens/journey.html', yes: M + '08_yes_check/yes_check.html', more: null,   // checkin/journey: REAL (04h)
   sync: 'sync.html',                               // REAL screen (04f): Google Drive sync; moves into Settings when Settings is built
   feedback: '../feedback/index.html'               // REAL (04i): feedback page with the Google Form; gets ?from=app&screen=<last screen>
 };
-const REAL = { tap: 1, more: 1, sync: 1, feedback: 1, categories: 1, goals: 1, settings: 1, journey: 1 };         // screens that work for real (no "Preview" label)
+const REAL = { tap: 1, plans: 1, overviews: 1, rewards: 1, checkin: 1, more: 1, sync: 1, feedback: 1, categories: 1, goals: 1, settings: 1, journey: 1 };         // screens that work for real (no "Preview" label)
 const TITLE = { tap: 'Tap', plans: 'Plans', overviews: 'Overviews', rewards: 'Rewards', more: 'More', categories: 'Categories', goals: 'Goals',
   settings: 'Settings', rules: 'Rules', tour: 'Tour', checkin: 'Check-in', journey: 'Journey', yes: 'Yes-check', sync: 'Sync', feedback: 'Feedback' };
 const MORE = [['sync','⟳','Sync · Google Drive'],['categories','▤','Categories'],['goals','◎','Goals'],['settings','⚙','Settings'],['rules','?','Rules'],['tour','▶','Tour (onboarding)'],['feedback','✎','Feedback & bugs'],
-  ['checkin','☾','Check-in · coming (06)'],['journey','➶','Journey · shape your week'],['yes','✓','Yes-check · coming (08)']];
+  ['checkin','☾','Check-in'],['journey','➶','Journey · shape your week'],['yes','✓','Yes-check · coming (08)']];
 const MOCK = { plans: '/02a_plans/plans.html', overviews: '/02c_overviews/overviews.html', rewards: '/02d_rewards/rewards.html',
   settings: '/02e_settings/settings.html', checkin: '/06_checkin/checkin.html', journey: '/07_journey/journey.html' };
 const pathOf = u => decodeURIComponent(new URL(u, location.href).pathname);

@@ -45,12 +45,32 @@
       const p = list[i - 1];
       return !(p && p.start === e.start && p.tile === e.tile && (p.detail || null) === (e.detail || null));
     });
+    list = dropStale(list);
     // rule 3: later tap wins, real gaps stay
     for (let i = 0; i < list.length - 1; i++) {
       const e = list[i], next = list[i + 1];
       if (e.end == null || e.end > next.start) e.end = next.start;
     }
     return list;
+  }
+
+  /* rule 6 (04k): your tap wins. Unplanned time and autopilot switches are made by the app (field autoAt = when).
+     A device with old data can make them although another device had already tapped by then. Such an entry is dropped,
+     and the tile it had "ended" runs until your tap again. Confirmed or edited ones are yours and stay. */
+  function dropStale(list) {
+    const byId = new Map(list.map(e => [e.id, e]));
+    const gone = new Set();
+    const mine = e => !e.autoAt && ['tap', 'forgot', 'sleepq', 'split', 'plan'].includes(e.src || 'tap');
+    for (const x of list) {
+      if (!x.autoAt || !x.autoFrom || x.approved || x.edited || (x.src !== 'unplanned' && x.src !== 'auto')) continue;
+      if (gone.has(x.autoFrom)) { gone.add(x.id); continue; }     // a chain on top of a stale switch
+      const prev = byId.get(x.autoFrom); if (!prev) continue;
+      const y = list.find(e => mine(e) && e.id !== x.id && e.tap !== prev.tap && e.start > prev.start && e.start <= x.autoAt);
+      if (!y) continue;
+      gone.add(x.id);
+      if (prev.end === x.start) prev.end = y.start > prev.end ? y.start : prev.end;
+    }
+    return gone.size ? list.filter(e => !gone.has(e.id)) : list;
   }
 
   function mergeDel(a, b) {

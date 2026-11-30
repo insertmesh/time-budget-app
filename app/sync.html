@@ -74,7 +74,7 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
   if (!S) { $('title').textContent = 'Open this inside the app (app/index.html).'; return; }
 
   const ago = t => { if (!t) return 'never'; const s = Math.round((Date.now() - t) / 1000);
-    return s < 10 ? 'just now' : s < 60 ? s + ' s ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }); };
+    return s < 10 ? 'just now' : s < 60 ? s + ' s ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : new Date(t).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }); };
   let I = null;
   function draw(i) {
     I = i;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Time Budget – content v4</title>
+<title>Time Budget – content v6</title>
 <style>
 :root { --bg:#F4F6F3; --surface:#FFFFFF; --ink:#1D2927; --muted:#5E6D68; --line:#DCE3DF; --accent:#3D6B5E; --accent-soft:#DDEAE4; --warn:#9A4F36; --warn-soft:#F5E4DC; --good:#2F7A4F;
   --font-ui:"Figtree",system-ui,"Segoe UI",sans-serif; --font-head:"Literata",Georgia,serif; }
@@ -62,7 +62,7 @@ p { margin:0 0 12px; }
 </head>
 <body>
 <div class="wrap">
-<p class="mock">MOCKUP 02f · content v4 · no app logic · felt look, images from v6 + app (Sleep tile)</p>
+<p class="mock">MOCKUP 02f · content v6 · no app logic · felt look, images from v6 + app (Sleep tile)</p>
 <div class="tabs" id="tabs">
   <button data-t="onb" class="on">Onboarding</button>
   <button data-t="rules">Rules</button>
@@ -99,6 +99,7 @@ p { margin:0 0 12px; }
   </div>
   <div class="sec"><h3>Stuck "?" questions</h3><div class="chips"><span class="chip">I slept (forgot to tap)</span><span class="chip">Couldn't sleep</span><span class="chip">Doomscrolling</span><span class="chip">Meltdown</span><span class="chip">Shutdown</span><span class="chip">None of ya business</span></div></div>
   <div class="sec"><h3>Checkout comments (tap one)</h3><div class="pop" id="pop"></div><div class="chips" id="cc"></div></div>
+  <div class="sec"><h3>What counts as what</h3><div id="wcl"></div></div>
   <div class="sec"><h3>Closing</h3><div class="msg" style="text-align:center;font-family:var(--font-head);font-size:22px">☾ Nighty night!<br><span class="muted" style="font-family:var(--font-ui);font-size:14px">You can close the app. Sleep keeps counting.</span></div></div>
 </section>
 <section id="set" class="hidden">
@@ -129,7 +130,7 @@ const TILES = {
   a09:{title:'Work',els:[{e:2,r:[82,230,250,400],a:'b'},{e:1,r:[150,130,420,420],a:'b'},{e:3,r:[345,105,432,230],a:'c'}]},
   a06:{title:'Food',els:[{e:2,r:[165,335,345,432],a:'b'},{e:1,r:[95,85,365,370],a:'b'},{e:3,r:[330,215,432,330],a:'c'}]},
   a01:{title:'Family',els:[{e:1,r:[170,100,385,425],a:'b'},{e:2,r:[82,245,250,425],a:'b'},{e:3,r:[350,300,428,405],a:'b'}]},
-  a03:{title:'Chilling',els:[{e:2,r:[95,90,200,190],a:'c'},{e:1,r:[120,200,395,420],a:'b'},{e:3,r:[320,240,432,330],a:'c'}]},
+  a03:{title:'Self Care',els:[{e:2,r:[95,90,200,190],a:'c'},{e:1,r:[120,200,395,420],a:'b'},{e:3,r:[320,240,432,330],a:'c'}]},
   a05:{title:'Chores',els:[{e:2,r:[82,190,200,425],a:'b'},{e:1,r:[160,95,350,425],a:'b'},{e:3,r:[325,215,432,325],a:'c'}]}
 };
 const bgOf = id => ((parseInt(id.slice(1),10)-1)%3)+1;
@@ -203,6 +204,17 @@ function show(id) {
 }
 const CC = ['Sweet! +1','Damn. −1','Noted! +0','Nice one. +1','Fair enough. +0','Honest answer. +1'];
 document.getElementById('cc').innerHTML = CC.map(c=>`<button class="chip" data-cc="${c}">${c.replace(/ [+−]\d$/,'')}</button>`).join('');
+const WCL = [
+ ['Work','Paid work and what comes with it: calls, emails, admin for the job.'],
+ ['Commute','Any longer time in the car or on the way, whatever the reason. Shopping itself isn\'t.'],
+ ['Chores','Things that have to get done: cleaning, dishes, laundry, repairs, errands. Unloved but healthy appointments can live here.'],
+ ['Food','Cooking, eating, coffee breaks. Even the 15-minute pizza.'],
+ ['Family','Time with partner, kids and relatives, TV together included.'],
+ ['Friends','Meeting, calling, helping out.'],
+ ['Hobby','What you do for the joy of doing it: music, synths, making things.'],
+ ['Self Care','Rest and looking after yourself: chilling on the couch, a massage, talking with a therapist.']
+];
+document.getElementById('wcl').innerHTML = WCL.map(([t,d]) => `<div class="msg"><b>${t}</b><div class="muted">${d}</div></div>`).join('');
 const SET = [
  ['Tap screen', [
   ['Tile wiggle', ['Off','Low','Medium','Strong'], 'How much a tile moves while it waits.'],
@@ -231,8 +243,8 @@ const SET = [
   ['Sound pack', ['Felt','Synth','Chalk','Silly'], 'Locked ones unlock with rewards.'],
   ['Theme', ['Felt'], 'The look of your tiles and rewards.'],
   ['Plain rewards', ['On','Off'], 'Neutral look instead of the theme\'s.']]],
- ['Self care', [
-  ['Log it', ['On','Off'], 'On: toilet time gets its own line, long baths count as Chores or Chill. Off ("Don\'t care"): counted between activities. No judgement either way.']]],
+ ['Body care', [
+  ['Log it', ['On','Off'], 'On: toilet time gets its own line, long baths count as Chores or Self Care. Off ("Don\'t care"): counted between activities. No judgement either way.']]],
  ['Data and calendar', [
   ['Calendar sync', ['Off','Daily','First day of the month'], 'Brings your dates in, so planning gets easier.'],
   ['Also add my plans to the calendar', ['On','Off'], ''],

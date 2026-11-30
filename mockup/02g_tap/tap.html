@@ -365,7 +365,7 @@ const TILES = {
     { e: 2, r: [82,120,225,425], a: 'b', pv: [.5,0], idle: 'sway', track: K([[0],[230,0,0,1,1,6],[420,0,0,1,1,-4],[600,0,0,1,1,2],[750]]) },
     { e: 1, r: [160,95,375,425], a: 'b', pv: [.5,1], idle: 'breathe', track: hop(4) },
     { e: 3, r: [380,130,425,410], a: 'b', pv: [.5,1], track: K([[0],[300,0,-8,1,1,-15],[480,0,0,1,1,8],[750]]) } ] },
-  a03: { title: 'Chilling', els: [
+  a03: { title: 'Self Care', els: [
     { e: 2, r: [95,90,200,190], a: 'c', pv: [.5,.5], track: K([[0],[300,0,0,1.12,1.12,15],[550,0,0,1,1,-4],[750]]) },
     { e: 1, r: [120,200,395,420], a: 'b', pv: [.5,.8], idle: 'breathe', track: K([[0],[150,0,2,1,1,3],[400,0,-3,1,1,-2],[600,0,1],[750]]) },
     { e: 3, r: [320,240,432,330], a: 'c', pv: [.5,.5], track: K([[0],[330,0,-8,1,1,-20,EIN],[560,0,0,1,1,15],[630,0,0,1.08,.9],[750]], 120) } ] },
@@ -417,7 +417,7 @@ function tileArt(tid) {
 // ================= v8 =================
 const TEXT_TILES = { none: 'Tap what you are doing' };
 const STUCK_TYPES = ['Relationship issues', 'Meltdown', 'Shutdown', "Can't start", 'Low energy'];
-const TITLE = { sleep: 'Sleep', stuck: 'Stuck', a09: 'Work', a08: 'Commute', a05: 'Chores', a06: 'Food', a01: 'Family', a02: 'Friends', a04: 'Hobby', a03: 'Chill' };
+const TITLE = { sleep: 'Sleep', stuck: 'Stuck', a09: 'Work', a08: 'Commute', a05: 'Chores', a06: 'Food', a01: 'Family', a02: 'Friends', a04: 'Hobby', a03: 'Self Care' };
 const TINT = { sleep: '#5B5FA8', stuck: '#A7A09A', a09: '#7E9BB6', a08: '#4FA3A0', a05: '#C9A98A', a06: '#E0A25A', a01: '#C77FA3', a02: '#D88A72', a04: '#9C88CC', a03: '#E0B45F', work: '#7E9BB6', fun: '#C77FA3' };
 const SIDES = { work: { name: 'Work', tiles: ['a09', 'a08', 'a05', 'a06'] }, fun: { name: 'Fun', tiles: ['a01', 'a02', 'a04', 'a03'] } };
 const ALL8 = SIDES.work.tiles.concat(SIDES.fun.tiles);
@@ -437,7 +437,7 @@ const RW = {
   stuck: 'Stuck logged. Data, not a verdict. Sort it tonight or tomorrow.',
   a09: 'Work logged. Real hours, real name.', a08: 'Commute logged. The road gets its own line.', a05: 'Chores logged. Somewhere a sink is grateful.',
   a06: 'Food logged. Mmm.', a01: 'Family time logged. That one counts double.', a02: 'Friend time logged. Driving not included.',
-  a04: 'Hobby time logged. Protect it.', a03: 'Chilling logged. No guilt.', work: 'Work side logged. More detail only if you want.', fun: 'Fun side logged. More detail only if you want.'
+  a04: 'Hobby time logged. Protect it.', a03: 'Self care logged. No guilt.', work: 'Work side logged. More detail only if you want.', fun: 'Fun side logged. More detail only if you want.'
 };
 const NOTES = {
   A: 'A: one big tile from your planned day. Tap it to start. "next" peels it off and starts the next planned activity. "pick" shows all 8.',
@@ -594,10 +594,10 @@ function goMorning() {
   // 1) evening leftovers go into the morning check-in (sleep is NOT asked there)
   const wasAsleep = now && now.key === 'sleep';
   const stayedUp = bed && bed.stayUp ? Math.max(1, Math.round((Date.now() - bed.at) / 60000)) + 40 : 0;
-  const lateKey = now && now.key !== 'sleep' ? titleOf(now.key) : 'Chill';
+  const lateKey = now && now.key !== 'sleep' ? titleOf(now.key) : 'Self Care';
   morning = [];
   if (stayedUp) morning.push({ t: '22:30–23:' + String(Math.min(59, stayedUp)).padStart(2, '0'), title: 'Past bedtime · ' + lateKey + ' · +' + stayedUp + ' min', q: 'You stayed up. What was it?', opts: [['Worth it', 0], ["Couldn't stop", -1], ['Forgot to tap Sleep', 1], ['Relationship issues', -1]] });
-  morning.push({ t: '22:40–23:05', title: 'Unlogged · 25 min', q: 'Between the checkout and bed. What was it?', opts: [['Chill', 0], ['Chores', 1], ['Low energy', -1]] });
+  morning.push({ t: '22:40–23:05', title: 'Unlogged · 25 min', q: 'Between the checkout and bed. What was it?', opts: [['Self Care', 0], ['Chores', 1], ['Low energy', -1]] });
   clearPending(); stuck = null; bed = null; planIdx = 0; adjusted = null;
   if (wasAsleep) {
     // Sleep was tapped: it keeps running (11 h 55 min so far) until the first tap of the day
@@ -771,23 +771,23 @@ const AUTO = [
   ['07:25–12:10', 'Work · Client work, Emails & calls', 'tapped and detailed', 1],
   ['12:10–12:55', 'Food · Lunch break', 'planned, kept', 1],
   ['13:00–13:35', 'Chores · Cleaning, dishes', 'planned, kept', 1],
-  ['18:10–18:30', 'Chill · Games: 20 min (cap 1 h)', 'unwanted reduced', 2],
+  ['18:10–18:30', 'Self Care · Games: 20 min (cap 1 h)', 'unwanted reduced', 2],
   ['19:30–21:00', 'Family · Watching TV', 'planned, kept', 1]
 ];
 const OPEN = [
   { t: '15:10–15:35', title: 'Stuck (?) · 25 min', q: 'The suggestion ran out and you tapped the ? tile. What was it?',
-    opts: [['Relationship issues', -1], ['Meltdown', -1], ['Shutdown', -1], ["Can't start", -1], ['Low energy', -1], ['Actually fine: Chill', 0]] },
+    opts: [['Relationship issues', -1], ['Meltdown', -1], ['Shutdown', -1], ["Can't start", -1], ['Low energy', -1], ['Actually fine: Self Care', 0]] },
   { t: '06:35–07:00', title: 'Unlogged · 25 min', q: 'Awake, but no tap yet this morning. What was it?',
-    opts: [['Food', 1], ['Chores', 1], ['Chill', 0], ["Can't start", -1], ['Low energy', -1], ['Shutdown', -1]] },
+    opts: [['Food', 1], ['Chores', 1], ['Self Care', 0], ["Can't start", -1], ['Low energy', -1], ['Shutdown', -1]] },
   { t: '14:00–18:00', title: 'Overtime · Hobby · Making music', q: 'Planned 1 h, ran 4 h. The switch was not tapped. What were the extra 3 h mostly?',
     opts: [['Making music (worth it)', 2], ['Problem solving (MIDI routing)', 0], ['Stuck', -1]] },
-  { t: '22:30–23:15', title: 'After bedtime · Chill · TV', q: 'Still running 45 min past your planned bedtime (22:30). What was it?',
+  { t: '22:30–23:15', title: 'After bedtime · Self Care · TV', q: 'Still running 45 min past your planned bedtime (22:30). What was it?',
     opts: [['Forgot to tap out (was asleep)', 1], ['Worth it', 0], ["Couldn't stop", -1], ['Relationship issues', -1]] }
 ];
 const NOIDEA = ['TBH? No idea', 0];   // data, not shame: 0 points
 // one short comment per answer (setting "Checkout comments"); by name first, then by points
 const SAY = { 'TBH? No idea': 'Noted!', 'Meltdown': 'Damn.', 'Shutdown': 'Ouch.', 'Relationship issues': 'Rough one.', "Can't start": 'Happens.', 'Low energy': 'Low battery.',
-  "Couldn't stop": 'Oops.', 'Stuck': 'Damn.', 'Chill': 'Sweet!', 'Actually fine: Chill': 'Sweet!', 'Food': 'Yum!', 'Chores': 'Look at you!', 'Making music (worth it)': 'Yesss!',
+  "Couldn't stop": 'Oops.', 'Stuck': 'Damn.', 'Self Care': 'Sweet!', 'Actually fine: Self Care': 'Sweet!', 'Food': 'Yum!', 'Chores': 'Look at you!', 'Making music (worth it)': 'Yesss!',
   'Forgot to tap out (was asleep)': 'Sleepy!', 'Worth it': 'Fair enough.', 'Problem solving (MIDI routing)': 'Nerd mode.' };
 const sayFor = o => SAY[o[0]] || (o[1] >= 2 ? 'Awesome!' : o[1] > 0 ? 'Sweet!' : o[1] < 0 ? 'Damn.' : 'Okay.');
 const ptsTag = v => `<span class="pts ${v > 0 ? 'plus' : v < 0 ? 'minus' : 'zero'}">${v > 0 ? '+' + v : v}</span>`;
@@ -799,7 +799,7 @@ function score() {
   return { pct: Math.max(0, Math.round(100 * sum / max)), left: OPEN.filter(r => !r.choice).length };
 }
 function renderSheet(celebrate) {
-  log.forEach(e => { if (e.key === 'stuck' && !e.segs.length && !e.inOpen) { e.inOpen = true; OPEN.unshift({ t: 'today', title: 'Stuck (?) · tapped by you' + (e.segs.length ? ' · ' + e.segs.join(', ') : ''), q: 'What was it?', opts: STUCK_TYPES.map(x => [x, -1]).concat([['Actually fine: Chill', 0]]) }); } });
+  log.forEach(e => { if (e.key === 'stuck' && !e.segs.length && !e.inOpen) { e.inOpen = true; OPEN.unshift({ t: 'today', title: 'Stuck (?) · tapped by you' + (e.segs.length ? ' · ' + e.segs.join(', ') : ''), q: 'What was it?', opts: STUCK_TYPES.map(x => [x, -1]).concat([['Actually fine: Self Care', 0]]) }); } });
   const sc = score();
   const mine = log.filter(e => e.key !== 'stuck' || e.segs.length).map(e => [`today`, `${titleOf(e.key)}${e.segs.length ? ' · ' + e.segs.join(', ') : ''}`, e.forgot ? 'forgot to tap, approved' : e.key === 'stuck' ? 'stuck, reason given' : 'tapped by you', e.key === 'stuck' ? -1 : 1]);
   $('sheet').innerHTML = `<h2>Evening checkout</h2><p class="small muted" style="margin:0 0 4px">Sorts everything until now. Time after you close this goes to tomorrow's morning check-in.</p>

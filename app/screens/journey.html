@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Time Budget – Journey</title>
+<script src="../data/time24.js"></script>
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
 <script src="journey.logic.js"></script>
@@ -265,7 +266,7 @@ function tripList() {
       '<div class="q"><span class="small"><b>Travel time</b>, there and back</span><div class="row"><span class="step"><button data-fstep="' + i + '|len|-15" aria-label="shorter">−</button><input type="number" min="5" max="480" step="5" value="' + f.len + '" data-flen="' + i + '" aria-label="Minutes" style="width:76px;text-align:center;font:inherit;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"><button data-fstep="' + i + '|len|15" aria-label="longer">+</button></span><span class="small muted">min · type it or use ± (15 min)</span></div></div>' +
       '<div class="q"><span class="small"><b>Start time</b> (optional)</span>' + (f.start == null ?
         '<div class="row"><span class="small muted grow">No fixed start. Only the travel time counts.</span><button class="btn sm" data-fstart="' + i + '|set">Set a start time</button></div>' :
-        '<div class="row"><span class="step"><button data-fstep="' + i + '|start|-15" aria-label="earlier">−</button><input type="time" value="' + ('0' + hm(f.start)).slice(-5) + '" data-fclock="' + i + '" aria-label="Start time" style="font:inherit;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"><button data-fstep="' + i + '|start|15" aria-label="later">+</button></span><button class="btn sm" data-fstart="' + i + '|clear">No fixed start</button></div>') + '</div></div>';
+        '<div class="row"><span class="step"><button data-fstep="' + i + '|start|-15" aria-label="earlier">−</button><input type="text" inputmode="numeric" maxlength="5" data-t24 value="' + ('0' + hm(f.start)).slice(-5) + '" data-fclock="' + i + '" aria-label="Start time" style="width:5em;text-align:center;font:inherit;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"><button data-fstep="' + i + '|start|15" aria-label="later">+</button></span><button class="btn sm" data-fstart="' + i + '|clear">No fixed start</button></div>') + '</div></div>';
   });
   return h;
 }
