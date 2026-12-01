@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   const DATA = (root && root.TBThemeTiles) || (typeof module !== 'undefined' && module.exports ? require('./themes.data.js').TBThemeTiles : null) || {};   // node (tests): load the data file directly
-  const BASE = { chalk: '../mockup/02i_theme_animation/chalk/', riso: '../mockup/02i_theme_animation/riso/' };
+  const BASE = { chalk: 'assets/themes/chalk/', riso: 'assets/themes/riso/' };   // 256 px copies (04l, 2026-12-01; was ../mockup/02i_theme_animation/<theme>/ at 512 px)
   // app tile id → prototype folder
   const FOLDER = { a09: '01_work', a08: '02_commute', a05: '03_chores', a06: '04_food', a01: '05_family', a02: '06_friends', a04: '07_hobby', a03: '08_chill', stuck: '09_stuck', sleep: '10_sleep' };
   const DUR = 750, SPRING = 'cubic-bezier(.3,1.6,.5,1)';

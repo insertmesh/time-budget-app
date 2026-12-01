@@ -4,7 +4,7 @@
    - Pages (HTML): try the network first (3 s), else the saved copy -> updates arrive by themselves when online.
    - Everything else (pictures, scripts, fonts): saved copy first, refreshed in the background.
    Your taps are NOT here: they stay in the browser's localStorage (key sam10.timeBudget.v1). */
-const VERSION = 'tb-2026-12-01d-08b-yes-check';          // change this to force every device to re-download the core files
+const VERSION = 'tb-2026-12-01e-04l-theme256';          // change this to force every device to re-download the core files
 const CACHE = VERSION;
 const TILES = ['a01', 'a02', 'a03', 'a04', 'a05', 'a06', 'a08', 'a09'];
 const APP_ASSETS = ['a01_e1_00001_.png','a01_e2_00001_.png','a01_e3_00001_.png','a02_e1_00001_.png','a02_e2_00001_.png','a02_e3_00001_.png',
