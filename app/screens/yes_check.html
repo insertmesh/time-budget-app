@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Time Budget · Yes-check</title>
+<!--
+  Yes-check + Foster/Reduce + Remembered list, real screen (step 08b, 2026-12-01).
+  Look + flow = mockup\08_yes_check\yes_check.html v5 (approved 2026-12-01). Logic = yes_check.logic.js (tests\yes_check.test.js).
+  Data: goals, subcategories, day plans (via plans.logic.js) + records `shift` (Changes, with Undo) and `discovery` (Remembered).
+  Open with #rem to land on the Remembered tab, #log for Changes.
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<script src="../data/store.js"></script><script src="../data/defaults.js"></script>
+<script src="plans.logic.js"></script><script src="yes_check.logic.js"></script>
+<style>
+:root {
+  --bg: #F4F6F3; --surface: #FFFFFF; --ink: #1D2927; --muted: #5E6D68; --line: #DCE3DF;
+  --accent: #3D6B5E; --accent-soft: #DDEAE4; --warn: #9A4F36; --warn-soft: #F5E4DC; --good: #2F7A4F; --good-soft: #DFF0E5;
+  --under: #3F78A8; --under-soft: #E0EBF4; --neutral: #8F9A96;
+  --font-ui: "Figtree", system-ui, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #131A18; --surface: #1A2320; --ink: #E3EBE7; --muted: #9DABA5; --line: #2A3632;
+    --accent: #8FC4B3; --accent-soft: #213430; --warn: #E3A38A; --warn-soft: #3A2822; --good: #7CC79A; --good-soft: #1F3328;
+    --under: #8DB8DE; --under-soft: #1E2C38; --neutral: #7A8682; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 var(--font-ui); }
+.wrap { max-width: 720px; margin: 0 auto; padding: 12px 16px 70px; }
+h1 { font-size: 20px; margin: 4px 0 2px; }
+h2 { font-size: 16px; margin: 0 0 6px; }
+.sub, .note { color: var(--muted); font-size: 13px; }
+.sub { font-size: 14px; margin: 0 0 10px; }
+button, select, input { font: inherit; color: inherit; }
+input[type=text], input[type=date], select { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 7px 10px; max-width: 100%; }
+.tabs { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
+.tab { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 16px; font-weight: 700; cursor: pointer; }
+.tab.on { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.tab .n { font-size: 12px; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 0 7px; margin-left: 4px; }
+.tab.on .n { background: var(--surface); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 10px 0; }
+.card.hl { border-color: var(--accent); background: var(--accent-soft); }
+.card.warn { border-color: var(--warn); background: var(--warn-soft); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row.sp { justify-content: space-between; }
+.grow1 { flex: 1; min-width: 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 7px 14px; cursor: pointer; font-weight: 600; }
+.seg button.on { background: var(--accent); color: var(--surface); }
+.btn { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 7px 16px; font-weight: 700; cursor: pointer; }
+.btn.pri { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.btn.sm { padding: 3px 10px; font-size: 14px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.lbl { font-size: 13px; color: var(--muted); font-weight: 700; margin: 12px 0 4px; display: block; }
+.chip { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 4px 12px; cursor: pointer; font-size: 14px; }
+.chip:hover { border-color: var(--accent); }
+.pill { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--line); white-space: nowrap; }
+.pill.grow { color: var(--good); border-color: var(--good); } .pill.reduce { color: var(--warn); border-color: var(--warn); } .pill.keep { color: var(--under); border-color: var(--under); }
+.pill.fixed { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+.pill.ord { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft); }
+.step { display: flex; align-items: center; gap: 4px; }
+.step button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 800; font-size: 17px; line-height: 1; }
+.step b { min-width: 74px; text-align: center; }
+.cost { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.cost:first-of-type { border-top: 0; }
+.cost .nm { font-weight: 700; } .cost .hint { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.b1 { background: repeating-linear-gradient(135deg, var(--neutral) 0 2px, transparent 2px 7px); background-color: color-mix(in srgb, var(--line) 70%, var(--surface)); } .b2 { background: var(--under); } .b3 { background: var(--accent); } .b4 { background: var(--warn); }
+.b0 { background: repeating-linear-gradient(90deg, var(--warn) 0 6px, transparent 6px 9px); }
+.hatch { display:inline-block; width:34px; height:12px; border-radius:4px; vertical-align:middle; background: repeating-linear-gradient(135deg, var(--neutral) 0 2px, transparent 2px 7px); background-color: color-mix(in srgb, var(--line) 70%, var(--surface)); }
+.btn.go { background: var(--good); color: #fff; border-color: var(--good); }
+.bar2 { position: relative; margin: 12px 0 10px; height: 14px; }
+.bar2 .tr { display: flex; height: 100%; border-radius: 999px; overflow: hidden; background: var(--line); }
+.bar2 .tr i { display: block; height: 100%; }
+.hd { position: absolute; top: -5px; width: 20px; height: 24px; margin-left: -10px; border-radius: 8px; background: var(--surface); border: 2px solid var(--ink); cursor: ew-resize; touch-action: none; display: flex; align-items: center; justify-content: center; z-index: 2; }
+.hd::before { content: ''; position: absolute; inset: -10px -8px; }   /* bigger touch target than it looks */
+.hd::after { content: ''; width: 2px; height: 10px; background: var(--ink); border-radius: 2px; box-shadow: 4px 0 0 var(--ink), -4px 0 0 var(--ink); }
+.sl { grid-column: 1 / -1; width: 100%; margin: 2px 0 0; height: 22px; }
+.sl.o1 { accent-color: var(--neutral); } .sl.o2 { accent-color: var(--under); } .sl.o3 { accent-color: var(--accent); } .sl.o4 { accent-color: var(--warn); }
+.openbox { border: 2px dashed var(--warn); border-radius: 12px; padding: 8px 10px; margin-top: 8px; background: repeating-linear-gradient(90deg, transparent 0 6px, color-mix(in srgb, var(--warn) 10%, transparent) 6px 9px); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+td, th { padding: 5px 6px; border-top: 1px solid var(--line); text-align: left; }
+th { font-size: 12px; color: var(--muted); border-top: 0; }
+td.r, th.r { text-align: right; white-space: nowrap; }
+.dim { color: var(--muted); }
+.hist { border-top: 1px solid var(--line); padding: 10px 0; }
+.hist.undone { opacity: .55; }
+.toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.3); z-index: 99; max-width: 92vw; }
+ul.plain { margin: 4px 0; padding-left: 20px; } ul.plain li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Yes-check &amp; Foster / Reduce</h1>
+  <p class="sub">Before you say yes, or before you grow something, you see what it moves. Nothing is blocked; fixed things only ask once.</p>
+  <div class="tabs" id="tabs"></div>
+  <div id="view"></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script>
+'use strict';
+TBDefaults.ensure(TBData);
+const TB = TBData, PL = TBPlansLogic, Y = TBYes, fmt = Y.fmt;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const DIRL = { reduce: '▼ reduce', keep: '＝ keep', grow: '▲ grow' };
+const pill = (v, base) => { const d = Y.dirOf(v, base); return `<span class="pill ${d}">${DIRL[d]}</span>`; };
+function toast(t) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 3200); }
+const fmtDate = x => new Date(x + 'T00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const fmtWhen = ms => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const ORDL = { 1: '1 · unnamed time', 2: '2 · Max cap', 3: '3 · flexible', 4: '4 · fixed (warning)' };
+const SCOPES = [['once', 'Just this week'], ['weekly', 'Every week'], ['other', 'Every other week'], ['custom', 'Custom…']];
+
+let TODAY = TBDefaults.dayKey();
+Y.expire(TB, TODAY);                                  // "only until a date" changes that have run out go back to normal
+const cats = () => TB.list('category').filter(c => !c.locked);
+
+const S = { tab: 'check', mode: 'yes', name: '', cat: (cats().find(c => c.id === 'a04') || cats()[0] || {}).id, amt: 120, scope: 'weekly', n: 3, unit: 'weeks',
+  until: false, date: '', start: TODAY, target: null, lines: [], confirm: false, fromRem: null, suggested: false, sorting: {} };
+const hashTab = () => { const h = location.hash.replace('#', ''); if (h === 'rem' || h === 'log' || h === 'check') S.tab = h; };
+hashTab();
+
+// ---------- the numbers for the current form ----------
+let ITEMS = [], CTX = null;
+function build() {
+  ITEMS = Y.items(TB);
+  if (!S.target || !ITEMS.some(g => g.id === S.target)) S.target = (ITEMS.find(g => g.type === 'flex') || ITEMS[0] || {}).id || null;
+  const every = { n: S.n, u: S.unit };
+  const base = S.scope === 'once' ? Y.onceCtx(TB, PL, S.start || TODAY, ITEMS) : Y.weeklyCtx(TB, ITEMS);
+  CTX = Object.assign(base, { need: S.amt, target: S.mode === 'foster' ? S.target : null, scope: S.scope, every });
+  S.lines = S.lines.filter(l => l.id === 'un' || CTX.items.some(g => g.id === l.id));
+}
+const item = id => CTX.items.find(g => g.id === id);
+const ordOf = l => Y.ordOf(CTX, l);
+const lineCap = l => Y.lineCap(CTX, l);
+const covered = () => Y.covered(S.lines);
+const isOnce = () => S.scope === 'once';
+const eff = m => Y.eff(m, S.scope, { n: S.n, u: S.unit });
+const rhythm = () => Y.rhythmText(S.scope, { n: S.n, u: S.unit });
+const factor = () => Y.FACTOR(S.scope, { n: S.n, u: S.unit });
+const hasFixed = () => Y.hasFixed(CTX, S.lines);
+const fixedNames = () => S.lines.filter(l => l.id !== 'un' && l.take > 0 && ordOf(l) === 4).map(l => item(l.id).n);
+function freshLines() { build(); S.lines = Y.freshLines(CTX); S.confirm = false; S.suggested = false; }
+const lineName = l => l.id === 'un' ? 'Unnamed time' : item(l.id).n;
+
+// ---------- views ----------
+function renderTabs() {
+  const rem = Y.remembered(TB).length, log = Y.changes(TB).filter(x => !x.undone).length;
+  const T = [['check', 'Check'], ['rem', 'Remembered', rem], ['log', 'Changes', log]];
+  $('tabs').innerHTML = T.map(t => `<button type="button" class="tab ${S.tab === t[0] ? 'on' : ''}" data-a="tab" data-v="${t[0]}">${t[1]}${t[2] != null ? `<span class="n">${t[2]}</span>` : ''}</button>`).join('');
+}
+
+function viewCheck() {
+  if (!CTX.items.length) return `<div class="card note">No goals yet. Add goals on the Goals page first; then this screen can show what a yes costs.</div>`;
+  const foster = S.mode === 'foster', need = S.amt, cov = covered(), miss = need - cov, un = CTX.unnamed, once = isOnce();
+  const tgt = foster ? item(S.target) : null;
+  const groups = {}; CTX.items.forEach(g => (groups[g.catName] = groups[g.catName] || []).push(g));
+  const gOpts = Object.keys(groups).map(k => `<optgroup label="${esc(k)}">${groups[k].map(g => `<option value="${g.id}" ${S.target === g.id ? 'selected' : ''}>${esc(g.n)}</option>`).join('')}</optgroup>`).join('');
+  const qf = Y.quickFill(TB), rem = Y.remembered(TB);
+  let h = `<div class="card"><div class="seg">
+      <button type="button" class="${!foster ? 'on' : ''}" data-a="mode" data-v="yes">Say yes to something</button>
+      <button type="button" class="${foster ? 'on' : ''}" data-a="mode" data-v="foster">Grow something</button></div>`;
+  if (!foster) {
+    h += `<span class="lbl">What is it?</span>
+      <div class="row"><input type="text" id="nm" class="grow1" placeholder="e.g. Choir, helping a friend move…" value="${esc(S.name)}" aria-label="What is it?">
+      <select id="cat" aria-label="Category">${cats().map(c => `<option value="${c.id}" ${S.cat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="row" style="margin-top:6px"><span class="note">Quick fill, from your own earlier yes:</span>${qf.map((p, i) => `<button type="button" class="chip" data-a="preset" data-v="${i}">${esc(p.name)} · ${fmt(p.amt)}</button>`).join('') || '<span class="note">nothing yet</span>'}</div>
+      ${rem.length ? `<div class="row" style="margin-top:6px"><span class="note">From Remembered:</span>${rem.map(r => `<button type="button" class="chip" data-a="fromrem" data-v="${r.id}">＋ ${esc(r.text.length > 26 ? r.text.slice(0, 25) + '…' : r.text)}</button>`).join('')}</div>` : ''}`;
+  } else {
+    h += `<span class="lbl">Which goal should get more time?</span><div class="row"><select id="tg" aria-label="Goal">${gOpts}</select>
+      <span class="note">now ${fmt(Y.items(TB).find(g => g.id === S.target).cur)} / week ${pill(Y.items(TB).find(g => g.id === S.target).cur, tgt.base)}</span></div>`;
+  }
+  h += `<span class="lbl">${once ? 'How much time, in total?' : 'How much time, each time it happens?'}</span>
+    <div class="row"><div class="step"><button type="button" data-a="amt" data-v="-15" aria-label="15 minutes less">−</button><b>${fmt(S.amt)}</b><button type="button" data-a="amt" data-v="15" aria-label="15 minutes more">＋</button></div></div>
+    <span class="lbl">For how long?</span>
+    <div class="seg" style="flex-wrap:wrap;border-radius:18px">${SCOPES.map(s => `<button type="button" class="${S.scope === s[0] ? 'on' : ''}" data-a="scope" data-v="${s[0]}">${s[1]}</button>`).join('')}</div>
+    ${S.scope === 'custom' ? `<div class="row" style="margin-top:8px"><span>every</span><input type="text" id="cn" value="${S.n}" size="2" inputmode="numeric" style="width:56px" aria-label="every how many"><select id="cu" aria-label="days, weeks or months">${['days', 'weeks', 'months'].map(u => `<option ${S.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select></div>` : ''}
+    ${!once ? `<div class="row" style="margin-top:8px"><label><input type="checkbox" id="unt" ${S.until ? 'checked' : ''}> only until a date</label>${S.until ? `<input type="date" id="dt" value="${S.date}" min="${TODAY}" aria-label="until"><span class="note">then the goals go back to normal</span>` : ''}</div>` : ''}
+    <div class="row" style="margin-top:8px"><span class="note">${once ? 'Day of the block (its week pays):' : 'First time, as a block in Plans:'}</span><input type="date" id="st" value="${S.start}" aria-label="day of the block"></div>
+    <div class="note" style="margin-top:8px">${once ? 'Just this week: a block goes into that day\'s Plan and the time is taken from that week\'s Plan only. Your Goals stay as they are.' : `Goals change (${rhythm()}). Goals count per week, so on average this is <b>${fmt(eff(S.amt))} per week</b>. The weeks it happens get the full ${fmt(S.amt)} as a block in Plans.`}</div></div>`;
+
+  /* cost list */
+  h += `<div class="card"><div class="row sp"><h2>What it costs</h2><button type="button" class="btn go" data-a="suggest">Suggest</button></div>
+    <div class="note">Time has to come from somewhere. Listed in this order: unnamed time → Max caps → flexible goals → fixed (only with your OK). "Suggest" fills most of it and leaves the rest for you. Change any line with − / ＋, its slider, or by dragging a handle on the bar; the other lines give way so you never place more than needed.</div>
+    <div class="bar2" id="bar2" title="grey stripes = unnamed time · colours = goals · red stripes = still open. Drag a handle to move time between two neighbours."><div class="tr">${S.lines.filter(l => l.take > 0).map(l => `<i class="b${ordOf(l)}" style="width:${l.take / Math.max(need, 1) * 100}%"></i>`).join('')}${miss > 0 ? `<i class="b0" style="width:${miss / Math.max(need, 1) * 100}%"></i>` : ''}</div>${(() => { let c = 0; return S.lines.map((l, i) => { if (l.take <= 0) return ''; c += l.take; return `<b class="hd" data-h="${i}" style="left:${c / Math.max(need, 1) * 100}%" role="slider" aria-valuenow="${l.take}" aria-label="end of ${esc(lineName(l))}"></b>`; }).join(''); })()}</div>
+    ${!once ? `<div class="note" style="margin-top:4px">Amounts on the lines are for <b>each time it happens</b> (${rhythm()}). The goals' own weekly numbers move by the average (× ${factor().toFixed(2)}); see "after" below each line.</div>` : ''}
+    <div class="row sp"><b>${fmt(cov)} of ${fmt(need)} placed</b><span class="note">${miss > 0 ? fmt(miss) + ' still open' : miss < 0 ? fmt(-miss) + ' extra' : 'all placed'}</span></div>`;
+  S.lines.forEach((l, i) => {
+    const g = l.id === 'un' ? null : item(l.id), o = ordOf(l);
+    const before = l.id === 'un' ? un : g.cur, after = before - eff(l.take);
+    h += `<div class="cost"><div><span class="nm">${l.id === 'un' ? '<i class="hatch"></i> Unnamed time' : esc(g.n)}</span> ${g ? `<span class="dim" style="font-size:13px">${esc(g.catName)}</span>` : ''} <span class="pill ${o === 4 ? 'fixed' : 'ord'}">${ORDL[o]}</span></div>
+      <div class="step"><button type="button" data-a="take" data-i="${i}" data-v="-15" aria-label="15 minutes less from ${esc(lineName(l))}">−</button><b>${l.take ? fmt(-l.take) : '0'}</b><button type="button" data-a="take" data-i="${i}" data-v="15" aria-label="15 minutes more from ${esc(lineName(l))}">＋</button></div>
+      <div class="hint">${l.id === 'un' ? `${fmt(Math.max(0, un))} free ${once ? 'in that week\'s Plan' : 'each week'}` : `${fmt(before)}${once ? ' planned that week' : ' / week'} → ${fmt(after)} ${pill(after, once ? before : g.base)}`}${o === 4 ? ' · <b style="color:var(--warn)">fixed: moving it needs your OK</b>' : ''}${l.take === 0 && i > 1 ? ' <button type="button" class="btn sm" data-a="drop" data-i="' + i + '">remove line</button>' : ''}</div>
+      <input type="range" class="sl o${o}" data-slide="${i}" min="0" max="${lineCap(l)}" step="15" value="${l.take}" aria-label="Time taken from ${esc(lineName(l))}"></div>`;
+  });
+  const used = new Set(S.lines.map(l => l.id)), more = CTX.items.filter(g => !used.has(g.id) && !(foster && g.id === S.target) && g.cur > 0);
+  h += `<div class="row" style="margin-top:8px"><select id="addsel" aria-label="take from another goal"><option value="">＋ take from another goal…</option>${more.map(g => `<option value="${g.id}">${esc(g.n)} · ${esc(g.catName)}${g.type === 'fixed' ? ' (fixed)' : ''}</option>`).join('')}</select></div>`;
+  if (miss > 0) h += `<div class="openbox"><b>${fmt(miss)} still open.</b> ${S.suggested ? 'Your turn: pick where the rest comes from (＋ above or the list). ' : ''}You can still accept: what stays open lands on top of your awake week and shows as <b>overtime</b> in Overviews.</div>`;
+  if (hasFixed()) { const f = fixedNames(); h += `<div class="card warn" style="margin:10px 0 0"><label><input type="checkbox" id="cf" ${S.confirm ? 'checked' : ''}> <b>I know ${esc(f.join(', '))} ${f.length > 1 ? 'are' : 'is'} fixed.</b> Move it anyway.</label></div>`; }
+  h += `</div>`;
+
+  /* before / after */
+  const tgName = foster ? tgt.n : (S.name.trim() || 'New thing');
+  const tgBefore = foster ? tgt.cur : 0;
+  const catNm = (cats().find(c => c.id === S.cat) || {}).name || '';
+  h += `<div class="card hl"><h2>The result</h2><table><tr><th></th><th class="r">${once ? 'that week now' : 'goal / week now'}</th><th class="r">after</th><th></th></tr>
+    <tr><td><b>${esc(tgName)}</b>${foster ? '' : ' <span class="dim">(new · ' + esc(catNm) + ')</span>'}</td><td class="r">${fmt(tgBefore)}</td><td class="r"><b>${fmt(tgBefore + eff(S.amt))}</b></td><td>${foster ? pill(tgBefore + eff(S.amt), once ? tgBefore : tgt.base) : '<span class="pill grow">▲ grow</span>'}</td></tr>`;
+  S.lines.filter(l => l.take > 0).forEach(l => {
+    const g = l.id === 'un' ? null : item(l.id), b = l.id === 'un' ? un : g.cur;
+    h += `<tr><td>${l.id === 'un' ? '<i class="hatch"></i> Unnamed time' : esc(g.n)}</td><td class="r">${fmt(b)}</td><td class="r">${fmt(b - eff(l.take))}</td><td>${g ? pill(b - eff(l.take), once ? b : g.base) : ''}</td></tr>`;
+  });
+  h += `</table><div class="note" style="margin-top:6px">Data only: ${once ? 'that week\'s Plan changes, Goals stay.' : 'Goals change ' + rhythm() + (S.until && S.date ? ' until ' + fmtDate(S.date) + ', then back to normal' : '') + '.'}${miss > 0 ? ' Overtime +' + fmt(miss) + '.' : ''}</div></div>`;
+
+  const okName = foster || S.name.trim().length > 0, okDate = !(!once && S.until && !S.date), okN = !(S.scope === 'custom' && !(S.n > 0)), okStart = !!S.start;
+  const can = okName && okDate && okN && okStart && S.amt > 0 && (!hasFixed() || S.confirm);
+  h += `<div class="row"><button type="button" class="btn pri" data-a="accept" ${can ? '' : 'disabled'}>Accept</button><button type="button" class="btn" data-a="skip">Skip it</button>
+    <span class="note" id="why">${!okName ? 'Give it a name first.' : !okDate ? 'Pick the end date.' : !okN ? 'Type a number for "every …".' : !okStart ? 'Pick the day of the block.' : hasFixed() && !S.confirm ? 'Tick the fixed-time box to accept.' : 'Accept changes it for real; every change can be undone under Changes.'}</span></div>`;
+  return h;
+}
+
+function viewRem() {
+  const rem = Y.remembered(TB);
+  let h = `<div class="card"><h2>Things you remembered</h2><div class="note">Everything from the "＋ I remembered something" line. Each one gets exactly one of: <b>Drop it</b>, or <b>Sort it</b> (a category is required) and then give it time or say it needs none now. Whatever you choose moves to Changes by itself, where you can undo it.</div>
+    <div class="row" style="margin-top:8px"><input type="text" id="newrem" class="grow1" placeholder="I just remembered…" aria-label="I just remembered"><button type="button" class="btn pri" data-a="addrem">Add</button></div></div>`;
+  if (!rem.length) h += `<div class="card note">Nothing waiting. 🌿</div>`;
+  rem.forEach(r => {
+    const sorting = S.sorting[r.id] != null, cat = S.sorting[r.id] || '';
+    const cn = (cats().find(c => c.id === cat) || {}).name || '';
+    h += `<div class="card"><div class="row sp"><b>${esc(r.text)}</b><span class="note">${esc(r.src || '')}${r.at ? ' · ' + fmtWhen(r.at) : ''}</span></div>`;
+    if (!sorting) h += `<div class="row" style="margin-top:8px"><button type="button" class="btn pri sm" data-a="sortopen" data-v="${r.id}">Sort it</button><button type="button" class="btn sm" data-a="delrem" data-v="${r.id}">Drop it</button></div>`;
+    else h += `<div class="row" style="margin-top:8px"><span class="note">Step 1 · category:</span><select data-a="remcat" data-v="${r.id}" aria-label="category"><option value="">choose…</option>${cats().map(c => `<option value="${c.id}" ${cat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select><button type="button" class="btn sm" data-a="sortback" data-v="${r.id}">back</button></div>
+      ${cat ? `<div class="row" style="margin-top:8px"><span class="note">Step 2 · time:</span><button type="button" class="btn pri sm" data-a="give" data-v="${r.id}">Give it time…</button><button type="button" class="btn sm" data-a="notime" data-v="${r.id}">Done, no time for now</button></div><div class="note" style="margin-top:4px">"No time for now" saves it as a subcategory in ${esc(cn)} with no goal time; you can give it time on the Goals page any time later.</div>` : '<div class="note" style="margin-top:4px">Pick a category to continue.</div>'}`;
+    h += `</div>`;
+  });
+  return h;
+}
+
+function viewLog() {
+  const L = Y.changes(TB);
+  if (!L.length) return `<div class="card note">No changes yet. Accept, sort or drop something and it shows up here, with its own Undo.</div>`;
+  const K = { yes: 'Yes-check', foster: 'Foster / Reduce', drop: 'Remembered · dropped', sort: 'Remembered · sorted' };
+  let h = `<div class="card"><h2>Changes</h2><div class="note">Newest first. Undo puts back only that change's own amounts; later changes to the same goal stay. Undoing a sort or yes from the Remembered list puts the item back there.</div>`;
+  L.forEach(e => {
+    const rt = e.scope ? Y.rhythmText(e.scope, e.every) : '';
+    const unit = e.scope === 'once' ? '' : ' / week';
+    h += `<div class="hist ${e.undone ? 'undone' : ''}"><div class="row sp"><b>${esc(e.title)}</b><span class="note">${fmtWhen(e.at)}</span></div>
+      <div class="note">${e.kind === 'drop' || e.kind === 'sort' ? '' : (e.scope === 'once' ? 'This week only (Plan)' : 'Goals · ' + rt) + (e.until ? ' · until ' + fmtDate(e.until) + (e.ended ? ', ended: back to normal' : ', then back to normal') : '') + ' · '}${K[e.kind] || e.kind}</div>
+      ${e.lines && e.lines.length ? `<ul class="plain">${e.lines.map(l => `<li>${esc(l.n)}${l.isNew && l.rec ? ' (new)' : ''} ${l.d > 0 ? '＋' : l.d < 0 ? '−' : ''}${l.d ? fmt(Math.abs(l.d)) + (l.goal === 'unnamed' ? '' : unit) : '(no time yet)'}</li>`).join('')}</ul>` : ''}
+      ${e.block ? `<div class="note">Block in Plans from ${fmtDate(e.block.date)}${e.scope !== 'once' ? ' (' + esc(rt) + ')' : ''}</div>` : ''}
+      <button type="button" class="btn sm" data-a="undo" data-v="${e.id}">${e.undone ? 'Redo' : 'Undo'}</button>${e.undone ? ' <span class="note">undone</span>' : ''}</div>`;
+  });
+  return h + `</div>`;
+}
+
+function render() {
+  renderTabs(); build();
+  const keepFocus = document.activeElement && document.activeElement.id;
+  $('view').innerHTML = { check: viewCheck, rem: viewRem, log: viewLog }[S.tab]();
+  if (keepFocus && $(keepFocus) && $(keepFocus).tagName === 'INPUT' && $(keepFocus).type === 'text') { const el = $(keepFocus); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+}
+function refreshCheck() { const tmp = document.createElement('div'); tmp.id = 'view'; tmp.innerHTML = viewCheck(); morph($('view'), tmp); renderTabs(); }
+
+// ---------- actions ----------
+let writing = false;
+function write(fn) { writing = true; try { return fn(); } finally { writing = false; } }
+function accept() {
+  const form = { mode: S.mode, name: S.name, cat: S.cat, target: S.target, amt: S.amt, scope: S.scope, every: { n: S.n, u: S.unit },
+    until: !isOnce() && S.until ? S.date : '', start: S.start, fromRem: S.mode === 'yes' ? S.fromRem : null };
+  const sh = write(() => Y.accept(TB, PL, form, S.lines.map(l => ({ id: l.id, take: l.take }))));
+  toast('Done. ' + sh.title + ' · undo under Changes');
+  S.name = ''; S.fromRem = null; S.until = false; S.date = ''; freshLines();
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-a]'); if (!b || b.tagName === 'SELECT' || b.disabled) return;
+  const a = b.dataset.a, v = b.dataset.v, i = +b.dataset.i;
+  if (a === 'tab') { S.tab = v; history.replaceState(null, '', '#' + v); }
+  else if (a === 'mode') { S.mode = v; freshLines(); }
+  else if (a === 'scope') { S.scope = v; freshLines(); }
+  else if (a === 'amt') { S.amt = Math.max(15, S.amt + +v); freshLines(); }
+  else if (a === 'suggest') { build(); S.lines = Y.suggest(CTX); S.confirm = false; S.suggested = true; }
+  else if (a === 'take') { build(); Y.setTake(CTX, S.lines, i, S.lines[i].take + +v); S.confirm = false; }
+  else if (a === 'drop') S.lines.splice(i, 1);
+  else if (a === 'preset') { const p = Y.quickFill(TB)[+v]; S.mode = 'yes'; S.name = p.name; S.cat = p.cat; S.amt = p.amt; S.scope = p.scope; if (p.scope === 'custom' && p.every) { S.n = p.every.n; S.unit = p.every.u; } freshLines(); }
+  else if (a === 'fromrem') { const r = TB.get('discovery', v); S.mode = 'yes'; S.name = r.text.replace(/\?$/, ''); S.cat = r.cat || S.cat; S.fromRem = v; freshLines(); }
+  else if (a === 'accept') accept();
+  else if (a === 'skip') { S.name = ''; S.fromRem = null; freshLines(); toast('Skipped. Nothing changed.'); }
+  else if (a === 'undo') { const e = write(() => Y.undoToggle(TB, PL, v)); if (e) toast((e.undone ? 'Undone: ' : 'Redone: ') + e.title); }
+  else if (a === 'addrem') { const t = $('newrem').value.trim(); if (t) { write(() => Y.addDiscovery(TB, t, 'Typed in Yes-check')); toast('Added to Remembered'); } }
+  else if (a === 'sortopen') S.sorting[v] = '';
+  else if (a === 'sortback') delete S.sorting[v];
+  else if (a === 'delrem') { write(() => Y.drop(TB, v)); delete S.sorting[v]; toast('Dropped · it is in Changes if you want it back'); }
+  else if (a === 'notime') { const cat = S.sorting[v]; write(() => Y.sortNoTime(TB, v, cat)); delete S.sorting[v]; toast('Sorted · no time for now'); }
+  else if (a === 'give') { const r = TB.get('discovery', v); S.tab = 'check'; S.mode = 'yes'; S.name = r.text.replace(/\?$/, ''); S.cat = S.sorting[v] || S.cat; S.fromRem = r.id; freshLines(); }
+  else return;
+  render();
+});
+document.addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.id === 'cat') S.cat = t.value;
+  else if (t.id === 'tg') { S.target = t.value; freshLines(); }
+  else if (t.id === 'unt') S.until = t.checked;
+  else if (t.id === 'dt') S.date = t.value;
+  else if (t.id === 'st') { S.start = t.value; if (isOnce()) freshLines(); }
+  else if (t.id === 'cn') { S.n = Math.max(0, parseInt(t.value, 10) || 0); }
+  else if (t.id === 'cu') { S.unit = t.value; freshLines(); }
+  else if (t.id === 'cf') S.confirm = t.checked;
+  else if (t.id === 'addsel' && t.value) { S.lines.push({ id: t.value, take: 0 }); S.confirm = false; }
+  else if (t.dataset.a === 'remcat') S.sorting[t.dataset.v] = t.value;
+  else return;
+  render();
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'newrem') { ev.preventDefault(); $('view').querySelector('[data-a=addrem]').click(); } });
+
+// ---------- dragging a handle on the bar (mouse, pen and touch: pointer events) ----------
+let DRAG = null;
+document.addEventListener('pointerdown', ev => {
+  const h = ev.target.closest('.hd'); if (!h) return; ev.preventDefault();
+  try { h.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+  const i = +h.dataset.h, order = S.lines.map((l, k) => k).filter(k => S.lines[k].take > 0), at = order.indexOf(i), j = order[at + 1];
+  DRAG = { i, j: j === undefined ? null : j, x0: ev.clientX, w: $('bar2').getBoundingClientRect().width, a0: S.lines[i].take, b0: j === undefined ? 0 : S.lines[j].take, c0: covered(), id: ev.pointerId };
+});
+document.addEventListener('pointermove', ev => {
+  if (!DRAG || ev.pointerId !== DRAG.id) return;
+  const dm = (ev.clientX - DRAG.x0) / DRAG.w * S.amt;
+  Y.dragTrade(CTX, S.lines, DRAG.i, DRAG.j, DRAG.a0, DRAG.b0, DRAG.c0, dm); S.confirm = false; refreshCheck();
+});
+const endDrag = () => { if (DRAG) { DRAG = null; render(); } };
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
+function morph(a, b) {   // patch the page in place, so a slider or handle being dragged is not replaced
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b.cloneNode(true)); return; }
+  if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+  if (a.nodeType !== 1) return;
+  [...a.attributes].forEach(x => { if (!b.hasAttribute(x.name)) a.removeAttribute(x.name); });
+  [...b.attributes].forEach(x => { if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value); });
+  if (a.nodeName === 'INPUT') { if (a.type === 'checkbox') a.checked = b.checked; else if (a !== document.activeElement || a.type === 'range') a.value = b.getAttribute('value') || ''; return; }
+  if (a.nodeName === 'SELECT') { a.value = b.value; }
+  const ac = [...a.childNodes], bc = [...b.childNodes];
+  for (let i = 0; i < Math.min(ac.length, bc.length); i++) morph(ac[i], bc[i]);
+  for (let i = bc.length; i < ac.length; i++) ac[i].remove();
+  for (let i = ac.length; i < bc.length; i++) a.appendChild(bc[i].cloneNode(true));
+}
+document.addEventListener('input', ev => {
+  const t = ev.target;
+  if (t.dataset && t.dataset.slide != null) { Y.setTake(CTX, S.lines, +t.dataset.slide, +t.value); S.confirm = false; refreshCheck(); return; }
+  if (t.id === 'cn') { S.n = Math.max(0, parseInt(t.value, 10) || 0); S.lines.forEach(l => l.take = 0); refreshCheck(); return; }
+  if (t.id === 'nm') { S.name = t.value; refreshCheck(); }
+});
+// the slider: a full render after letting go (so "remove line" and the other bits catch up)
+document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.slide != null) render(); });
+
+TBData.onChange(() => { if (writing || DRAG) return; const d = TBDefaults.dayKey(); if (d !== TODAY) { TODAY = d; Y.expire(TB, TODAY); } render(); });
+addEventListener('hashchange', () => { hashTab(); render(); });
+freshLines(); render();
+</script>
+</body>
+</html>

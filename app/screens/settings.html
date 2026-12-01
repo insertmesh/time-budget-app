@@ -8,6 +8,7 @@
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
 <script src="settings.logic.js"></script>
+<script src="../haptics.js"></script>   <!-- 04l: vibration test -->
 <!--
   Settings mockup (step 02e_settings_design). Current file = settings.html; older rounds in archive\settings_v<N>.html.
   v2 (2026-11-17): new section Alarms & notifications (Samuel), About row (02f words).
@@ -154,7 +155,7 @@ select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; b
 .themes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 6px; }
 .theme { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; text-align: left; background: var(--surface); }
 .theme[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.theme.locked { opacity: .55; cursor: default; }
+.theme.locked, .theme[data-soon] { opacity: .55; cursor: default; }
 .theme .nm { font-weight: 700; }
 .theme .st { font-size: 12px; color: var(--muted); }
 .datarow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
@@ -395,7 +396,7 @@ body { padding: 0; }
           <button class="theme" type="button" data-v="felt"><span class="nm">Felt</span><br><span class="st">main style</span></button>
           <button class="theme" type="button" data-v="chalk" data-own="theme_chalk" data-name="Chalk"><span class="nm">Chalk</span><br><span class="st">night theme</span></button>
           <button class="theme" type="button" data-v="riso" data-own="theme_riso" data-name="Riso"><span class="nm">Riso</span><br><span class="st">misprint</span></button>
-          <button class="theme" type="button" data-v="lino" data-own="theme_lino" data-name="Lino"><span class="nm">Lino</span><br><span class="st">bold cuts</span></button>
+          <button class="theme" type="button" data-v="lino" data-own="theme_lino" data-name="Lino" data-soon="1"><span class="nm">Lino</span><br><span class="st">coming later</span></button>
         </div>
       </div>
       <div class="row" data-key="plain">
@@ -570,9 +571,9 @@ function timeline() {
 // ---------- render ----------
 function render() {
   const own = owned();
-  if (!own.has(S.theme)) S.theme = 'felt';
+  if (!own.has(S.theme) || S.theme === 'lino') S.theme = 'felt';   // 04l: lino is not offered yet
   saveSettings();
-  document.querySelectorAll('[data-own]').forEach(b => { const ok = own.has(b.dataset.v); b.classList.toggle('locked', !ok);
+  document.querySelectorAll('[data-own]:not([data-soon])').forEach(b => { const ok = own.has(b.dataset.v); b.classList.toggle('locked', !ok);
     if (ok) delete b.dataset.locked; else { b.dataset.locked = b.dataset.name; b.querySelector('.st').textContent = 'locked'; } });
   const le = localStorage.getItem('sam10.timeBudget.local.lastExport'); if ($('lastExport')) $('lastExport').textContent = le || 'never';
   document.querySelectorAll('[data-seg]').forEach(g => g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', eq(S[g.dataset.seg], b.dataset.v))));
@@ -648,10 +649,11 @@ document.addEventListener('click', e => {
   if (b.dataset.dismiss !== undefined) { $('notif').classList.remove('show', 'ring'); return; }
   if (b.dataset.test) {
     if (b.dataset.test === 'sound') { toast(`▶ ${SOUNDNAME[S.alarmsound]} (sounds are not built yet)`); return; }
-    if (b.dataset.test === 'vib') { toast(`▶ ${S.vibpat} vibration (phone only)`); return; }
+    if (b.dataset.test === 'vib') { const ok = window.TBHaptics && TBHaptics.test(S.vibpat); toast(ok ? `▶ ${S.vibpat} vibration` : `${S.vibpat} vibration: this device can't vibrate (Android phones only)`); return; }   // 04l: real vibration
     notify(b.dataset.test); return;
   }
   if (o && o.dataset.opts === 'alarmsound' && b.dataset.v === 'own') { fileIn.click(); if (ownFile) { S.alarmsound = 'own'; render(); } return; }
+  if (b.dataset.soon) { toast('Lino is not finished yet (8 of 10 tiles). It comes later.'); return; }   // 04l
   if (b.dataset.locked) { toast(`${b.dataset.locked} is locked. Unlock it on the Rewards page by being thorough.`); return; }
   if (g && b.dataset.v !== undefined) { S[g.dataset.seg] = b.dataset.v; render(); return; }
   if (o && b.dataset.v !== undefined) { S[o.dataset.opts] = b.dataset.v; render(); return; }

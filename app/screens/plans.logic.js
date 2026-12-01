@@ -37,6 +37,7 @@
   // ---------- repeats ----------
   function repeatHits(from, iso, rep) {
     if (!rep || !rep.n || from === iso) return false;
+    if (rep.until && iso > rep.until) return false;                              // 08b: optional last date ("only until a date")
     const dd = diffDays(from, iso); if (dd <= 0) return false;
     const n = Math.max(1, Math.round(rep.n));
     if (rep.u === 'days') return dd % n === 0;
@@ -55,6 +56,14 @@
       r.blocks.forEach(x => { if (x.repeat && repeatHits(r.id, iso, x.repeat)) { const c = cp(x); delete c.repeat; c.repOf = r.id; DRAFT_ONLY.forEach(f => delete c[f]); out.push(c); } });
     });
     return out;
+  }
+  // 08b: a hand-planned day keeps its own blocks, but a repeat whose source day was saved AFTER it still reaches it
+  // (once that day is saved again, the copy is part of its blocks, or was deleted on purpose, so it is not added twice)
+  function lateRepeats(iso, rec, dayRecords) {
+    if (!rec || !rec.edited || !Array.isArray(rec.blocks)) return [];
+    const have = new Set(rec.blocks.filter(x => x.repOf).map(x => x.repOf + '|' + x.k + '|' + (x.sub || x.d || '')));
+    const newer = (dayRecords || []).filter(r => r && r.id !== iso && (r.u || 0) > (rec.u || 0));
+    return repeatsOn(iso, newer).filter(x => !have.has(x.repOf + '|' + x.k + '|' + (x.sub || x.d || '')));
   }
   // "only this day" · "every week" · "every other week" · "custom" ↔ repeat field
   function repMode(rep) { if (!rep || !rep.n) return 'once'; if ((rep.u || 'weeks') === 'weeks' && rep.n === 1) return 'week'; if ((rep.u || 'weeks') === 'weeks' && rep.n === 2) return 'other'; return 'custom'; }
@@ -114,7 +123,7 @@
   function dayPlan(iso, rec, tpls, ctx) {
     const m = metaFromRecord(iso, rec);
     if (rec && rec.edited && Array.isArray(rec.blocks)) {
-      const p = { wake: rec.wake, bed: rec.bed, blocks: cp(rec.blocks) };
+      const p = { wake: rec.wake, bed: rec.bed, blocks: cp(rec.blocks).concat(cp((ctx && ctx.late) || [])) };
       if (p.wake == null || p.bed == null) { const b = buildDay(iso, m, tpls, ctx); if (p.wake == null) p.wake = b.wake; if (p.bed == null) p.bed = b.bed; }
       return { meta: m, plan: p };
     }
@@ -124,7 +133,7 @@
      Returns { wake, bed, blocks } for that date; same result Plans shows. */
   function planFor(iso, src) {
     src = src || {};
-    const ctx = { repeats: repeatsOn(iso, src.dayRecords), cal: (src.calendar || []).filter(e => e.date === iso), wake: src.wake, bed: src.bed };
+    const ctx = { repeats: repeatsOn(iso, src.dayRecords), late: lateRepeats(iso, src.day, src.dayRecords), cal: (src.calendar || []).filter(e => e.date === iso), wake: src.wake, bed: src.bed };
     return dayPlan(iso, src.day || null, src.templates || {}, ctx).plan;
   }
 
@@ -286,7 +295,7 @@
   }
 
   const api = { r5, addDays, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
-    repeatHits, repeatsOn, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor,
+    repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor,
     layoutDay, perTile, isFlex, stepSize, weekStats, adjustTile, autoFix, scaleTile,
     goalMinutes, goalTargets, goalStatus, doneMinutes, cleanBlock, toDayRecord, toTemplateRecord, undoRecord, DRAFT_ONLY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

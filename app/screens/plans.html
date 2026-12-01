@@ -297,7 +297,7 @@ body { padding: 0; }
 .wknav2 { font-size: 15px; padding: 0 6px; }
 @media (max-width: 440px) { .phone { border-radius: 0; padding: 12px 10px 112px; } }
 </style>
-<script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script>
+<script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="yes_check.logic.js"></script>
 </head>
 <body class="idle-2 shadow-drop">
   <div class="phone" id="phone">
@@ -482,6 +482,7 @@ function tplIds() { const ids = Object.keys(TPLS); return TPL_ORDER.filter(id =>
 let base, draft, days, meta, TPLS, savedDays = [], calDates = [], writing = false;
 function bindDraft() { days = draft.days; meta = draft.meta; TPLS = draft.tpls; }
 function loadStatic() {
+  if (window.TBYes) TBYes.expire(TBData, TBDefaults.dayKey());   // 08b: "only until a date" yes/grow changes that ran out go back to normal
   const cats = TBData.list('category').filter(c => !c.locked);
   ALL8 = cats.length ? cats.map(c => c.id) : TBDefaults.CAT_ORDER.slice();
   TITLE = {}; TINT = {};
@@ -494,7 +495,7 @@ function loadStatic() {
 }
 function tplsFromRecords() { const o = {}; TBData.list('template').forEach(t => { const x = cp(t); delete x.u; o[t.id] = x; }); return o; }
 function ctxFor(d) {
-  return { repeats: PL.repeatsOn(d, savedDays), cal: calDates.filter(e => e.date === d),
+  return { repeats: PL.repeatsOn(d, savedDays), late: PL.lateRepeats(d, savedDays.find(r => r.id === d) || null, savedDays), cal: calDates.filter(e => e.date === d),
     wake: PL.hm(TBData.setting('wake', '07:00')), bed: PL.hm(TBData.setting('bed', '22:30')) };
 }
 function baseDay(d) { const rec = savedDays.find(r => r.id === d) || null; return { rec, ...PL.dayPlan(d, rec, base.tpls, ctxFor(d)) }; }

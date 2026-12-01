@@ -78,6 +78,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .art { position: relative; display: block; }
 .layer, .place, .layer img, .place img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .place { transform-origin: 0 0; }
+.art .press, .art .tap, .art .idle, .art .slip, .art .rot, .art .idle img { position: absolute; inset: 0; width: 100%; height: 100%; }   /* 04l: chalk / riso tiles */
+.art .navy { position: absolute; left: 13.7%; top: 12.1%; width: 74.2%; height: 74.8%; border-radius: 50%; background: #1c2b4a; }
 .layer img, .place img { display: block; pointer-events: none; user-select: none; }
 .bgwrap { filter: drop-shadow(1px 3px 3px rgba(40, 25, 10, .35)); }
 .patchclip { clip-path: inset(12.3% 11.5% 12.9% 11.7% round 7%); }
@@ -100,6 +102,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 <script src="sync/merge.js"></script>
 <script src="sync/google.js"></script>
 <script src="sync/engine.js"></script>
+<script src="themes.data.js"></script>   <!-- 04l: tile themes for the Tap tab icon -->
+<script src="themes.js"></script>
 <script>
 (function () {
 const $ = id => document.getElementById(id);
@@ -123,10 +127,14 @@ const TILES = {
   a04: [[2,[82,120,225,425],'b'],[1,[160,95,375,425],'b'],[3,[380,130,425,410],'b']],
   a03: [[2,[95,90,200,190],'c'],[1,[120,200,395,420],'b'],[3,[320,240,432,330],'c']]
 };
-const BYNAME = { Work: 'a09', Commute: 'a08', Chores: 'a05', Food: 'a06', Family: 'a01', Friends: 'a02', Hobby: 'a04', Hobbies: 'a04', Chill: 'a03', Chilling: 'a03' };
+const BYNAME = { 'Self Care': 'a03', 'Self care': 'a03', Work: 'a09', Commute: 'a08', Chores: 'a05', Food: 'a06', Family: 'a01', Friends: 'a02', Hobby: 'a04', Hobbies: 'a04', Chill: 'a03', Chilling: 'a03' };
 const BG_SCALE = { 1: 1, 2: 1.037, 3: 1.22 };
 const pct = px => (px / 512 * 100).toFixed(2) + '%';
+// 04l: the Tap tab icon follows Settings "Tile theme" (chalk / riso from themes.js; felt below)
+function themeNow() { try { const r = JSON.parse(localStorage.getItem('sam10.timeBudget.records') || '{}'); const x = r.setting && r.setting.theme; return window.TBThemes ? TBThemes.norm(x && !x.deleted ? x.value : 'felt') : 'felt'; } catch (e) { return 'felt'; } }
 function art(id) {
+  const th = themeNow();
+  if (th !== 'felt' && window.TBThemes && TBThemes.has(th, id)) return TBThemes.art(th, id);
   const n = ((parseInt(id.slice(1), 10) - 1) % 3) + 1;
   let h = `<span class="art"><span class="layer bgwrap" style="transform:scale(${BG_SCALE[n]})"><img src="${A}background_rgba_0000${n}_.png" alt=""></span>`;
   TILES[id].forEach(([e, r, a, clip]) => {
@@ -151,16 +159,17 @@ const PAGE = {
   categories: 'screens/categories.html', goals: 'screens/categories.html#goals',   // REAL (04h)
   settings: 'screens/settings.html',   // REAL (04h)
 
-  rules: M + '02f_content/content.html#tbshow=rules', tour: M + '02f_content/content.html#tbshow=onb',
-  checkin: 'screens/checkin.html', journey: 'screens/journey.html', yes: M + '08_yes_check/yes_check.html', more: null,   // checkin/journey: REAL (04h)
+  rules: 'screens/rules.html', tour: 'screens/tour.html',   // REAL (04l): texts from 02f_content
+
+  checkin: 'screens/checkin.html', journey: 'screens/journey.html', yes: 'screens/yes_check.html', more: null,   // checkin/journey: REAL (04h)
   sync: 'sync.html',                               // REAL screen (04f): Google Drive sync; moves into Settings when Settings is built
   feedback: '../feedback/index.html'               // REAL (04i): feedback page with the Google Form; gets ?from=app&screen=<last screen>
 };
-const REAL = { tap: 1, plans: 1, overviews: 1, rewards: 1, checkin: 1, more: 1, sync: 1, feedback: 1, categories: 1, goals: 1, settings: 1, journey: 1 };         // screens that work for real (no "Preview" label)
+const REAL = { tap: 1, plans: 1, overviews: 1, rewards: 1, checkin: 1, more: 1, sync: 1, feedback: 1, categories: 1, goals: 1, settings: 1, journey: 1, rules: 1, tour: 1, yes: 1 };         // screens that work for real (no "Preview" label)
 const TITLE = { tap: 'Tap', plans: 'Plans', overviews: 'Overviews', rewards: 'Rewards', more: 'More', categories: 'Categories', goals: 'Goals',
   settings: 'Settings', rules: 'Rules', tour: 'Tour', checkin: 'Check-in', journey: 'Journey', yes: 'Yes-check', sync: 'Sync', feedback: 'Feedback' };
-const MORE = [['sync','⟳','Sync · Google Drive'],['categories','▤','Categories'],['goals','◎','Goals'],['settings','⚙','Settings'],['rules','?','Rules'],['tour','▶','Tour (onboarding)'],['feedback','✎','Feedback & bugs'],
-  ['checkin','☾','Check-in'],['journey','➶','Journey · shape your week'],['yes','✓','Yes-check · coming (08)']];
+const MORE = [['sync','⟳','Sync · Google Drive'],['categories','▤','Categories'],['goals','◎','Goals'],['settings','⚙','Settings'],['rules','?','Rules'],['tour','▶','Tour'],['feedback','✎','Feedback & bugs'],
+  ['checkin','☾','Check-in'],['journey','➶','Journey · shape your week'],['yes','✓','Yes-check']];
 const MOCK = { plans: '/02a_plans/plans.html', overviews: '/02c_overviews/overviews.html', rewards: '/02d_rewards/rewards.html',
   settings: '/02e_settings/settings.html', checkin: '/06_checkin/checkin.html', journey: '/07_journey/journey.html' };
 const pathOf = u => decodeURIComponent(new URL(u, location.href).pathname);
@@ -238,13 +247,23 @@ function route(k, href) {
 }
 
 /* ---------- moves ---------- */
-function goTab(k) {
+function goTab(k, ok) {
   if (k === S.tab) {                               // tapping the current tab: back to its first screen
     const st = S.stacks[k];
     if (st.length > 1) { st.splice(1).forEach(e => e.frame && e.frame.remove()); show(); }
     return;
   }
+  if (!ok) return plansGuard(() => goTab(k, true));
   S.tab = k; show();
+}
+// 04l: leaving Plans with unsaved changes (bottom bar, pill, back) → Plans' own Save / Review / Revert sheet (TBPlans.askLeave in plans.html).
+// Save or Revert then continues to the tab you picked; Review keeps you on Plans.
+function plansGuard(go) {
+  const e = cur();
+  if (S.tab !== 'plans' || !e || e.id !== 'plans' || !e.frame) return go();
+  let P = null; try { P = e.frame.contentWindow.TBPlans; } catch (err) { /* not loaded yet */ }
+  if (P && typeof P.isDirty === 'function' && P.isDirty() && typeof P.askLeave === 'function') P.askLeave(go);
+  else go();
 }
 function push(id, url) { S.stacks[S.tab].push({ id, url: url || PAGE[id] }); show(); }
 function back() {
@@ -273,7 +292,7 @@ function drawBar() {
   const p = $('pill');
   p.hidden = !(S.tab !== 'tap' && run);
   if (!p.hidden) p.innerHTML = `${id ? art(id) : ''}<span>${run.name} · <b>${run.clock}</b></span><span class="go">Tap ›</span>`;
-  const sig = [S.tab, id].join('|');
+  const sig = [S.tab, id, themeNow()].join('|');
   if (sig === S.sig) return;
   S.sig = sig;
   $('tabbar').innerHTML = TABS.map(([k, l]) => {
