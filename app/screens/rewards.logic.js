@@ -19,9 +19,10 @@
   const STARTER_TREATS = [['Pizza night', 300, 90], ['Guilt-free gaming 1 h', 100, 60], ['Long bath', 80, 45], ['Synth noodling, no goal', 120, 60]];
   const SLOT_MIN = 60;   // 1 h freed → one treat slot
 
-  // owned = felt (theme + sound) + every reward_unlock (D15)
-  function owned(unlocks) {
+  // owned = felt (theme + sound) + every reward_unlock (D15) + free themes (04m: TBDefaults.freeThemes(), e.g. all while testing)
+  function owned(unlocks, freeThemes) {
     const s = new Set(['theme_felt', 'sound_felt']);
+    (freeThemes || []).forEach(id => s.add('theme_' + id));
     (unlocks || []).forEach(u => s.add(u.id));
     return s;
   }

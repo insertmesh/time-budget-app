@@ -110,6 +110,7 @@
     const f = tapFirst(entries, e);
     let due;
     if (f.stillAt) due = f.stillAt + NOPLAN_MS;
+    else if (e.tile === 'sleep' && env.sleepDue && env.sleepDue(f.start) != null) due = env.sleepDue(f.start);   // 04o: no planned wake-up = top of the sleep range
     else if (e.tile === 'sleep') { const w = wakeAfter(env, f.start); due = w - f.start > NAP_MS ? f.start + NOPLAN_MS : w; }
     else if (e.tile !== 'stuck' && f.pmin) due = f.start + f.pmin * MIN;
     else due = f.start + NOPLAN_MS;
@@ -378,9 +379,87 @@
     return true;
   }
 
-  const api = { NOPLAN_MS, AUTO_AWAKE_MS, addDays, tapFirst, isUnplanned, isAutoMade, isAutopilot, running, joinSlots, planPmin, wakeAfter, timeline, planAt, awakeBetween,
+  /* ---------- 02n tap correct (step 04n, 2026-12-02; design = mockup\02n_tap_correct\02n_NOTES.md) ---------- */
+  const UNDO_MS = 10 * MIN;            // Undo after any tap or automatic change
+  const CHANGE_MS = 4 * HOUR;          // Change: until 4 h after your last tap; the slider covers at most the last 4 h
+
+  // Does the plan move on by itself for the running tile? Only a tile with a planned end (pmin) that was not
+  // answered "Still" / "Continue", and not Sleep / Stuck / unplanned / autopilot. → the planned end (ms) or null
+  function planEndOf(entries, e, env) {
+    if (!e || e.end != null || isUnplanned(e) || isAutopilot(e) || e.tile === 'sleep' || e.tile === 'stuck') return null;
+    const f = tapFirst(entries, e);
+    if (!f.pmin || f.stillAt || f.okOver) return null;
+    return dueAt(entries, e, env);
+  }
+  // What appears at the planned end: the block planned right there, else null (= the grey "?" "Nothing planned").
+  function nextPlanned(env, at) {
+    const s = planAt(env, at + MIN);
+    return s && s.k ? { k: s.k, d: s.d || null } : null;
+  }
+  // No plan for the rest of the day (the tiles open by themselves, chains on top).
+  const noPlanLeft = (slots, t) => !(slots || []).some(s => s.to > t);
+
+  // Undo of an automatic change while the next tile still waits: the tile before keeps running (same as "Still <tile>").
+  function keepRunning(data, id, at) {
+    const e = data.entries.find(x => x.id === id);
+    if (!e || data.entries[data.entries.length - 1] !== e || running(data.entries)) return null;
+    const ended = e.end; e.end = null;
+    const f = tapFirst(data.entries, e);
+    f.overFrom = f.overFrom || ended; f.stillAt = at; f.okOver = true;
+    return e;
+  }
+
+  // A chain's next step (rule 4): the step after the LAST step that matches the running tile, else the first step.
+  // following = { id, step } of the chain being followed (it wins when its step is the running tile). Finished → null.
+  function chainStep(chain, cur, following) {
+    const steps = chain && Array.isArray(chain.steps) ? chain.steps : [];
+    if (!steps.length) return null;
+    let i = -1;
+    if (following && following.id === chain.id && steps[following.step] && steps[following.step].c === cur) i = following.step;
+    else for (let j = steps.length - 1; j >= 0; j--) if (steps[j].c === cur) { i = j; break; }
+    const n = i + 1;
+    if (n >= steps.length) return null;
+    return { k: steps[n].c, d: steps[n].d || null, step: n, of: steps.length, id: chain.id, name: chain.name };
+  }
+
+  /* The button left of Pick (rules 5–7): 'undo' · 'change' · null.
+     o = { t, undoUntil (ms or null; Infinity = while a choice's grey tile waits), lastTap (ms), canChange (bool) } */
+  function leftButton(o) {
+    if (o.undoUntil != null && o.t < o.undoUntil) return 'undo';
+    if (o.canChange && o.lastTap != null && o.t < o.lastTap + CHANGE_MS) return 'change';
+    return null;
+  }
+
+  /* Rows for the Change slider: the tile before + the running tile, at most the last 4 h (rule 6).
+     Works on tap groups (all entries of one tap). → { rows: [{key, from, tap, detail}], cut } or null */
+  function changeRows(entries, t) {
+    const r = running(entries); if (!r) return null;
+    const keyOf = e => isUnplanned(e) ? 'un' : e.tile;
+    const group = e => entries.filter(x => x.tap === e.tap);
+    const lo = Math.ceil((t - CHANGE_MS) / (5 * MIN)) * 5 * MIN;
+    const g = group(r), first = g[0];
+    const rows = [];
+    const prev = entries[entries.indexOf(first) - 1];
+    if (prev && first.start > lo && prev.end != null && Math.abs(prev.end - first.start) < MIN) {
+      const pg = group(prev);
+      rows.push({ key: keyOf(pg[0]), from: Math.max(pg[0].start, lo), tap: pg[0].tap, detail: pg[0].detail || null });
+    }
+    rows.push({ key: keyOf(first), from: Math.max(first.start, lo), tap: first.tap, detail: first.detail || null });
+    if (t - rows[0].from < 5 * MIN) return null;
+    return { rows, cut: rows[0].from };
+  }
+  // After a Change save that cut the tile before inside its tap (older than 4 h): the new piece keeps that tap.
+  function rejoinTap(data, cut, tap) {
+    const a = data.entries.find(e => e.tap === tap && e.end === cut);
+    const b = data.entries.find(e => e.start === cut && e.tap !== tap);
+    if (a && b && a.tile === b.tile && !isUnplanned(a) && !isUnplanned(b)) { b.tap = tap; return true; }
+    return false;
+  }
+
+  const api = { NOPLAN_MS, AUTO_AWAKE_MS, UNDO_MS, CHANGE_MS, addDays, tapFirst, isUnplanned, isAutoMade, isAutopilot, running, joinSlots, planPmin, wakeAfter, timeline, planAt, awakeBetween,
     dueAt, markDeleted, makeUnplanned, lapseConfirm, autoChain, autoBlock, catchUp, missedSpan, replaceSpan, planParts, chooseAsPlanned, chooseStill, chooseUnplanned,
-    snapshot, sealSnapshot, undo, chainNext, nextSuggestion, longEntries, cutToUnplanned };
+    snapshot, sealSnapshot, undo, chainNext, nextSuggestion, longEntries, cutToUnplanned,
+    planEndOf, nextPlanned, noPlanLeft, keepRunning, chainStep, leftButton, changeRows, rejoinTap };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBMissed = api;
 })(typeof self !== 'undefined' ? self : this);

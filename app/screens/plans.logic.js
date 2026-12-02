@@ -4,7 +4,8 @@
 
    Units: plan times = minutes since midnight (after midnight > 1440), durations = integer minutes, dates 'YYYY-MM-DD'.
    A plan = { wake, bed, blocks:[block] }.  block = { k, d, sub, dur, pin, ess?, focus?, fill?, cal?, repeat?, repOf? }
-   meta (per day)  = { base: 'work'|'weekend', theme: templateId|null, focusMin: number|null, edited: bool, linked: bool }
+   meta (per day)  = { base: 'work'|'weekend', theme: templateId|null, focusMin: number|null, edited: bool }
+                     (04o: wake-up and bedtime are never linked any more; an old `linked` on a saved day is ignored)
 
    repeat (additive block field, Plans v9 "Repeats" row): absent/null = only this day.
      { n: 1, u: 'weeks' } every week · { n: 2, u: 'weeks' } every other week · { n, u: 'days'|'weeks'|'months' } custom.
@@ -75,14 +76,13 @@
   }
 
   // ---------- day meta + building a day from templates ----------
-  function defaultMeta(iso) { return { base: isWeekend(iso) ? 'weekend' : 'work', theme: null, focusMin: null, edited: false, linked: true }; }
+  function defaultMeta(iso) { return { base: isWeekend(iso) ? 'weekend' : 'work', theme: null, focusMin: null, edited: false }; }
   function metaFromRecord(iso, rec) {
     const m = defaultMeta(iso); if (!rec) return m;
     if (rec.base) m.base = rec.base;
     m.theme = rec.theme || null;
     m.focusMin = rec.focusMin != null ? rec.focusMin : null;
     m.edited = !!rec.edited;
-    if (rec.linked === false) m.linked = false;
     return m;
   }
   function calBlocks(cal) {   // calendar_date records (05b) → fixed blocks; read only
@@ -123,7 +123,8 @@
   function dayPlan(iso, rec, tpls, ctx) {
     const m = metaFromRecord(iso, rec);
     if (rec && rec.edited && Array.isArray(rec.blocks)) {
-      const p = { wake: rec.wake, bed: rec.bed, blocks: cp(rec.blocks).concat(cp((ctx && ctx.late) || [])) };
+      // 05b: calendar dates are not stored in the day (toDayRecord drops them), so add the current ones back here
+      const p = { wake: rec.wake, bed: rec.bed, blocks: cp(rec.blocks).filter(x => !x.cal).concat(cp((ctx && ctx.late) || []), calBlocks(ctx && ctx.cal)) };
       if (p.wake == null || p.bed == null) { const b = buildDay(iso, m, tpls, ctx); if (p.wake == null) p.wake = b.wake; if (p.bed == null) p.bed = b.bed; }
       return { meta: m, plan: p };
     }
@@ -280,7 +281,7 @@
   // a `day` record: always wake, bed, blocks (k, d, sub, dur, pin) – the timer relies on it
   function toDayRecord(iso, m, p, at) {
     return { id: iso, base: m.base, theme: m.theme || null, focusMin: m.focusMin != null ? m.focusMin : null,
-      wake: Math.round(p.wake), bed: Math.round(p.bed), linked: m.linked !== false, edited: !!m.edited,
+      wake: Math.round(p.wake), bed: Math.round(p.bed), edited: !!m.edited,
       blocks: p.blocks.filter(x => !x.cal).map(cleanBlock), doneAt: at };   // calendar dates stay calendar_date records
   }
   function toTemplateRecord(id, t) {
@@ -294,7 +295,37 @@
     return { id: 'last', days, templates, at };
   }
 
-  const api = { r5, addDays, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
+  // ---- 04m (rows 10, 12): typed times, 5-minute steps, insert before / after a block ----
+  const STEP = 5;                                     // smallest step for every time and length in Plans
+  const snap5 = m => Math.round(m / STEP) * STEP;
+  // "7", "730", "07:30", "19.05", "7h30" → minutes of the day (rounded to 5 min). after = wake-up: earlier times count as after midnight.
+  function parseClock(str, after) {
+    const m = String(str == null ? '' : str).trim().match(/^(\d{1,2})(?:\s*[:.h]\s*|\s+)?(\d{2})?$/i);
+    if (!m) return null;
+    const h = +m[1], mi = m[2] == null ? 0 : +m[2];
+    if (h > 24 || mi > 59 || (h === 24 && mi > 0)) return null;
+    let v = snap5(h * 60 + mi);
+    if (after != null && v < after) v += 1440;
+    return v;
+  }
+  // "90", "90 min", "1:30", "1h30", "1 h 30", "1.5h", "2h" → minutes (5 min steps, at least 5, at most 24 h)
+  function parseDur(str) {
+    const s = String(str == null ? '' : str).trim().toLowerCase().replace(',', '.');
+    let m, v = null;
+    if ((m = s.match(/^(\d+(?:\.\d+)?)\s*(?:m|min|mins|minutes?)?$/))) v = +m[1];
+    else if ((m = s.match(/^(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hours?)$/))) v = +m[1] * 60;
+    else if ((m = s.match(/^(\d+)\s*(?::|h|hr|hrs|hours?)\s*(\d{1,2})\s*(?:m|min|mins|minutes?)?$/)) && +m[2] < 60) v = +m[1] * 60 + +m[2];
+    if (v == null || !isFinite(v) || v <= 0) return null;
+    return Math.min(1440, Math.max(STEP, snap5(v)));
+  }
+  // put block in before (pos 'before') or after block i; returns the new block's index
+  function insertBlock(blocks, i, pos, block) {
+    const at = Math.max(0, Math.min(blocks.length, pos === 'before' ? i : i + 1));
+    blocks.splice(at, 0, block);
+    return at;
+  }
+
+  const api = { STEP, parseClock, parseDur, insertBlock, r5, addDays, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor,
     layoutDay, perTile, isFlex, stepSize, weekStats, adjustTile, autoFix, scaleTile,
     goalMinutes, goalTargets, goalStatus, doneMinutes, cleanBlock, toDayRecord, toTemplateRecord, undoRecord, DRAFT_ONLY };

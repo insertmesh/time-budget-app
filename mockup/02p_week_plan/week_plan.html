@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Budget Week plan v2</title>
+<!--
+  Week plan overhaul, v1 (step 02p_week_plan_design, 2026-12-02, feedback row 13).
+  Replaces the Week tab of Plans (sliders + Auto-fix). Rules: WEEK_PLAN_NOTES.md next to this file.
+  Mockup only: sample week 30 Nov – 6 Dec 2026, nothing saved. Double-click to open.
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
+<style>
+:root {
+  --bg: #F4F6F3; --surface: #FFFFFF; --ink: #1D2927; --muted: #5E6D68; --line: #DCE3DF;
+  --accent: #3D6B5E; --accent-soft: #DDEAE4; --warn: #9A4F36; --warn-soft: #F5E4DC; --good: #2F7A4F;
+  --free: #B9C2BE; --free-soft: #ECEFED;
+  --font-ui: "Figtree", system-ui, "Segoe UI", sans-serif; --font-head: "Literata", Georgia, serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131A18; --surface: #1A2320; --ink: #E3EBE7; --muted: #9DABA5; --line: #2A3632;
+    --accent: #8FC4B3; --accent-soft: #213430; --warn: #E3A38A; --warn-soft: #3A2822; --good: #7CC79A;
+    --free: #4A5652; --free-soft: #222C29; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 var(--font-ui); }
+.wrap { max-width: 460px; margin: 0 auto; padding: 12px 14px 120px; }
+h1 { font: 600 22px var(--font-head); margin: 4px 0 2px; }
+.ver { font-size: 11px; color: var(--muted); }
+.review { border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px; margin: 8px 0 12px; font-size: 13px; color: var(--muted); }
+.review b { color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 5px 11px; font: 600 13px var(--font-ui); cursor: pointer; }
+.chip.on { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.tabs { display: flex; gap: 4px; margin: 6px 0 10px; }
+.tabs a { flex: 1; text-align: center; padding: 7px 0; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; background: var(--surface); border: 1px solid var(--line); }
+.tabs a.on { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+.weeknav { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+.weeknav button { border: 0; background: none; font-size: 22px; color: var(--muted); cursor: pointer; padding: 0 8px; }
+.big { font: 600 26px var(--font-head); margin: 8px 0 2px; }
+.bar { display: flex; height: 26px; border-radius: 8px; overflow: hidden; background: var(--free-soft); margin: 8px 0 4px; position: relative; }
+.bar span { height: 100%; transition: width .25s; }
+.bar .free { background: repeating-linear-gradient(45deg, var(--free-soft), var(--free-soft) 5px, var(--free) 5px, var(--free) 7px); }
+.overbar { height: 8px; border-radius: 4px; background: var(--warn); margin-top: 2px; transition: width .25s; }
+.status { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; font-size: 14px; margin-top: 8px; }
+.status.ok { background: var(--accent-soft); }
+.status.free { background: var(--free-soft); }
+.status.over { background: var(--warn-soft); color: var(--warn); }
+.status .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; margin-top: 4px; }
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 10px; padding: 8px 14px; font: 700 14px var(--font-ui); cursor: pointer; }
+.btn.primary { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.btn.warn { background: var(--warn); color: var(--surface); border-color: var(--warn); }
+.small { font-size: 12.5px; } .muted { color: var(--muted); }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.day { text-align: center; text-decoration: none; color: var(--ink); font-size: 12px; }
+.day .col { height: 64px; border-radius: 6px; background: var(--free-soft); position: relative; overflow: visible; margin: 3px auto; width: 70%; border: 1px solid var(--line); }
+.day .fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); border-radius: 0 0 5px 5px; transition: height .25s; }
+.day .ovr { position: absolute; left: -3px; right: -3px; background: var(--warn); border-radius: 4px 4px 0 0; transition: all .25s; }
+.day.flash .col { outline: 2px solid var(--accent); outline-offset: 2px; }
+.day .lab { font-weight: 700; } .day .st { font-size: 11px; color: var(--muted); }
+.day .st.over { color: var(--warn); font-weight: 700; }
+.row { display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.row:first-of-type { border-top: 0; }
+.sw { width: 14px; height: 14px; border-radius: 4px; }
+.nm { font-weight: 700; } .nm .lock { font-size: 12px; margin-left: 4px; }
+.ctl { display: flex; align-items: center; gap: 6px; }
+.ctl button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 700 18px var(--font-ui); cursor: pointer; }
+.ctl button.sm { width: 28px; height: 28px; font-size: 15px; }
+.hin { display: flex; align-items: center; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); padding: 0 8px; }
+.hin input { width: 52px; border: 0; background: none; color: var(--ink); font: 800 17px var(--font-ui); text-align: right; padding: 6px 2px; }
+.hin input:focus { outline: none; } .hin:focus-within { border-color: var(--accent); }
+.hin span { font-weight: 700; color: var(--muted); margin-left: 2px; }
+.row.chg .hin { border-color: var(--accent); background: var(--accent-soft); }
+.delta { font-size: 12px; font-weight: 700; color: var(--accent); }
+.pend { position: fixed; left: 0; right: 0; bottom: 0; max-width: 460px; margin: 0 auto; background: var(--surface); border-top: 2px solid var(--accent); padding: 10px 14px 16px; box-shadow: 0 -6px 20px rgba(0,0,0,.12); z-index: 30; display: none; }
+.pend.on { display: block; }
+.pend .list { font-size: 13px; margin-bottom: 8px; }
+.step { font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+.goal { grid-column: 2 / 4; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; margin-top: -4px; }
+.gbar { flex: 1; height: 5px; background: var(--free-soft); border-radius: 3px; position: relative; max-width: 140px; }
+.gbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+.gbar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.lockbtn { border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 0; text-decoration: underline; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; padding: 14px 16px 22px; box-shadow: 0 -8px 30px rgba(0,0,0,.18); max-width: 460px; margin: 0 auto; transform: translateY(110%); transition: transform .22s; z-index: 50; }
+.sheet.open { transform: none; }
+.sheet h3 { margin: 0 0 4px; font: 600 18px var(--font-head); }
+.opt { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 10px; padding: 9px 10px; margin-top: 6px; font: 500 14px var(--font-ui); cursor: pointer; }
+.opt.rec { border-color: var(--accent); border-width: 2px; }
+.opt .r { margin-left: auto; font-size: 12px; color: var(--muted); }
+.opt[disabled] { opacity: .45; cursor: default; }
+.prev { list-style: none; padding: 0; margin: 8px 0; }
+.prev li { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 10px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 60; max-width: 90%; }
+.toast.on { opacity: 1; }
+.undo { display: none; margin-top: 8px; }
+details { margin-top: 10px; font-size: 13.5px; } summary { cursor: pointer; font-weight: 700; }
+details ol, details ul { padding-left: 20px; margin: 6px 0; }
+.dim { position: fixed; inset: 0; background: rgba(0,0,0,.25); display: none; z-index: 40; } .dim.on { display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="ver">02p · week plan v2 · mockup, nothing saved · v2: type fields, Save changes, one question per tile</div>
+  <h1>Plan</h1>
+  <div class="review"><b>Review only:</b> pick a sample week.
+    <div class="chips">
+      <button class="chip on" data-sample="fresh">New week (from templates)</button>
+      <button class="chip" data-sample="over">Week that is over-assigned</button>
+      <button class="chip" data-sample="free">Week with free time</button>
+    </div>
+  </div>
+
+  <div class="tabs"><a href="../02a_plans/plans.html#day">Day</a><a class="on" href="#">Week</a><a href="../02a_plans/plans.html#month">Month</a><a href="../02a_plans/plans.html#templates">Templates</a></div>
+
+  <!-- 1. the week budget -->
+  <div class="card">
+    <div class="weeknav"><button aria-label="previous week" data-toast="Previous week (mockup: same sample)">‹</button><span>Week 49 · 30 Nov – 6 Dec</span><button aria-label="next week" data-toast="Next week (mockup: same sample)">›</button></div>
+    <div class="big" id="awake"></div>
+    <div class="small muted">awake this week (wake-up to bedtime, all 7 days)</div>
+    <div class="bar" id="bar" aria-label="planned hours per tile"></div>
+    <div class="overbar" id="overbar"></div>
+    <div id="status"></div>
+    <div class="undo" id="undoBox"><button class="btn" id="undoBtn">Undo last change</button></div>
+  </div>
+
+  <!-- 2. the 7 days -->
+  <div class="card">
+    <div class="small muted" style="margin-bottom:6px">Each column = one day. Green = planned, striped = free, red on top = over. Tap a day to plan it.</div>
+    <div class="days" id="days"></div>
+  </div>
+
+  <!-- 3. the tiles -->
+  <div class="card">
+    <div class="small muted">Hours per tile this week. Type the hours (e.g. <b>12.5</b> or <b>12:30</b>), or use − / + (30 min). Nothing changes until you press <b>Save changes</b>.</div>
+    <div id="tiles"></div>
+  </div>
+
+  <div class="card small">
+    <b>How this page works</b>
+    <ol style="padding-left:18px;margin:6px 0 0">
+      <li>The bar is your awake time this week. It is always the full width.</li>
+      <li>Type new hours into as many tiles as you like. The bar shows the result at once, but nothing is changed yet.</li>
+      <li>Press <b>Save changes</b>. Hours you took away become <b>free</b> (striped) first, and raised tiles use that free time first.</li>
+      <li>Only if a raised tile still needs more, you get <b>one question per tile</b>: where the whole amount comes from (one tile, the suggested split, or let it go over).</li>
+      <li>So a week only goes <b>over</b> if you choose "let it go over", or something outside this page adds time (a Yes-check answer, a calendar date, a longer fixed time).</li>
+      <li>Over: <b>Balance</b> shows exactly what it would take away, from which tile and which day, before anything changes.</li>
+      <li>🔒 = Balance never takes from this tile. Meals start locked. Fixed times never change.</li>
+    </ol>
+  </div>
+
+  <details class="card">
+    <summary>Why the old Auto-fix did not fix it (review only)</summary>
+    <ol>
+      <li>Auto-fix only takes time from tiles you have <b>not</b> touched yet in this visit.</li>
+      <li>Each block keeps at least 5 min, so those tiles empty out fast.</li>
+      <li>When they are empty it stops quietly. The rest stays red. Tested on the live app: 5 tiles raised → Auto-fix left <b>+21.8 h</b> over.</li>
+      <li>In easy cases it "works", but it shrinks everything evenly, meals too (Food 15.5 h → 12.2 h in the test).</li>
+    </ol>
+  </details>
+</div>
+
+<div class="pend" id="pend"></div>
+<div class="dim" id="dim"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- sample data ----------
+const TILES = [
+  ['a09', 'Work', '#7E9BB6'], ['a08', 'Commute', '#4FA3A0'], ['a05', 'Chores', '#C9A98A'], ['a06', 'Food', '#E0A25A'],
+  ['a01', 'Family', '#C77FA3'], ['a02', 'Friends', '#D88A72'], ['a04', 'Hobby', '#9C88CC'], ['a03', 'Self Care', '#E0B45F']
+];
+const NAME = Object.fromEntries(TILES.map(t => [t[0], t[1]])), COL = Object.fromEntries(TILES.map(t => [t[0], t[2]]));
+// weekly goals in minutes (from the starting goals, "at least" part)
+const GOAL = { a09: 1050, a08: 355, a05: 1045, a06: 770, a01: 830, a02: 280, a04: 300, a03: 300 };
+const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WORK = { awake: 930, t: { a09: 450, a08: 30, a05: 45, a06: 120, a01: 90, a02: 0, a04: 60, a03: 135 }, fix: { a08: 30 } };
+const WEND = { awake: 900, t: { a09: 0, a08: 45, a05: 90, a06: 165, a01: 180, a02: 150, a04: 0, a03: 270 }, fix: {} };
+const cp = o => JSON.parse(JSON.stringify(o));
+function sample(kind) {
+  const d = [0, 1, 2, 3, 4].map(() => cp(WORK)).concat([cp(WEND), cp(WEND)]);
+  if (kind === 'over') {   // things added outside this page: Yes-check, a hand-planned day, a calendar date
+    d[1].t.a04 += 120; d[3].t.a04 += 120;                  // Yes-check: "Synths 2 h, every Tue + Thu"
+    d[0].t.a09 += 90;                                       // Monday planned by hand: longer work
+    d[5].t.a02 += 240; d[5].fix.a02 = 240;                  // calendar: party Saturday 4 h (fixed)
+  }
+  if (kind === 'free') { d.forEach(x => { x.t.a03 = Math.max(0, x.t.a03 - 90); }); }
+  return d;
+}
+let days = sample('fresh'), locks = new Set(['a06']), undoStack = [];
+let want = {};   // unsaved new weekly minutes per tile (draft)
+const shown = k => want[k] != null ? want[k] : tileWeek(k);
+const pendingKeys = () => Object.keys(want).filter(k => want[k] !== tileWeek(k));
+function parseH(v) { v = String(v).trim().replace(',', '.'); if (!v) return NaN; if (/:/.test(v)) { const [h, m] = v.split(':'); return (+h || 0) * 60 + (+m || 0); } return Math.round(parseFloat(v) * 60); }
+const fmtIn = m => { const h = Math.floor(m / 60), r = m % 60; return r ? h + ':' + String(r).padStart(2, '0') : String(h); };
+
+// ---------- math ----------
+const H = m => { const s = m < 0 ? '−' : ''; m = Math.abs(Math.round(m)); const h = Math.floor(m / 60), r = m % 60; return s + (h ? h + ' h' : '') + (r ? (h ? ' ' : '') + r + (h ? '' : ' min') : (h ? '' : '0 h')); };
+const planned = d => Object.values(d.t).reduce((a, b) => a + b, 0);
+const freeOf = d => d.awake - planned(d);
+const week = () => { let aw = 0, pl = 0, fr = 0, ov = 0; days.forEach(d => { aw += d.awake; pl += planned(d); const f = freeOf(d); if (f > 0) fr += f; else ov -= f; }); return { aw, pl, fr, ov }; };
+const tileWeek = k => days.reduce((a, d) => a + (d.t[k] || 0), 0);
+const fixedWeek = k => days.reduce((a, d) => a + (d.fix[k] || 0), 0);
+const flexOn = (d, k) => (d.t[k] || 0) - (d.fix[k] || 0);
+function save() { undoStack.push(cp(days)); if (undoStack.length > 20) undoStack.shift(); }
+
+// ---------- actions ----------
+let flashDays = new Set();
+function minus(k, m) {   // take m minutes off tile k, from the day where it has the most flexible time → becomes free
+  let left = m;
+  while (left > 0) {
+    const d = days.map((x, i) => [i, flexOn(x, k)]).filter(o => o[1] > 0).sort((a, b) => b[1] - a[1])[0];
+    if (!d) break;
+    const take = Math.min(left, d[1], 30); days[d[0]].t[k] -= take; left -= take; flashDays.add(d[0]);
+  }
+  return m - left;
+}
+function plusFromFree(k, m) {   // put m minutes on tile k, on the days with the most free time
+  let left = m;
+  while (left > 0) {
+    const d = days.map((x, i) => [i, freeOf(x)]).filter(o => o[1] > 0).sort((a, b) => b[1] - a[1])[0];
+    if (!d) break;
+    const put = Math.min(left, d[1], 30); days[d[0]].t[k] += put; left -= put; flashDays.add(d[0]);
+  }
+  return left;   // what did not fit
+}
+function plusFrom(k, src, m) {   // move m minutes from tile src to tile k, on the day where src has the most flexible time
+  let left = m;
+  while (left > 0) {
+    const d = days.map((x, i) => [i, flexOn(x, src)]).filter(o => o[1] > 0).sort((a, b) => b[1] - a[1])[0];
+    if (!d) break;
+    const mv = Math.min(left, d[1], 30); days[d[0]].t[src] -= mv; days[d[0]].t[k] += mv; left -= mv; flashDays.add(d[0]);
+  }
+  return left;
+}
+function plusOver(k, m) {   // let it go over: put it on the day where tile k already has the most time
+  const d = days.map((x, i) => [i, x.t[k] || 0]).sort((a, b) => b[1] - a[1])[0][0];
+  days[d].t[k] += m; flashDays.add(d);
+}
+// donors for "where should it come from": unlocked tiles with flexible time, most above their goal first
+function donors(except) {
+  return TILES.map(t => t[0]).filter(s => s !== except).map(s => ({ k: s, flex: days.reduce((a, d) => a + Math.max(0, flexOn(d, s)), 0), above: tileWeek(s) - GOAL[s], locked: locks.has(s) }))
+    .sort((a, b) => (a.locked - b.locked) || (b.above - a.above));
+}
+// Balance plan for over days: per day, take from unlocked tiles that are most above their goal; never fixed, never locked
+function balancePlan() {
+  const D = cp(days), takes = [], stuck = [];
+  const tw = k => D.reduce((a, d) => a + d.t[k], 0);
+  D.forEach((d, i) => {
+    let over = -(d.awake - Object.values(d.t).reduce((a, b) => a + b, 0));
+    while (over > 0) {
+      const c = TILES.map(t => t[0]).filter(s => !locks.has(s) && d.t[s] - (d.fix[s] || 0) > 0)
+        .sort((a, b) => (tw(b) - GOAL[b]) - (tw(a) - GOAL[a]))[0];
+      if (!c) { stuck.push([i, over]); break; }
+      const t = Math.min(over, d.t[c] - (d.fix[c] || 0), 15);
+      d.t[c] -= t; over -= t; takes.push([i, c, t]);
+    }
+  });
+  return { D, takes, stuck };
+}
+
+// ---------- render ----------
+const $ = s => document.querySelector(s);
+function render() {
+  const w = week(), tot = w.aw;
+  $('#awake').textContent = H(w.aw);
+  const pk = pendingKeys(), dpl = TILES.reduce((a, [k]) => a + shown(k), 0);
+  const dfr = pk.length ? Math.max(0, tot - dpl) : w.fr, dov = pk.length ? Math.max(0, dpl - tot) : w.ov;
+  $('#bar').innerHTML = TILES.map(([k]) => { const m = shown(k); return m ? `<span title="${NAME[k]} ${H(m)}" style="width:${m / Math.max(tot, dpl) * 100}%;background:${COL[k]}"></span>` : ''; }).join('') + (dfr ? `<span class="free" style="width:${dfr / Math.max(tot, dpl) * 100}%"></span>` : '');
+  $('#overbar').style.width = dov ? Math.min(100, dov / tot * 100 * 4) + '%' : '0';
+  let st;
+  if (pk.length) st = `<div class="status ${dov ? 'over' : dfr ? 'free' : 'ok'}"><span class="dot" style="background:${dov ? 'var(--warn)' : dfr ? 'var(--free)' : 'var(--good)'}"></span><div><b>Not saved yet.</b> After these changes: ${dov ? `<b>${H(dov)} more than your awake time.</b> When you save, you decide once per raised tile where its time comes from.` : dfr ? `<b>${H(dfr)} free.</b> That's fine.` : '<b>every awake hour has a job.</b>'}</div></div>`;
+  else if (w.ov) st = `<div class="status over"><span class="dot" style="background:var(--warn)"></span><div><b>${H(w.ov)} over</b>: some days have more planned than awake time (red in the days below).${w.fr ? ` Other days still have ${H(w.fr)} free.` : ''}<div style="margin-top:8px"><button class="btn warn" id="balance">Balance…</button> <span class="small">shows what it would change first</span></div></div></div>`;
+  else if (w.fr) st = `<div class="status free"><span class="dot" style="background:var(--free)"></span><div><b>${H(w.fr)} free</b> (no job yet). That's fine: it shows as gaps in your days. Use <b>+</b> on a tile to give it a job.</div></div>`;
+  else st = `<div class="status ok"><span class="dot" style="background:var(--good)"></span><div><b>Every awake hour has a job.</b> Nothing over, nothing free.</div></div>`;
+  $('#status').innerHTML = st;
+  $('#undoBox').style.display = undoStack.length ? 'block' : 'none';
+
+  $('#days').innerHTML = days.map((d, i) => {
+    const f = freeOf(d), pl = Math.min(planned(d), d.awake) / d.awake * 100, ov = f < 0 ? Math.min(40, -f / d.awake * 100 * 3) : 0;
+    return `<a class="day${flashDays.has(i) ? ' flash' : ''}" href="../02a_plans/plans.html#day" title="opens Day"><div class="lab">${DN[i]}</div><div class="col"><div class="fill" style="height:${pl}%"></div>${ov ? `<div class="ovr" style="height:${ov}%;bottom:100%"></div>` : ''}</div>
+      <div class="st ${f < 0 ? 'over' : ''}">${f < 0 ? '+' + H(-f) : f > 0 ? H(f) + ' free' : 'full'}</div></a>`;
+  }).join('');
+
+  $('#tiles').innerHTML = TILES.map(([k, n, c]) => {
+    const m = shown(k), was = tileWeek(k), g = GOAL[k], fx = fixedWeek(k), mx = Math.max(m, g) * 1.15 || 1;
+    const gt = m >= g * .95 ? (m > g * 1.3 ? `${H(m - g)} above goal` : 'reaches goal') : `${H(g - m)} short of goal`;
+    return `<div class="row${m !== was ? ' chg' : ''}"><span class="sw" style="background:${c}"></span>
+      <div><div class="nm">${n}${locks.has(k) ? '<span class="lock">🔒</span>' : ''}</div>
+        <div class="small muted">${m !== was ? `<span class="delta">${m > was ? '+' : '−'}${H(Math.abs(m - was))}</span> (was ${H(was)}) · ` : ''}${fx ? H(fx) + ' fixed · ' : ''}<button class="lockbtn" data-lock="${k}">${locks.has(k) ? 'unlock' : 'lock'}</button></div></div>
+      <div class="ctl"><button class="sm" data-minus="${k}" aria-label="${n} 30 min less">−</button><label class="hin"><input inputmode="decimal" data-in="${k}" value="${fmtIn(m)}" aria-label="${n} hours this week"><span>h</span></label><button class="sm" data-plus="${k}" aria-label="${n} 30 min more">+</button></div>
+      <div class="goal"><span class="gbar"><i style="width:${Math.min(100, m / mx * 100)}%;background:${c}"></i><b style="left:${g / mx * 100}%"></b></span>goal ${H(g)} · ${gt}</div></div>`;
+  }).join('');
+  $('#pend').classList.toggle('on', pk.length > 0);
+  $('#pend').innerHTML = pk.length ? `<div class="list"><b>${pk.length} change${pk.length > 1 ? 's' : ''}, not saved:</b> ${pk.map(k => `${NAME[k]} ${want[k] > tileWeek(k) ? '+' : '−'}${H(Math.abs(want[k] - tileWeek(k)))}`).join(' · ')}</div>
+    <div style="display:flex;gap:8px"><button class="btn primary" id="saveChg">Save changes</button><button class="btn" id="discard">Discard</button></div>` : '';
+  if (flashDays.size) setTimeout(() => { flashDays.clear(); document.querySelectorAll('.day.flash').forEach(e => e.classList.remove('flash')); }, 900);
+}
+
+// ---------- sheets ----------
+function openSheet(html) { $('#sheet').innerHTML = html; $('#sheet').classList.add('open'); $('#dim').classList.add('on'); }
+function closeSheet() { $('#sheet').classList.remove('open'); $('#dim').classList.remove('on'); }
+function askSource(k, m) {
+  const ds = donors(k), rec = ds.find(o => !o.locked && o.flex >= 30);
+  openSheet(`<h3>${H(m)} more ${NAME[k]}: from where?</h3>
+    <div class="small muted">No free time left this week. Pick the tile that gives it. Suggested: the one furthest above its goal.</div>
+    ${ds.map(o => `<button class="opt${rec && o.k === rec.k ? ' rec' : ''}" data-src="${o.k}" data-k="${k}" data-m="${m}" ${o.flex < 30 ? 'disabled' : ''}><span class="sw" style="background:${COL[o.k]}"></span>${NAME[o.k]}${o.locked ? ' 🔒' : ''}<span class="r">${H(tileWeek(o.k))} · ${o.above >= 0 ? H(o.above) + ' above goal' : H(-o.above) + ' short'}${rec && o.k === rec.k ? ' · suggested' : ''}</span></button>`).join('')}
+    <button class="opt" data-overk="${k}" data-m="${m}" style="color:var(--warn)">Let it go over (shows red)</button>
+    <button class="opt" data-close="1">Cancel</button>`);
+}
+function showBalance() {
+  const { takes, stuck } = balancePlan();
+  const sum = {}; takes.forEach(([i, k, t]) => { sum[k] = sum[k] || { t: 0, d: new Set() }; sum[k].t += t; sum[k].d.add(DN[i]); });
+  openSheet(`<h3>Balance this week</h3>
+    <div class="small muted">Takes the over time away on the same day it happens. From the tiles most above their goal first. Never from 🔒 tiles or fixed times.</div>
+    <ul class="prev">${Object.keys(sum).map(k => `<li><span><span class="sw" style="background:${COL[k]};display:inline-block;vertical-align:middle;margin-right:6px"></span>${NAME[k]} <span class="small muted">(${[...sum[k].d].join(', ')})</span></span><b>−${H(sum[k].t)}</b></li>`).join('') || '<li>Nothing it can take.</li>'}</ul>
+    ${stuck.length ? `<div class="status over small"><span class="dot" style="background:var(--warn)"></span><div>Can't fix ${stuck.map(([i, o]) => `${DN[i]} (+${H(o)})`).join(', ')}: only 🔒 or fixed time is left there. Unlock a tile, or open that day.</div></div>` : ''}
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" id="applyBal" ${takes.length ? '' : 'disabled'}>Apply</button><button class="btn" data-close="1">Cancel</button></div>`);
+}
+// ---------- Save changes: decreases → free, raises use free first, then ONE question per raised tile ----------
+let queue = [], qTotal = 0, raisedNow = new Set();
+function saveChanges() {
+  const pk = pendingKeys(); save();
+  pk.filter(k => want[k] < tileWeek(k)).forEach(k => minus(k, tileWeek(k) - want[k]));
+  const ups = pk.filter(k => want[k] > tileWeek(k)); raisedNow = new Set(ups);
+  queue = [];
+  ups.forEach(k => { const old = tileWeek(k), rest = plusFromFree(k, want[k] - old); if (rest) queue.push([k, rest, old]); });
+  want = {}; qTotal = queue.length; render();
+  if (queue.length) askNext(); else toast('Saved. Raised tiles used free time.');
+}
+// suggested split: take from tiles most above their goal, 30 min at a time; never locked, never tiles raised in this save
+function splitFor(k, m) {
+  const tw = {}; TILES.forEach(([s]) => tw[s] = tileWeek(s)); const fl = {}; TILES.forEach(([s]) => fl[s] = days.reduce((a, d) => a + Math.max(0, flexOn(d, s)), 0));
+  const out = {}; let left = m;
+  while (left > 0) {
+    const c = TILES.map(t => t[0]).filter(s => s !== k && !locks.has(s) && !raisedNow.has(s) && fl[s] > 0).sort((a, b) => (tw[b] - GOAL[b]) - (tw[a] - GOAL[a]))[0];
+    if (!c) break; const t = Math.min(30, left, fl[c]); out[c] = (out[c] || 0) + t; tw[c] -= t; fl[c] -= t; left -= t;
+  }
+  return { out, left };
+}
+function askNext() {
+  if (!queue.length) { closeSheet(); toast('Saved.'); render(); return; }
+  const [k, m, old] = queue[0], n = qTotal - queue.length + 1, sp = splitFor(k, m);
+  const ds = donors(k).filter(o => !raisedNow.has(o.k));
+  openSheet(`<div class="step">Question ${n} of ${qTotal}</div><h3>${NAME[k]} needs ${H(m)} more</h3>
+    <div class="small muted">There is no free time left. Where should the <b>whole ${H(m)}</b> come from?</div>
+    ${Object.keys(sp.out).length ? `<button class="opt rec" data-split="1"><b>Suggested split</b><span class="r">${Object.keys(sp.out).map(s => `${NAME[s]} −${H(sp.out[s])}`).join(' · ')}${sp.left ? ` · ${H(sp.left)} goes over` : ''}</span></button>` : ''}
+    ${ds.map(o => `<button class="opt" data-one="${o.k}" ${o.flex < m || o.locked ? 'disabled' : ''}><span class="sw" style="background:${COL[o.k]}"></span>All from ${NAME[o.k]}${o.locked ? ' 🔒' : ''}<span class="r">${o.flex < m ? `has only ${H(o.flex)} to give` : `${H(tileWeek(o.k))} → ${H(tileWeek(o.k) - m)}`}</span></button>`).join('')}
+    <button class="opt" data-goover="1" style="color:var(--warn)">Let it go over (shows red)</button>
+    <button class="opt" data-skip="1">Don't raise ${NAME[k]} (keep ${H(old)})</button>`);
+}
+function answer(kind, src) {
+  const [k, m, old] = queue.shift();
+  if (kind === 'split') { const sp = splitFor(k, m); Object.keys(sp.out).forEach(s => plusFrom(k, s, sp.out[s])); if (sp.left) plusOver(k, sp.left); }
+  else if (kind === 'one') plusFrom(k, src, m);
+  else if (kind === 'over') plusOver(k, m);
+  else if (kind === 'skip' && tileWeek(k) > old) minus(k, tileWeek(k) - old);   // takes back what it already got from free time
+  render(); askNext();
+}
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2400); }
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const b = e.target.closest('button, #dim'); if (!b) return;
+  if (b.id === 'dim' && queue.length) return;   // a save question must be answered
+  if (b.id === 'dim' || b.dataset.close) return closeSheet();
+  if (b.dataset.sample) { document.querySelectorAll('[data-sample]').forEach(x => x.classList.toggle('on', x === b)); days = sample(b.dataset.sample); undoStack = []; want = {}; render(); return; }
+  if (b.dataset.toast) return toast(b.dataset.toast);
+  if (b.dataset.lock) { const k = b.dataset.lock; locks.has(k) ? locks.delete(k) : locks.add(k); toast(locks.has(k) ? `${NAME[k]} locked: Balance and "from where?" skip it.` : `${NAME[k]} unlocked.`); render(); return; }
+  if (b.dataset.minus || b.dataset.plus) { const k = b.dataset.minus || b.dataset.plus; setWant(k, shown(k) + (b.dataset.plus ? 30 : -30)); return; }
+  if (b.id === 'saveChg') return saveChanges();
+  if (b.id === 'discard') { want = {}; toast('Changes discarded'); render(); return; }
+  if (b.dataset.split) return answer('split');
+  if (b.dataset.one) return answer('one', b.dataset.one);
+  if (b.dataset.goover) return answer('over');
+  if (b.dataset.skip) return answer('skip');
+  if (b.id === 'balance') return showBalance();
+  if (b.id === 'applyBal') { save(); const r = balancePlan(); days = r.D; r.takes.forEach(([i]) => flashDays.add(i)); closeSheet(); toast('Balanced. Undo is under the bar.'); render(); return; }
+  if (b.id === 'undoBtn') { days = undoStack.pop(); toast('Undone'); render(); return; }
+});
+function setWant(k, m) {
+  m = Math.round(Math.max(m, fixedWeek(k), 0) / 5) * 5;
+  if (m === tileWeek(k)) delete want[k]; else want[k] = m;
+  render();
+}
+document.addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.in; if (!k) return;
+  const m = parseH(e.target.value);
+  if (isNaN(m) || m < 0) { toast('Type hours, e.g. 12.5 or 12:30'); render(); return; }
+  if (m < fixedWeek(k)) toast(`${NAME[k]} has ${H(fixedWeek(k))} fixed: that is the lowest.`);
+  setWant(k, m);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.in) e.target.blur(); });
+render();
+</script>
+<script src="../_shared/nav.js"></script>
+</body>
+</html>

@@ -5,10 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Time Budget Settings</title>
 <script src="../data/time24.js"></script>
+<script src="../data/sleep.js"></script>
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
 <script src="settings.logic.js"></script>
 <script src="../haptics.js"></script>   <!-- 04l: vibration test -->
+<script src="../sync/google.js"></script>            <!-- 05b: calendar sync (same Google sign-in as Drive) -->
+<script src="../calendar/calendar.logic.js"></script>
+<script src="../calendar/calendar.js"></script>
 <!--
   Settings mockup (step 02e_settings_design). Current file = settings.html; older rounds in archive\settings_v<N>.html.
   v2 (2026-11-17): new section Alarms & notifications (Samuel), About row (02f words).
@@ -100,6 +104,10 @@ button { cursor: pointer; }
 .opt .d { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .def { font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; margin-left: auto; }
 
+.stp { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }   /* 04o: sleep range steppers */
+.stpv { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.stpv button { border: 0; background: none; font: inherit; font-weight: 700; padding: 4px 10px; color: var(--ink); cursor: pointer; }
+.stpv b { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; }
 input[data-t24] { width: 5em; text-align: center; font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; background: var(--surface); }
 select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; background: var(--surface); }
 
@@ -155,6 +163,8 @@ select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; b
 .themes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 6px; }
 .theme { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; text-align: left; background: var(--surface); }
 .theme[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.soonrow .ctl { opacity: .45; pointer-events: none; }
+.soontag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--surface); background: var(--muted); border-radius: 999px; padding: 2px 8px; margin-left: 8px; vertical-align: 2px; }
 .theme.locked, .theme[data-soon] { opacity: .55; cursor: default; }
 .theme .nm { font-weight: 700; }
 .theme .st { font-size: 12px; color: var(--muted); }
@@ -237,13 +247,6 @@ body { padding: 0; }
     <!-- ============ DAY & SLEEP ============ -->
     <div class="sec" id="s-day"><h2>Day &amp; sleep</h2><button class="textlink small" type="button" data-reset="day">reset section</button></div>
     <div class="card">
-      <div class="row" data-key="wake">
-        <div class="top"><span class="name">Wake-up<span class="dot"></span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="wake"></div>
-      </div>
-      <div class="row" data-key="bed">
-        <div class="top"><span class="name">Bedtime<span class="dot"></span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="bed"></div>
-        <div class="hint">At bedtime the Sleep tile comes up with its bar.</div>
-      </div>
       <div class="row" data-key="daystart">
         <div class="top"><span class="name">New day starts at<span class="dot"></span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="daystart"></div>
         <div class="hint">Staying up past midnight still counts as the evening before. Morning steps start at the first open after this time.</div>
@@ -256,6 +259,34 @@ body { padding: 0; }
           <button class="opt" type="button" data-v="before"><span class="t"><span class="radio"></span>Morning, before the first tap</span><span class="d">Part of the morning steps ("Change the plan?").</span></button>
           <button class="opt" type="button" data-v="after"><span class="t"><span class="radio"></span>Morning, after the first tap</span><span class="d">Get going first (coffee is logged), plan after.</span></button>
         </div>
+      </div>
+    </div>
+
+    <!-- 04o_day_sleep_build (2026-12-02, design 02o): wake-up and bedtime are separate; sleep range; day without a plan. -->
+    <div class="sec"><h2 style="font-size:16px">Sleep</h2></div>
+    <div class="card">
+      <div class="row" data-key="sleeprange">
+        <div class="top"><span class="name">Sleep range<span class="dot"></span></span>
+          <span class="stp"><span class="stpv" data-stp="sleep_min" data-lo="2" data-hi="14"><button type="button" data-sd="-0.5" aria-label="half an hour less">−</button><b data-sv></b><button type="button" data-sd="0.5" aria-label="half an hour more">+</button></span> to
+          <span class="stpv" data-stp="sleep_max" data-lo="2" data-hi="14"><button type="button" data-sd="-0.5" aria-label="half an hour less">−</button><b data-sv></b><button type="button" data-sd="0.5" aria-label="half an hour more">+</button></span></span></div>
+        <div class="hint">Sleep = bedtime → the next wake-up. A night outside the range gets an orange line in Plans and a "Short night" line in the morning. Shown, not blocked.</div>
+      </div>
+      <div class="row" data-key="bed">
+        <div class="top"><span class="name">Usual bedtime<span class="dot"></span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="bed"></div>
+        <div class="hint">Fills new plans and days without a plan. On a planned day the Sleep tile comes up at the plan's bedtime.</div>
+      </div>
+      <div class="row" data-key="wake">
+        <div class="top"><span class="name">Usual wake-up<span class="dot"></span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="wake"></div>
+        <div class="hint">Not linked to bedtime. <span id="usualSleep"></span></div>
+      </div>
+      <div class="row" data-key="sleep_after">
+        <div class="top"><span class="name">Without a plan: suggest sleep after<span class="dot"></span></span></div>
+        <div class="ctl"><span class="seg" data-seg="sleep_after"><button type="button" data-v="14">14 h</button><button type="button" data-v="15">15 h</button><button type="button" data-v="16">16 h</button><button type="button" data-v="17">17 h</button><button type="button" data-v="18">18 h</button></span></div>
+        <div class="hint">Counted from when you got up (the "I'm up" tap or the end of Sleep). A quiet line shows 1 h before.</div>
+      </div>
+      <div class="row" data-key="sleep_notyet">
+        <div class="top"><span class="name">"Not yet" asks again after<span class="dot"></span></span></div>
+        <div class="ctl"><span class="seg" data-seg="sleep_notyet"><button type="button" data-v="15">15 min</button><button type="button" data-v="30">30 min</button><button type="button" data-v="60">1 h</button><button type="button" data-v="90">1 h 30</button></span></div>
       </div>
     </div>
 
@@ -411,12 +442,14 @@ body { padding: 0; }
     <div class="card">
       <div class="row" data-key="calsync">
         <div class="top"><span class="name">Calendar sync<span class="dot"></span></span></div>
-        <div class="hint">Imports your calendar dates into Plans.</div>
+        <div class="hint">Brings the dates from your main Google calendar into Plans as fixed blocks (same Google sign-in as Drive sync). It only reads your calendar, never changes it.</div>
         <div class="ctl"><span class="seg" data-seg="calsync"><button type="button" data-v="off">Off</button><button type="button" data-v="daily">Daily</button><button type="button" data-v="monthly">1st of the month</button></span></div>
         <div class="hint" id="calHint"></div>
         <div class="sub" id="calSub">
           <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="small"><b>Also add my plans to the calendar</b><br><span class="muted">sent once with "Plan done"</span></span><button class="sw" type="button" role="switch" data-sw="twoway" aria-label="Two-way calendar sync"></button></div>
+          <div class="hint">Goes into its own calendar "Time Budget plans" (no reminders). "Undo last Plan done" takes it back.</div>
         </div>
+        <div class="hint" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="calStatus">Last import: never</span><button class="textlink small" type="button" id="calNow">Sync now</button></div>
       </div>
       <div class="row">
         <div class="top"><span class="name">Sync · Google Drive</span></div>
@@ -456,6 +489,7 @@ const DEF = {
   colour: 'bg', idle: '2', shadow: 'drop', mintap: '30',
   bar_suggest: '120', bar_morning: '60', bar_first: '180', bar_bed: '300',
   wake: '07:00', bed: '22:30', daystart: '04:00', planahead: 'before',
+  ...TBSleep.DEF,                     // 04o: sleep_min '5', sleep_max '10', sleep_after '16', sleep_notyet '60'
   untap: 'C', gap: '10', gapto: 'next',
   forget: 'BC', forget_min: '10',     // 04k: when I forget to tap (BC = Ask me, A = Autopilot)
   autofix: 'auto', chains: true, chainwhen: 'unplanned',
@@ -489,7 +523,7 @@ $('alerts').innerHTML = ALERTS.map(([k, n, h]) => `<div class="row" data-key="${
   `<div class="hint" style="padding:6px 0 10px">Banner = silent message · Sound = message + one sound · Alarm = rings until you tap it.</div>`;
 const SECTIONS = {
   tap: ['colour', 'idle', 'shadow', 'mintap', 'bar_suggest', 'bar_morning', 'bar_first', 'bar_bed'],
-  day: ['wake', 'bed', 'daystart', 'planahead', 'untap', 'gap', 'gapto', 'forget', 'forget_min'],
+  day: ['wake', 'bed', 'daystart', 'planahead', 'sleep_min', 'sleep_max', 'sleep_after', 'sleep_notyet', 'untap', 'gap', 'gapto', 'forget', 'forget_min'],
   plans: ['autofix', 'chains', 'chainwhen'],
   cats: ['selfcare', 'toilet', 'bath'],
   check: ['comments', 'sounds', 'snd_good', 'snd_neutral', 'snd_bad', 'pack', 'theme', 'plain'],
@@ -497,7 +531,7 @@ const SECTIONS = {
   alarm: ['notif', 'al_day_on', 'al_day_type', 'al_check_on', 'al_check_type', 'al_check_t', 'al_next_on', 'al_next_type', 'al_next_lead', 'al_next_which', 'al_bed_on', 'al_bed_type', 'alarmsound', 'vibrate', 'vibpat', 'vibalways']
 };
 // which row (data-key) shows the gold dot for which values
-const ROWKEY = { gap: 'untap', gapto: 'untap', forget_min: 'forget', chainwhen: 'chains', toilet: 'selfcare', bath: 'selfcare', snd_good: 'sounds', snd_neutral: 'sounds', snd_bad: 'sounds', pack: 'sounds', twoway: 'calsync',
+const ROWKEY = { sleep_min: 'sleeprange', sleep_max: 'sleeprange', gap: 'untap', gapto: 'untap', forget_min: 'forget', chainwhen: 'chains', toilet: 'selfcare', bath: 'selfcare', snd_good: 'sounds', snd_neutral: 'sounds', snd_bad: 'sounds', pack: 'sounds', twoway: 'calsync',
   al_day_on: 'al_day', al_day_type: 'al_day', al_check_on: 'al_check', al_check_type: 'al_check', al_check_t: 'al_check',
   al_next_on: 'al_next', al_next_type: 'al_next', al_next_lead: 'al_next', al_next_which: 'al_next', al_bed_on: 'al_bed', al_bed_type: 'al_bed',
   vibpat: 'vibrate', vibalways: 'vibrate' };
@@ -507,8 +541,9 @@ let S = { ...DEF };
 TBDefaults.ensure(TBData);
 let saved = {};
 function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(k, DEF[k]); if (k === 'forget' && S[k] !== 'A') S[k] = 'BC'; saved[k] = S[k]; }); }
-function saveSettings() { Object.keys(DEF).forEach(k => { if (!eq(S[k], saved[k])) { TBData.setSetting(k, S[k]); saved[k] = S[k]; } }); }
-function owned() { const o = new Set(['felt']); TBData.list('reward_unlock').forEach(r => { if (r.kind === 'theme') o.add(r.id.replace(/^theme_/, '')); }); return o; }
+// 04o fix: write a snapshot. Each setSetting can fire onChange → loadSettings(), which used to reset the other unsaved keys (two keys changed at once lost the second).
+function saveSettings() { const ch = Object.keys(DEF).filter(k => !eq(S[k], saved[k])).map(k => [k, S[k]]); ch.forEach(([k, v]) => { saved[k] = v; }); ch.forEach(([k, v]) => TBData.setSetting(k, v)); }
+function owned() { const o = new Set(['felt'].concat(TBDefaults.freeThemes ? TBDefaults.freeThemes() : []));   /* 04m row 14: free themes */ TBData.list('reward_unlock').forEach(r => { if (r.kind === 'theme') o.add(r.id.replace(/^theme_/, '')); }); return o; }
 loadSettings();
 
 // ---------- bar rows ----------
@@ -581,6 +616,8 @@ function render() {
   document.querySelectorAll('[data-sw]').forEach(b => b.setAttribute('aria-checked', !!S[b.dataset.sw]));
   document.querySelectorAll('[data-chip]').forEach(b => { b.style.background = S[b.dataset.chip] ? 'var(--accent)' : ''; b.style.color = S[b.dataset.chip] ? 'var(--surface)' : ''; b.setAttribute('aria-pressed', !!S[b.dataset.chip]); });
   document.querySelectorAll('[data-time]').forEach(i => { i.value = S[i.dataset.time]; });
+  document.querySelectorAll('[data-stp]').forEach(g => { g.querySelector('[data-sv]').textContent = TBSleep.hrs(+S[g.dataset.stp]); });   // 04o
+  { const c = TBSleep.cfg((k, d) => S[k] != null ? S[k] : d); $('usualSleep').textContent = 'Usual sleep: ' + TBSleep.dur(TBSleep.usualLen(c)) + ' (kept inside the range). A day without a plan expects you up after this.'; }
   document.querySelectorAll('[data-sel]').forEach(i => { i.value = S[i.dataset.sel]; });
 
   // sub panels
@@ -588,8 +625,9 @@ function render() {
   $('chainsSub').hidden = !S.chains;
   $('selfcareSub').hidden = S.selfcare !== 'log';
   $('soundsSub').hidden = !S.sounds;
-  $('calSub').hidden = S.calsync === 'off';
-  $('calHint').textContent = { off: '', daily: 'Checks for new dates once a day.', monthly: 'Imports the whole month on the 1st. The month view then shows a "Resync" button for new dates.' }[S.calsync];
+  $('calSub').hidden = S.calsync === 'off';           // 05b: calendar sync built (04m had hidden it)
+  $('calHint').textContent = { off: 'Off: only "Sync now" brings dates in.', daily: 'Checks for new dates once a day (today + 30 days).', monthly: 'Imports the rest of the month once, at the start of each month. "Sync now" in Plans gets new dates any time.' }[S.calsync] || '';
+  calShow();
 
   // v2: alarms
   $('notifBlock').hidden = !S.notif;
@@ -655,6 +693,12 @@ document.addEventListener('click', e => {
   if (o && o.dataset.opts === 'alarmsound' && b.dataset.v === 'own') { fileIn.click(); if (ownFile) { S.alarmsound = 'own'; render(); } return; }
   if (b.dataset.soon) { toast('Lino is not finished yet (8 of 10 tiles). It comes later.'); return; }   // 04l
   if (b.dataset.locked) { toast(`${b.dataset.locked} is locked. Unlock it on the Rewards page by being thorough.`); return; }
+  if (b.dataset.sd) {   // 04o: sleep range, half-hour steps; min never above max
+    const st = b.closest('[data-stp]'), k = st.dataset.stp, v = Math.min(+st.dataset.hi, Math.max(+st.dataset.lo, +S[k] + +b.dataset.sd));
+    S[k] = String(v);
+    if (+S.sleep_min > +S.sleep_max) { if (k === 'sleep_min') S.sleep_max = S.sleep_min; else S.sleep_min = S.sleep_max; }
+    render(); return;
+  }
   if (g && b.dataset.v !== undefined) { S[g.dataset.seg] = b.dataset.v; render(); return; }
   if (o && b.dataset.v !== undefined) { S[o.dataset.opts] = b.dataset.v; render(); return; }
   if (b.dataset.sw) { S[b.dataset.sw] = !S[b.dataset.sw]; render(); return; }
@@ -716,6 +760,18 @@ page.addEventListener('scroll', () => {
   chips.forEach(c => c.setAttribute('aria-current', c === cur));
 }, { passive: true });
 chips[0].setAttribute('aria-current', 'true');
+
+// 05b: calendar sync status + "Sync now" (the import itself is app\calendar\calendar.js)
+function calShow(msg) {
+  if (!window.TBCal) { $('calStatus').textContent = 'Calendar sync could not load.'; return; }
+  $('calStatus').textContent = msg || TBCalLogic.statusText(TBCal.status());
+}
+$('calNow').addEventListener('click', async () => {
+  const b = $('calNow'); b.disabled = true; calShow('Syncing…');
+  try { calShow('Done: ' + TBCalLogic.resultText(await TBCal.syncNow())); }
+  catch (e) { calShow(TBCalLogic.errorText(e)); }
+  finally { b.disabled = false; }
+});
 
 render();
 TBData.onChange(w => { if (w === 'records') { loadSettings(); render(); } });

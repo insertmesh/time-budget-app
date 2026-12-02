@@ -47,6 +47,7 @@ textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent); ou
 .chips span { font-size: 13px; color: var(--muted); align-self: center; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 0; }
 .row label { font-size: 13px; color: var(--muted); display: block; }
+.row.one { grid-template-columns: 1fr; }
 details { margin: 12px 0 0; font-size: 14px; }
 details summary { color: var(--accent); cursor: pointer; font-weight: 600; }
 details label { font-size: 13px; color: var(--muted); display: block; margin: 8px 0 3px; }
@@ -81,6 +82,9 @@ details label { font-size: 13px; color: var(--muted); display: block; margin: 8p
 
       <div class="row">
         <div><label for="screen">Screen</label><select id="screen"></select></div>
+        <div><label for="device">Device</label><select id="device"></select></div>
+      </div>
+      <div class="row one">
         <div><label for="name">Your name (optional)</label><input id="name" maxlength="60"></div>
       </div>
 
@@ -94,7 +98,7 @@ details label { font-size: 13px; color: var(--muted); display: block; margin: 8p
       <div class="status" id="status" aria-live="polite"></div>
     </form>
   </div>
-  <p class="small">Your device type (phone / PC, app / browser) is added automatically. Messages are stored privately for the developer.
+  <p class="small">Device is guessed automatically; change it if it's wrong (remembered on this device). Messages are stored privately for the developer.
     <span id="realForm" hidden>Problems sending? <a id="formLink" href="#" target="_blank" rel="noopener">Use the plain form</a>.</span></p>
 </main>
 
@@ -138,12 +142,28 @@ $('kinds').addEventListener('click', e => {
   [...$('kinds').querySelectorAll('button')].forEach(x => x.setAttribute('aria-pressed', x.dataset.v === kind));
 });
 
-function device() {           // the option text in the Form's "Device" question
-  const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (matchMedia('(pointer: coarse)').matches && innerWidth < 900);
-  let installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  try { installed = installed || top.matchMedia('(display-mode: standalone)').matches; } catch (e) {}
+/* Device guess (fixed 2026-12-02: phone rows came in as "PC · browser").
+   Phone: user-agent text, the browser's own "mobile" flag, or a touch screen whose short side is phone-sized.
+   screen.* is the real screen, so it still works in "desktop site" mode or inside the app's frame (innerWidth did not).
+   Installed: any app-like display mode, checked in this page AND in the app frame around it (same site). */
+function guessDevice() {
+  const ua = navigator.userAgent || '';
+  const shortSide = Math.min(screen.width || 9999, screen.height || 9999);
+  const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(ua)
+    || (navigator.userAgentData && navigator.userAgentData.mobile === true)
+    || ((navigator.maxTouchPoints || 0) > 0 && shortSide < 820);
+  const appModes = ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'];
+  const isApp = w => { try { return appModes.some(m => w.matchMedia('(display-mode: ' + m + ')').matches) || w.navigator.standalone === true; } catch (e) { return false; } };
+  const installed = isApp(window) || isApp(window.top) || q.get('inst') === '1' || document.referrer.startsWith('android-app://');
   return (phone ? 'Phone' : 'PC') + ' · ' + (installed ? 'installed app' : 'browser');
 }
+const DEVICES = ['Phone · installed app', 'Phone · browser', 'PC · installed app', 'PC · browser', 'Other'];
+const DEV_KEY = 'tb.feedback.device';     // a tester's own correction wins over the guess
+DEVICES.forEach(d => $('device').add(new Option(d, d)));
+let savedDev = ''; try { savedDev = localStorage.getItem(DEV_KEY) || ''; } catch (e) {}
+$('device').value = DEVICES.includes(savedDev) ? savedDev : guessDevice();
+$('device').addEventListener('change', () => { try { localStorage.setItem(DEV_KEY, $('device').value); } catch (e) {} });
+const device = () => $('device').value;
 
 if (!FORM.entries.image) document.querySelector('details').hidden = true;
 const base = () =>'https://docs.google.com/forms/d/e/' + FORM.id;

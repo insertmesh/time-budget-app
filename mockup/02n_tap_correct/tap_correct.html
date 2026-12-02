@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Change what I tapped · Time Budget</title>
+<!-- Step 02n_tap_correct_design · v2 (2026-12-02; v1 in archive\). Design mockup only: sample data, nothing is saved, app code untouched. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
+<style>
+:root { --bg:#F4F6F3; --surface:#FFFFFF; --ink:#1D2927; --muted:#5E6D68; --line:#DCE3DF; --accent:#3D6B5E; --accent-soft:#DDEAE4; --late:#C0522F; --late-soft:#F5E4DC; --undo:#B3382C; color-scheme:light; }
+@media (prefers-color-scheme: dark) { :root { --bg:#131A18; --surface:#1A2320; --ink:#E3EBE7; --muted:#9DABA5; --line:#2A3632; --accent:#8FC4B3; --accent-soft:#213430; --late:#F08A62; --late-soft:#3A2822; color-scheme:dark; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 "Figtree",system-ui,"Segoe UI",sans-serif; padding:0 14px 70px; }
+button, select, input { font:inherit; color:inherit; }
+button { cursor:pointer; }
+.wrap { max-width:1120px; margin:0 auto; }
+h1 { font:600 24px/1.3 "Literata",Georgia,serif; margin:14px 0 4px; }
+h2 { font:600 18px/1.3 "Literata",Georgia,serif; margin:22px 0 6px; }
+h3 { margin:0 0 4px; font:800 15px/1.3 "Figtree",sans-serif; }
+.muted { color:var(--muted); } .small { font-size:13px; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px 14px; }
+.ctl { display:flex; flex-wrap:wrap; gap:10px 22px; padding:10px 0; border-bottom:1px solid var(--line); align-items:flex-end; }
+.ctl label { display:block; font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); margin-bottom:3px; }
+.seg { display:inline-flex; flex-wrap:wrap; border:1px solid var(--line); border-radius:14px; overflow:hidden; background:var(--surface); }
+.seg button { border:0; background:none; padding:6px 11px; font-weight:600; font-size:14px; border-right:1px solid var(--line); }
+.seg button:last-child { border-right:0; }
+.seg button.on { background:var(--accent); color:#fff; }
+.grid { display:grid; grid-template-columns: 390px 1fr; gap:22px; margin-top:16px; align-items:start; }
+@media (max-width:860px) { .grid { grid-template-columns:1fr; } }
+
+/* timeline explainer */
+.tl { margin:10px 0 2px; }
+.tlrow { display:flex; align-items:center; gap:10px; margin:6px 0; }
+.tlname { width:150px; font-size:13px; font-weight:700; }
+.tlbar { flex:1; display:flex; height:30px; border-radius:8px; overflow:hidden; font-size:12px; font-weight:700; color:#fff; }
+.tlbar div { display:flex; align-items:center; padding:0 8px; white-space:nowrap; }
+.tl-tap { background:#1D2927; flex:0 0 10px; padding:0 !important; }
+.tl-undo { background:var(--undo); flex:0 0 18%; }
+.tl-change { background:#2F7A4F; flex:1; }
+.tl-missed { background:#A7A09A; flex:0 0 24%; }
+
+/* phone */
+.phone { background:var(--surface); border:1px solid var(--line); border-radius:28px; padding:14px 14px 18px; box-shadow:0 6px 24px rgba(0,0,0,.08); }
+.pbar { display:flex; justify-content:space-between; font-size:13px; font-weight:700; color:var(--muted); margin-bottom:8px; }
+.lab { font-size:13px; font-weight:700; color:var(--muted); text-align:center; margin-bottom:6px; min-height:19px; }
+.hero { border-radius:20px; padding:16px; text-align:center; color:#fff; position:relative; cursor:default; }
+.hero.grey { background:#E4E6E3 !important; color:#5E6D68; border:3px dashed var(--tint); cursor:pointer; }
+@media (prefers-color-scheme: dark) { .hero.grey { background:#2A3330 !important; color:#B8C3BE; } }
+.hero .nm { font:800 26px/1.2 "Figtree",sans-serif; }
+.hero .ct { font:700 38px/1.1 "Figtree",sans-serif; letter-spacing:.02em; margin-top:4px; font-variant-numeric:tabular-nums; }
+.hero.unpl .ct { color:var(--late); }
+.hero .sub { font-size:13px; opacity:.9; margin-top:2px; }
+.pbarw { height:8px; border-radius:6px; background:rgba(0,0,0,.12); margin:10px 6px 0; overflow:hidden; }
+.pbarw div { height:100%; background:var(--tint); }
+.cap { font-size:12.5px; color:var(--muted); text-align:center; margin-top:6px; min-height:18px; }
+.bigrow { display:flex; gap:10px; margin-top:12px; }
+.bigbtn { flex:1; border:0; border-radius:16px; padding:12px 8px 10px; font-weight:800; font-size:18px; color:#fff; line-height:1.15; }
+.bigbtn small { display:block; font-size:12px; font-weight:600; opacity:.92; margin-top:2px; }
+.undobtn { background:var(--undo); box-shadow:0 3px 0 #812319; }
+.chgbtn { background:#2F7A4F; box-shadow:0 3px 0 #1E5535; }
+.pickbtn { background:#3D6B5E; box-shadow:0 3px 0 #27473E; }
+.ghostbtn { background:transparent; border:2px dashed var(--line); color:var(--muted); font-size:14px; font-weight:700; }
+.tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; margin-top:12px; }
+.tile { border:0; border-radius:14px; height:66px; color:#fff; font-weight:800; font-size:13px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:7px; text-shadow:0 1px 2px rgba(0,0,0,.25); }
+.tile.run { outline:3px solid var(--ink); outline-offset:2px; }
+.tile.q { background:#E4E6E3 !important; color:#5E6D68; text-shadow:none; border:2px dashed #A7A09A; font-size:20px; align-items:center; padding:0; }
+.chains { margin-top:12px; }
+.chains .t { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin-bottom:4px; }
+.chain { display:flex; align-items:center; gap:8px; width:100%; border:1px solid var(--line); background:var(--accent-soft); border-radius:12px; padding:8px 10px; margin-bottom:6px; text-align:left; font-weight:700; }
+.chain .dot { width:14px; height:14px; border-radius:50%; flex:0 0 14px; }
+.chain .meta { margin-left:auto; font-size:12px; font-weight:600; color:var(--muted); }
+.panel { margin-top:12px; border:2px solid #2F7A4F; border-radius:16px; padding:12px; }
+.panel h3 { font-size:15px; }
+.slbar { display:flex; height:34px; border-radius:10px; overflow:hidden; margin:10px 0 4px; font-size:12px; font-weight:800; color:#fff; }
+.slbar div { display:flex; align-items:center; justify-content:center; overflow:hidden; white-space:nowrap; }
+.slticks { display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted); }
+input[type=range] { width:100%; margin:8px 0 2px; accent-color:#2F7A4F; }
+.prow { display:flex; align-items:center; gap:8px; margin:6px 0; font-size:14px; }
+.prow select { border:1px solid var(--line); border-radius:10px; padding:4px 8px; background:var(--surface); }
+.prow .tm { margin-left:auto; font-variant-numeric:tabular-nums; color:var(--muted); font-size:13px; }
+.pbtns { display:flex; gap:8px; margin-top:10px; }
+.pbtns button { flex:1; border-radius:12px; border:1px solid var(--line); background:var(--surface); padding:8px; font-weight:700; }
+.pbtns .save { background:#2F7A4F; color:#fff; border-color:#2F7A4F; }
+.missed { margin-top:12px; border:2px solid var(--late); border-radius:16px; padding:12px; background:var(--late-soft); }
+.missed .ch { display:block; width:100%; text-align:left; border:1px solid var(--line); background:var(--surface); border-radius:12px; padding:9px 12px; margin-top:7px; font-weight:700; }
+.missed .ch small { display:block; font-weight:500; color:var(--muted); }
+.today { margin-top:14px; border-top:1px solid var(--line); padding-top:8px; }
+.today .t { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+.trow { display:flex; align-items:center; gap:8px; font-size:13.5px; padding:3px 0; }
+.trow .dot { width:12px; height:12px; border-radius:4px; flex:0 0 12px; }
+.trow .tm { margin-left:auto; color:var(--muted); font-variant-numeric:tabular-nums; }
+.trow.wait { color:var(--muted); font-style:italic; }
+.toast { min-height:20px; margin-top:8px; font-size:13px; font-weight:700; color:#2F7A4F; text-align:center; }
+.clock { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.clock button { border:1px solid var(--line); background:var(--surface); border-radius:10px; padding:5px 10px; font-weight:700; }
+.clock .now { font:800 20px/1 "Figtree",sans-serif; margin-right:6px; font-variant-numeric:tabular-nums; }
+.notes h3 { margin-top:2px; }
+.notes ul, .notes ol { margin:4px 0 10px; padding-left:20px; }
+.notes li { margin:3px 0; }
+.tag { display:inline-block; font-size:11px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; border-radius:6px; padding:1px 6px; vertical-align:1px; }
+.tag.new { background:#2F7A4F; color:#fff; } .tag.fill { background:#C9A98A; color:#1D2927; } .tag.q { background:var(--late); color:#fff; }
+a { color:var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Change what I tapped (02n · v2)</h1>
+<div class="muted">Feedback row 8. Mockup only: sample day, nothing is saved. Pick a state below, then tap things in the phone and use the clock buttons to let time pass.</div>
+
+<div class="card tl" style="margin-top:12px">
+  <h3>The one rule, drawn as time</h3>
+  <div class="tlrow"><div class="tlname">After your tap</div><div class="tlbar"><div class="tl-tap"></div><div class="tl-undo">Undo · 10 min</div><div class="tl-change">Change (opens the slider) · until 4 h after your last tap</div><div class="tl-missed" style="color:#1D2927">? screen (02m)</div></div></div>
+  <div class="tlrow"><div class="tlname">After an automatic change<br><span class="muted small" style="font-weight:500">plan moves on · unplanned starts</span></div><div class="tlbar"><div class="tl-tap" style="background:#7E9BB6"></div><div class="tl-undo">Undo · 10 min</div><div class="tl-change">Change · until 4 h after your last tap</div><div class="tl-missed" style="color:#1D2927">? screen (02m)</div></div></div>
+  <div class="small muted">The left button under the counter is always one of these: <b style="color:var(--undo)">Undo</b> (first 10 min) → <b style="color:#2F7A4F">Change</b> → nothing (the 02m "?" screen with "More detail" takes over). There is no "Next" button any more.</div>
+</div>
+
+<div class="ctl">
+  <div><label>State</label>
+    <div class="seg" id="scen">
+      <button data-s="1">1 · Just tapped</button>
+      <button data-s="2">2 · 25 min later</button>
+      <button data-s="3">3 · Change open</button>
+      <button data-s="4">4 · Plan moves on</button>
+      <button data-s="5">5 · No plan</button>
+      <button data-s="6">6 · 4 h, no tap</button>
+    </div>
+  </div>
+  <div><label>Clock (let time pass)</label>
+    <div class="clock"><span class="now" id="now">12:03</span>
+      <button data-add="1">+1 min</button><button data-add="5">+5 min</button><button data-add="30">+30 min</button><button data-add="60">+1 h</button>
+    </div>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="phone" id="phone"></div>
+  <div class="notes">
+    <div class="card" id="stateNote"></div>
+    <div class="card" style="margin-top:12px">
+      <h3>Rules in this version</h3>
+      <ol>
+        <li><span class="tag new">new</span> <b>No "Next" button.</b> When a planned tile ends, the next planned tile appears by itself, grey, with its bar (= what "Next" did). Tap it to start; it counts from the planned end.</li>
+        <li><span class="tag new">new</span> <b>No plan = the tiles are open</b> (no grey proposal). <b>Chains sit on top of the tiles.</b> One tap on a chain starts its next step.</li>
+        <li><span class="tag new">new</span> <b>Undo for 10 min after any tap or automatic change</b> (the plan moving on, unplanned time starting, a saved change).</li>
+        <li><span class="tag new">new</span> <b>Then Undo turns into Change</b>: it opens the slider (the tile before + this one, at most the last 4 h). Change stays until 4 h after your last tap.</li>
+        <li>After 4 h without a tap: unchanged 02m "?" screen (As planned · Still · None of ya business · More detail).</li>
+        <li><span class="tag new">decided</span> A saved change counts like a tap: Undo again for 10 min, and the 4 h start again.</li>
+        <li><span class="tag fill">fill-in</span> Undo of an automatic change = the tile before keeps running ("Still Food").</li>
+        <li><span class="tag fill">fill-in</span> A tile you tap while the grey proposal waits counts from the planned end too.</li>
+      </ol>
+      <h3>Answered (v1 → v2)</h3>
+      <ul>
+        <li>"+10 min after each tap" = the Undo time. Nothing extra.</li>
+        <li>A saved change counts like a tap (Undo 10 min, 4 h start again).</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+const TITLE = { a09:'Work', a08:'Commute', a05:'Chores', a06:'Food', a01:'Family', a02:'Friends', a04:'Hobby', a03:'Self Care', sleep:'Sleep', stuck:'Stuck', un:'Unplanned time' };
+const TINT  = { a09:'#7E9BB6', a08:'#4FA3A0', a05:'#C9A98A', a06:'#E0A25A', a01:'#C77FA3', a02:'#D88A72', a04:'#9C88CC', a03:'#E0B45F', sleep:'#5B5FA8', stuck:'#A7A09A', un:'#A7A09A' };
+const ALL8 = ['a09','a08','a05','a06','a01','a02','a04','a03'];
+const PLAN = [ {key:'a09',from:540,to:720}, {key:'a06',from:720,to:750}, {key:'a08',from:750,to:780}, {key:'a09',from:780,to:1020} ];
+const CHAINS = [ {name:'Lunch reset', steps:['a06','a05','a03']}, {name:'Evening wind-down', steps:['a03','a04','sleep']} ];
+const UNDO = 10, CHANGE = 240, BAR = 10;
+const hm = m => { m = Math.round(m); const h = Math.floor(m/60) % 24, mm = ((m%60)+60)%60; return h + ':' + String(mm).padStart(2,'0'); };
+const dur = m => { m = Math.max(0, Math.round(m)); return Math.floor(m/60) + ':' + String(m%60).padStart(2,'0') + ':00'; };
+const len = m => { m = Math.round(m); return m >= 60 ? Math.floor(m/60) + ' h ' + (m%60 ? m%60 + ' min' : '') : m + ' min'; };
+const clone = o => JSON.parse(JSON.stringify(o));
+let S, scenNo = 1, toast = '';
+
+const run = () => S.entries[S.entries.length - 1];
+const blockOf = e => PLAN.find(b => b.key === e.key && b.from <= e.from && e.from < b.to);
+const blockAt = t => PLAN.find(b => b.from === t);
+function snap(kind) { S.snap = { kind, data: clone({ entries:S.entries, pending:S.pending, still:S.still, chain:S.chain }) }; }
+
+function scen(n) {
+  scenNo = n; toast = '';
+  const base = { plan:true, entries:[{key:'a09',from:540},{key:'a06',from:720}], pending:null, still:false, lastTap:720, lastAct:720, snap:null, pick:false, change:null, chain:null };
+  S = clone(base);
+  if (n === 1) { S.now = 723; S.snap = { kind:'tap', data:{ entries:[{key:'a09',from:540}], pending:null, still:false, chain:null } }; }
+  if (n === 2) { S.now = 745; S.snap = null; S.entries[1].from = 720; }
+  if (n === 3) { S.now = 745; openChange(); }
+  if (n === 4) { S.now = 750; }
+  if (n === 5) { S.plan = false; S.entries = [{key:'a04',from:690},{key:'a06',from:760}]; S.lastTap = S.lastAct = 760; S.now = 790; S.pick = true; S.chain = null; }
+  if (n === 6) { S.plan = false; S.entries = [{key:'a03',from:520},{key:'a04',from:540}]; S.lastTap = S.lastAct = 540; S.now = 790; S.pick = true; }
+  tick(); render();
+}
+
+// time passes: what the app does on its own
+function tick() {
+  const r = run();
+  if (S.plan && !S.pending && !S.still && r.key !== 'un') {
+    const b = blockOf(r);
+    if (b && S.now >= b.to) {
+      snap('auto'); const nb = blockAt(b.to);
+      S.pending = { key: nb ? nb.key : 'none', at: b.to }; S.lastAct = b.to; S.change = null;
+      toast = 'Plan moved on: ' + (nb ? TITLE[nb.key] : 'nothing planned') + ' is waiting (automatic).';
+    }
+  }
+  if (S.pending && S.now - S.pending.at >= BAR) {               // bar ran out → unplanned time (02m)
+    const at = S.pending.at; if (!S.snap) snap('auto');
+    S.entries.push({ key:'un', from: at }); S.pending = null; S.lastAct = at + BAR;
+    toast = 'Bar ran out: unplanned time is counting (automatic).';
+  }
+}
+const missedNow = () => !S.plan && S.now - S.lastTap >= CHANGE && run().key !== 'un';
+const undoLeft = () => S.snap ? UNDO - (S.now - S.lastAct) : 0;
+function leftButton() {
+  if (missedNow()) return null;
+  if (S.snap && undoLeft() > 0) return 'undo';
+  if (S.now - S.lastTap < CHANGE) return 'change';
+  return null;
+}
+
+function tapTile(key) {
+  const r = run();
+  if (!S.pending && key === r.key) { toast = TITLE[key] + ' is already running.'; render(); return; }
+  snap('tap');
+  const from = S.pending ? S.pending.at : (missedNow() ? S.lastTap + CHANGE : S.now);
+  S.entries.push({ key, from }); S.pending = null; S.still = false;
+  S.lastTap = S.lastAct = S.now; S.change = null; S.pick = !S.plan;
+  if (S.chain && S.chain.steps[S.chain.i] !== key) S.chain = null;
+  toast = TITLE[key] + ' started' + (from < S.now ? ' (counts from ' + hm(from) + ')' : '') + '. Undo for 10 min.';
+  render();
+}
+function tapChain(i) {
+  const c = CHAINS[i], idx = nextStep(c); if (idx < 0) return;
+  tapTile(c.steps[idx]); S.chain = { name:c.name, steps:c.steps, i: idx + 1 }; render();
+}
+function nextStep(c) {   // the step after the last tile that matches, else the first step
+  const r = run(); const i = c.steps.indexOf(r.key);
+  return i >= 0 ? (i + 1 < c.steps.length ? i + 1 : -1) : 0;
+}
+function doUndo() {
+  if (!S.snap) return;
+  const k = S.snap.kind; Object.assign(S, clone(S.snap.data)); S.snap = null; S.change = null;
+  if (k === 'auto') { S.still = true; toast = 'Undone: ' + TITLE[run().key] + ' keeps running (like "Still ' + TITLE[run().key] + '").'; }
+  else toast = 'Undone: ' + TITLE[run().key] + ' runs again, as before your tap.';
+  render();
+}
+function openChange() {
+  const es = S.entries, n = es.length, cur = es[n-1], prev = es[n-2];
+  const lo = Math.max(prev ? prev.from : cur.from, S.now - CHANGE);
+  S.change = { lo, hi: S.now, a: { key: prev ? prev.key : cur.key, from: lo }, b: { key: cur.key, from: Math.max(cur.from, lo) }, pend: !!S.pending };
+  S.pick = false;
+}
+function saveChange() {
+  const c = S.change; snap('change');
+  const n = S.entries.length;
+  S.entries.splice(Math.max(0, n - 2), 2, { key:c.a.key, from:S.entries[Math.max(0,n-2)].from }, { key:c.b.key, from:c.b.from });
+  if (S.entries.length > 1 && S.entries[S.entries.length-2].key === S.entries[S.entries.length-1].key) S.entries.pop();
+  S.pending = null; S.still = true; S.lastTap = S.lastAct = S.now; S.change = null; S.pick = !S.plan;
+  toast = 'Saved. Undo for 10 min.'; render();
+}
+
+function render() {
+  document.querySelectorAll('#scen button').forEach(b => b.classList.toggle('on', +b.dataset.s === scenNo));
+  document.getElementById('now').textContent = hm(S.now);
+  const r = run(), p = S.pending, lb = leftButton(), mis = missedNow();
+  let h = `<div class="pbar"><span>${hm(S.now)}</span><span>${S.plan ? 'Workday plan' : 'No plan today'}</span></div>`;
+
+  // hero
+  if (mis) {
+    h += `<div class="lab">${TITLE[r.key]} ended at ${hm(S.lastTap + CHANGE)} (4 h without a tap)</div>
+      <div class="hero grey unpl" style="--tint:#A7A09A"><div class="nm">?</div><div class="ct">${dur(S.now - S.lastTap - CHANGE)}</div><div class="sub">What happened? Tap ? if you are stuck.</div></div>`;
+  } else if (p) {
+    const key = p.key === 'none' ? 'stuck' : p.key, left = Math.max(0, BAR - (S.now - p.at));
+    h += `<div class="lab">${p.key === 'none' ? 'Nothing planned' : 'From your plan · tap the tile to start'}</div>
+      <div class="hero grey" style="--tint:${TINT[key]}" data-tap="${key}"><div class="nm">${p.key === 'none' ? '?' : TITLE[key]}</div><div class="ct">${dur(S.now - p.at)}</div>
+      <div class="sub">${TITLE[r.key]} ended at ${hm(p.at)} (planned end)</div><div class="pbarw"><div style="width:${left / BAR * 100}%"></div></div></div>
+      <div class="cap">If the bar runs out (${left} min): unplanned time</div>`;
+  } else {
+    const unp = r.key === 'un';
+    h += `<div class="lab">${unp ? 'Nothing tapped since ' + hm(r.from) : 'Running · since ' + hm(r.from)}</div>
+      <div class="hero ${unp ? 'grey unpl' : ''}" style="background:${TINT[r.key]};--tint:#A7A09A"><div class="nm">${unp ? '? ' + TITLE.un : TITLE[r.key]}</div><div class="ct">${dur(S.now - r.from)}</div>
+      <div class="sub">${unp ? 'Tap a tile when you know what you are doing.' : (S.plan && blockOf(r) ? 'Planned until ' + hm(blockOf(r).to) + (S.now > blockOf(r).to ? ' · running over' : '') : (S.plan ? 'Not in the plan' : 'Runs up to 4 h without a tap'))}</div></div>`;
+  }
+
+  // buttons
+  let left = '';
+  if (lb === 'undo') {
+    const what = S.snap.kind === 'auto' ? 'automatic change' : S.snap.kind === 'change' ? 'your change' : 'your tap';
+    left = `<button class="bigbtn undobtn" data-undo>Undo<small>${what} · ${undoLeft()} min left</small></button>`;
+  } else if (lb === 'change') left = `<button class="bigbtn chgbtn" data-change>Change<small>times or activity · until ${hm(S.lastTap + CHANGE)}</small></button>`;
+  else if (!mis) left = `<button class="bigbtn ghostbtn" disabled>(nothing here)</button>`;
+  if (!mis) h += `<div class="bigrow">${left}<button class="bigbtn pickbtn" data-pick>${S.pick ? 'Hide' : 'Pick'}<small>${S.pick ? 'the tiles' : 'another tile'}</small></button></div>`;
+
+  // change panel (slider)
+  if (S.change) {
+    const c = S.change, span = c.hi - c.lo, pa = (c.b.from - c.lo) / span * 100;
+    const opt = k => ALL8.concat(['stuck','un']).map(x => `<option value="${x}" ${x === k ? 'selected' : ''}>${TITLE[x]}</option>`).join('');
+    h += `<div class="panel"><h3>Change times or activity</h3><div class="small muted">The tile before + this one${span >= CHANGE ? ' (only the last 4 h)' : ''}. Drag the point where one ends and the next starts. Steps of 5 min.</div>
+      <div class="slbar"><div style="width:${pa}%;background:${TINT[c.a.key]}">${TITLE[c.a.key]}</div><div style="width:${100 - pa}%;background:${TINT[c.b.key]}">${TITLE[c.b.key]}</div></div>
+      <div class="slticks"><span>${hm(c.lo)}</span><span>switch at <b>${hm(c.b.from)}</b></span><span>now ${hm(c.hi)}</span></div>
+      <input type="range" id="slr" min="${c.lo}" max="${c.hi}" step="5" value="${c.b.from}">
+      <div class="prow"><span class="dot" style="width:12px;height:12px;border-radius:4px;background:${TINT[c.a.key]}"></span><select data-part="a">${opt(c.a.key)}</select><span class="tm">${hm(c.a.from)}–${hm(c.b.from)}</span></div>
+      <div class="prow"><span class="dot" style="width:12px;height:12px;border-radius:4px;background:${TINT[c.b.key]}"></span><select data-part="b">${opt(c.b.key)}</select><span class="tm">${hm(c.b.from)}–now · keeps running</span></div>
+      <div class="pbtns"><button data-cancel>Cancel</button><button class="save" data-save>Save</button></div></div>`;
+  }
+
+  // 02m missed screen (unchanged)
+  if (mis) {
+    h += `<div class="missed"><b>No tap for 4 h.</b> <span class="small">Same screen as 02m (unchanged): Change is gone, "More detail" does its job.</span>
+      <button class="ch">Still ${TITLE[r.key]}<small>it keeps running, up to 4 more hours</small></button>
+      <button class="ch">None of ya business<small>logged as unplanned time</small></button>
+      <button class="ch">More detail<small>the slider, like Change</small></button>
+      <div class="small" style="margin-top:6px"><a href="../02m_gaps/gaps.html">Open the 02m mockup</a></div></div>`;
+  }
+
+  // tiles (+ chains on top when there is no plan)
+  if (S.pick || mis) {
+    if (!S.plan) {
+      h += `<div class="chains"><div class="t">Chains</div>` + CHAINS.map((c, i) => {
+        const idx = nextStep(c); if (idx < 0) return '';
+        const k = c.steps[idx];
+        return `<button class="chain" data-chain="${i}"><span class="dot" style="background:${TINT[k]}"></span>${c.name}: ${TITLE[k]}<span class="meta">step ${idx + 1} of ${c.steps.length}</span></button>`;
+      }).join('') + `</div>`;
+    }
+    h += `<div class="tiles">` + ALL8.map(k => `<button class="tile ${k === r.key && !p ? 'run' : ''}" style="background:${TINT[k]}" data-tap="${k}">${TITLE[k]}</button>`).join('')
+      + `<button class="tile" style="background:${TINT.sleep}" data-tap="sleep">Sleep</button><button class="tile q" data-tap="stuck">?</button></div>`;
+  }
+
+  h += `<div class="toast">${toast}</div>`;
+
+  // today list
+  h += `<div class="today"><div class="t">Today</div>` + S.entries.map((e, i) => {
+    const to = i + 1 < S.entries.length ? S.entries[i+1].from : (p ? p.at : S.now);
+    return `<div class="trow"><span class="dot" style="background:${TINT[e.key]}"></span>${TITLE[e.key]}<span class="tm">${hm(e.from)}–${i + 1 < S.entries.length || p ? hm(to) : 'now'} · ${len(to - e.from)}</span></div>`;
+  }).reverse().join('') + (p ? `<div class="trow wait"><span class="dot" style="background:#E4E6E3;border:1px dashed #A7A09A"></span>waiting: ${p.key === 'none' ? '?' : TITLE[p.key]}<span class="tm">since ${hm(p.at)}</span></div>` : '') + `</div>`;
+
+  document.getElementById('phone').innerHTML = h;
+  document.getElementById('stateNote').innerHTML = NOTE[scenNo]();
+  const sl = document.getElementById('slr');
+  if (sl) sl.oninput = () => { S.change.b.from = +sl.value; render(); };
+}
+
+const NOTE = {
+  1: () => `<h3>1 · Just tapped</h3>You tapped <b>Food</b> at 12:00. For 10 minutes the left button is <b style="color:var(--undo)">Undo</b> (it shows how many minutes are left). Undo = Work runs again as if you never tapped.<br><span class="muted small">Try: Undo · or press +5 min twice and watch it turn into Change.</span>`,
+  2: () => `<h3>2 · 25 min later</h3>Undo is gone; the left button is now <b style="color:#2F7A4F">Change</b>. It stays until <b>4 h after your last tap</b> (here: until 16:00). It opens the slider with the tile before (Work) and this one (Food).<br><span class="muted small">Try: Change → drag the switch point → Save. After saving you get Undo again for 10 min.</span>`,
+  3: () => `<h3>3 · Change open</h3>The slider from 02m / 04k, but only two parts: <b>the tile before + the running one</b>, at most the last 4 h. You can move the switch time (5 min steps) and change either activity. The running part keeps running.<br><span class="muted small">Try: set Food to start at 12:15, Save. The "Today" list updates.</span>`,
+  4: () => `<h3>4 · Plan moves on (no "Next")</h3>Food was planned until 12:30. At 12:30 the app shows <b>Commute</b> by itself, grey, with its 10 min bar (what "Next" used to do). This is an <b>automatic change</b>, so <b style="color:var(--undo)">Undo</b> shows for 10 min: Undo = Food keeps running (like "Still Food").<br><span class="muted small">Try: tap the grey Commute tile (it counts from 12:30) · or +5 min twice: the bar runs out, unplanned time starts (another automatic change → Undo again).</span>`,
+  5: () => `<h3>5 · No plan</h3>No grey proposal: <b>the tiles are open</b> by themselves, and your <b>chains sit on top</b>. A chain button shows its next step (Lunch reset: you had Food, so next is Chores). One tap starts it.<br><span class="muted small">Try: tap "Lunch reset: Chores", then Self Care appears as the next step.</span>`,
+  6: () => `<h3>6 · 4 h without a tap</h3>No plan, Hobby tapped at 9:00. At 13:00 it ends (02m 4 h rule), the grey <b>?</b> counts in red. <b>Change is gone</b>: the 02m choices take over, and their "More detail" is the same slider.<br><span class="muted small">Unchanged from 02m; shown only so you see where Change stops.</span>`,
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button, .hero[data-tap]'); if (!b) return;
+  if (b.dataset.s) { scen(+b.dataset.s); return; }
+  if (b.dataset.add) { S.now += +b.dataset.add; toast = ''; tick(); render(); return; }
+  if (!document.getElementById('phone').contains(b)) return;
+  if (b.dataset.tap) { tapTile(b.dataset.tap); return; }
+  if (b.dataset.chain != null) { tapChain(+b.dataset.chain); return; }
+  if ('undo' in b.dataset) { doUndo(); return; }
+  if ('change' in b.dataset) { openChange(); toast = ''; render(); return; }
+  if ('pick' in b.dataset) { S.pick = !S.pick; S.change = null; render(); return; }
+  if ('cancel' in b.dataset) { S.change = null; render(); return; }
+  if ('save' in b.dataset) { saveChange(); return; }
+});
+document.addEventListener('change', e => {
+  const s = e.target.closest('select[data-part]'); if (!s || !S.change) return;
+  S.change[s.dataset.part].key = s.value; render();
+});
+scen(1);
+</script>
+<script src="../_shared/nav.js"></script>
+</body>
+</html>

@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day start, day end and sleep · Time Budget</title>
+<!-- Step 02o_day_sleep_design · v1 (2026-12-02). Design mockup only: sample data, nothing is saved, app code untouched. Feedback row 11. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
+<style>
+:root { --bg:#F4F6F3; --surface:#FFFFFF; --ink:#1D2927; --muted:#5E6D68; --line:#DCE3DF; --accent:#3D6B5E; --accent-soft:#DDEAE4; --late:#C0522F; --late-soft:#F5E4DC; --sleep:#4B5B8C; --sleep-soft:#E1E5F2; color-scheme:light; }
+@media (prefers-color-scheme: dark) { :root { --bg:#131A18; --surface:#1A2320; --ink:#E3EBE7; --muted:#9DABA5; --line:#2A3632; --accent:#8FC4B3; --accent-soft:#213430; --late:#F08A62; --late-soft:#3A2822; --sleep:#9FB0E6; --sleep-soft:#232A40; color-scheme:dark; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 Figtree, system-ui, sans-serif; }
+h1, h2 { font-family:Literata, Georgia, serif; font-weight:600; margin:0 0 6px; }
+h1 { font-size:24px; } h2 { font-size:18px; }
+.wrap { max-width:1120px; margin:0 auto; padding:20px 16px 80px; }
+.lead { color:var(--muted); margin:0 0 14px; max-width:760px; }
+.tabs { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 16px; }
+.tabs button { font:inherit; font-weight:600; padding:8px 14px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--ink); cursor:pointer; }
+.tabs button[aria-pressed="true"] { background:var(--accent); color:var(--surface); border-color:var(--accent); }
+.two { display:grid; grid-template-columns: minmax(0,430px) minmax(0,1fr); gap:20px; align-items:start; }
+@media (max-width:900px) { .two { grid-template-columns:1fr; max-width:430px; } }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px; }
+.rules { font-size:14px; }
+.rules ol { padding-left:20px; margin:6px 0; } .rules li { margin:4px 0; }
+.rules .new { background:var(--accent-soft); border-radius:4px; padding:0 4px; font-weight:600; }
+.row { display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--line); }
+.row:last-child { border-bottom:0; }
+.row .ico { width:26px; text-align:center; font-size:18px; }
+.row .lbl { flex:1; min-width:0; }
+.row .lbl b { display:block; }
+.row .lbl small { color:var(--muted); display:block; font-size:12.5px; }
+.step { font:inherit; font-weight:700; width:34px; height:34px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); cursor:pointer; }
+input[type=time], input[type=number] { font:inherit; font-weight:700; padding:5px 6px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); width:92px; text-align:center; }
+input[type=number] { width:64px; }
+.blk { display:flex; justify-content:space-between; padding:7px 10px; margin:4px 0 4px 34px; border-radius:10px; background:var(--bg); font-size:14px; }
+.blk .t { color:var(--muted); font-variant-numeric:tabular-nums; }
+.gap { border:1px dashed var(--line); background:transparent; color:var(--muted); }
+.over { background:var(--late-soft); color:var(--late); font-weight:600; }
+.sum { font-size:14px; padding:10px 12px; border-radius:12px; background:var(--accent-soft); margin-top:10px; }
+.sum.warn { background:var(--late-soft); color:var(--late); }
+.night { border-left:4px solid var(--sleep); background:var(--sleep-soft); border-radius:12px; padding:10px 12px; margin:10px 0; }
+.night .h { font-weight:700; color:var(--sleep); font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+.night .big { font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; }
+.range { position:relative; height:22px; border-radius:999px; background:var(--line); margin:8px 0 2px; overflow:hidden; }
+.range .ok { position:absolute; top:0; bottom:0; background:color-mix(in srgb, var(--sleep) 35%, transparent); }
+.range .mark { position:absolute; top:-2px; bottom:-2px; width:4px; margin-left:-2px; background:var(--ink); border-radius:2px; }
+.scale { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); }
+.msg { font-size:13px; margin-top:4px; }
+.msg.bad { color:var(--late); font-weight:600; }
+.was { font-size:12.5px; color:var(--muted); text-decoration:line-through; }
+/* phone */
+.phone { width:100%; max-width:380px; border-radius:28px; border:8px solid var(--ink); background:var(--bg); padding:16px; min-height:460px; position:relative; }
+.clock { font-size:13px; color:var(--muted); display:flex; justify-content:space-between; }
+.tile { margin:14px auto 8px; width:170px; height:170px; border-radius:28px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:800; font-size:20px; color:#fff; background:var(--accent); text-align:center; }
+.tile.sleep { background:var(--sleep); }
+.tile.q { background:#8A948F; }
+.tile small { font-weight:600; font-size:13px; opacity:.9; }
+.info { text-align:center; font-size:14px; color:var(--muted); min-height:20px; }
+.counter { text-align:center; font-size:30px; font-weight:800; font-variant-numeric:tabular-nums; }
+.counter.late { color:var(--late); }
+.btns { display:flex; gap:8px; justify-content:center; margin-top:10px; flex-wrap:wrap; }
+.btn { font:inherit; font-weight:700; padding:10px 14px; border-radius:12px; border:0; cursor:pointer; background:var(--surface); color:var(--ink); border:1px solid var(--line); }
+.btn.go { background:var(--accent); color:var(--surface); border-color:var(--accent); }
+.btn.sl { background:var(--sleep); color:#fff; border-color:var(--sleep); }
+.sheet { position:absolute; left:10px; right:10px; bottom:10px; background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:14px; box-shadow:0 8px 30px rgba(0,0,0,.18); }
+.sheet h3 { margin:0 0 4px; font-size:17px; }
+.sheet p { margin:0 0 8px; font-size:14px; color:var(--muted); }
+.sheet .btns { justify-content:flex-start; }
+.timebar { position:relative; height:34px; border-radius:10px; background:var(--line); margin:10px 0 4px; overflow:hidden; }
+.timebar div { position:absolute; top:0; bottom:0; }
+.timebar .now { width:3px; background:var(--ink); }
+.timebar .lim { width:2px; background:var(--late); }
+.legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted); }
+.legend i { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:4px; }
+input[type=range] { width:100%; }
+.hidden { display:none !important; }
+.note { font-size:12.5px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Day start, day end and sleep</h1>
+  <p class="lead">Feedback row 11. Three views: <b>A</b> one day in Plans, <b>B</b> the sleep settings, <b>C</b> a day without a plan on the tap screen. Sample data; nothing is saved. Everything here is clickable.</p>
+
+  <div class="tabs" role="tablist">
+    <button data-tab="a" aria-pressed="true">A · Plans: one day</button>
+    <button data-tab="b" aria-pressed="false">B · Settings: sleep</button>
+    <button data-tab="c" aria-pressed="false">C · No plan: tap screen</button>
+  </div>
+
+  <!-- A -->
+  <section id="tab-a" class="two">
+    <div class="card">
+      <h2>Thursday 3 Dec</h2>
+      <div class="night">
+        <div class="h">☾ Last night</div>
+        <div>Wed bedtime <b id="aPrevBed">23:00</b> → wake-up <b id="aPrevWake">07:00</b></div>
+        <div class="big" id="aPrevLen">8 h 00</div>
+        <div class="msg" id="aPrevMsg"></div>
+      </div>
+
+      <div class="row">
+        <div class="ico">☀</div>
+        <div class="lbl"><b>Day start (wake-up)</b><small>Moves only the day start. Bedtime stays where it is.</small></div>
+        <button class="step" data-mv="wake" data-d="-15" title="15 min earlier">−</button>
+        <input type="time" step="300" id="aWake" value="07:00">
+        <button class="step" data-mv="wake" data-d="15" title="15 min later">+</button>
+      </div>
+      <div id="aBlocks"></div>
+      <div class="row">
+        <div class="ico">☾</div>
+        <div class="lbl"><b>Day end (bedtime)</b><small>Moves only the day end. Wake-up stays where it is.</small></div>
+        <button class="step" data-mv="bed" data-d="-15" title="15 min earlier">−</button>
+        <input type="time" step="300" id="aBed" value="22:30">
+        <button class="step" data-mv="bed" data-d="15" title="15 min later">+</button>
+      </div>
+      <div class="sum" id="aSum"></div>
+
+      <div class="night">
+        <div class="h">☾ Tonight</div>
+        <div>Thu bedtime <b id="aBed2">22:30</b> → Fri wake-up
+          <button class="step" data-mv="tw" data-d="-15" title="15 min earlier">−</button>
+          <input type="time" step="300" id="aTw" value="07:00">
+          <button class="step" data-mv="tw" data-d="15" title="15 min later">+</button>
+        </div>
+        <div class="big" id="aLen">8 h 30</div>
+        <div class="range"><div class="ok" id="aOk"></div><div class="mark" id="aMark"></div></div>
+        <div class="scale"><span>0 h</span><span>3</span><span>6</span><span>9</span><span>12 h</span></div>
+        <div class="msg" id="aMsg"></div>
+        <div class="note">Friday's wake-up is the same value as Friday's day start in Plans. Changing it here changes Friday.</div>
+      </div>
+      <div class="was">🔗 linked: moving wake-up or bedtime moves both</div>
+      <div class="note">Removed. The link toggle is gone.</div>
+    </div>
+
+    <div class="card rules">
+      <h2>Rules in this view</h2>
+      <ol>
+        <li><span class="new">Day start and day end are separate.</span> Moving one never moves the other. The 🔗 link toggle is removed.</li>
+        <li>Blocks hang from the day start. Moving the day start moves the blocks with it; the last gap (<i>unplanned</i>) gets shorter or longer.</li>
+        <li>Blocks past the day end show in orange as "<i>past bedtime</i>". Shown, not blocked.</li>
+        <li><span class="new">Sleep = this day's bedtime → next day's wake-up.</span> Each night is shown twice: "Tonight" at the end of today, "Last night" at the top of tomorrow.</li>
+        <li><span class="new">Sleep range</span> (Settings, default <b>5–10 h</b>) is the shaded part of the bar. A night outside it gets an orange line. Shown, not blocked.</li>
+        <li>Awake time over <b>16 h</b> (Settings) also gets an orange line.</li>
+        <li>Times can be typed (5 min steps) or moved with − / + (15 min).</li>
+      </ol>
+      <p class="note">Try: set bedtime to 01:30 → tonight's sleep drops to 5 h 30 and awake time goes over 16 h. Wake-up does not move.</p>
+    </div>
+  </section>
+
+  <!-- B -->
+  <section id="tab-b" class="two hidden">
+    <div class="card">
+      <h2>Settings · Sleep</h2>
+      <div class="row">
+        <div class="ico">↔</div>
+        <div class="lbl"><b>Sleep range</b><small>Nights outside this get an orange line.</small></div>
+        <input type="number" id="bMin" min="3" max="12" step="0.5" value="5"> –
+        <input type="number" id="bMax" min="3" max="14" step="0.5" value="10"> h
+      </div>
+      <div class="row">
+        <div class="ico">☾</div>
+        <div class="lbl"><b>Usual bedtime</b><small>Default for new plans.</small></div>
+        <input type="time" step="300" id="bBed" value="22:30">
+      </div>
+      <div class="row">
+        <div class="ico">☀</div>
+        <div class="lbl"><b>Usual wake-up</b><small>Default for new plans. Not linked to bedtime.</small></div>
+        <input type="time" step="300" id="bWake" value="07:00">
+      </div>
+      <div class="sum" id="bSum"></div>
+      <div class="row">
+        <div class="ico">⏱</div>
+        <div class="lbl"><b>Without a plan: suggest sleep after</b><small>Counted from when you got up.</small></div>
+        <input type="number" id="bLimit" min="10" max="22" step="0.5" value="16"> h awake
+      </div>
+      <div class="row">
+        <div class="ico">⏸</div>
+        <div class="lbl"><b>"Not yet" asks again after</b></div>
+        <input type="number" id="bSnooze" min="15" max="180" step="15" value="60"> min
+      </div>
+    </div>
+    <div class="card rules">
+      <h2>Rules in this view</h2>
+      <ol>
+        <li>Usual bedtime and usual wake-up replace the old single <i>wake</i> / <i>bed</i> settings (same keys). They only fill new plans and no-plan days.</li>
+        <li><span class="new">Sleep range</span>: two numbers, half-hour steps, default 5 h and 10 h.</li>
+        <li><span class="new">No plan → suggest sleep after 16 h awake.</span> Number is editable.</li>
+        <li>"Not yet" on the sleep suggestion asks again after 60 min (editable).</li>
+        <li>Where these rows sit: the existing Settings page, new group "Sleep". Placement in the real Settings screen is decided in the build.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- C -->
+  <section id="tab-c" class="two hidden">
+    <div>
+      <div class="phone">
+        <div class="clock"><span id="cDay">Sat</span><span id="cNow">08:10</span></div>
+        <div class="info" id="cInfo"></div>
+        <div class="tile" id="cTile">Free time</div>
+        <div class="counter" id="cCount">0:00</div>
+        <div class="info" id="cSub"></div>
+        <div class="btns" id="cMain"></div>
+        <div class="sheet hidden" id="cSheet"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Move the clock</h2>
+        <p class="note">Saturday, nothing planned. You tapped "I'm up" at 08:10. Drag to move time forward (to Sunday 14:00).</p>
+        <input type="range" id="cSlide" min="0" max="1920" step="5" value="130">
+        <div class="timebar" id="cBar"></div>
+        <div class="legend"><span><i style="background:var(--accent)"></i>awake</span><span><i style="background:var(--late)"></i>past 16 h</span><span><i style="background:var(--sleep)"></i>sleep</span><span><i style="background:color-mix(in srgb, var(--sleep) 35%, transparent)"></i>sleep range 5–10 h</span></div>
+        <div class="btns" style="justify-content:flex-start">
+          <button class="btn" data-jump="1065">Jump to 23:45</button>
+          <button class="btn" data-jump="1100">Jump to 00:20</button>
+          <button class="btn" data-reset>Reset</button>
+        </div>
+      </div>
+      <div class="card rules">
+        <h2>Rules in this view</h2>
+        <ol>
+          <li><span class="new">No plan = 16 h awake.</span> Counted from when you got up (the "I'm up" tap or the end of Sleep).</li>
+          <li>From 15 h on, a quiet line above the tile: "Sleep suggested at 00:10".</li>
+          <li>At 16 h a card comes up: <b>Sleep</b> · <b>Not yet</b> (asks again after 60 min) · <b>Pick</b>. The counter turns orange and shows time past 16 h, like past-bedtime now.</li>
+          <li><span class="new">Sleep without a planned wake-up</span>: the app expects you up after your usual sleep length (usual wake-up − usual bedtime, here 8 h 30), never outside the 5–10 h range.</li>
+          <li>At that time the existing 02m card "Still asleep / I'm up" comes. At 10 h (top of the range) the "Still Sleep" missed screen takes over.</li>
+          <li>Waking before 5 h: the morning line says "Short night: 4 h 10 (range 5–10 h)". Shown, not blocked.</li>
+          <li>On a planned day nothing changes: bedtime and wake-up come from the plan.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  var S = { wake:420, bed:1350, tw:420, prevBed:1380, min:5, max:10, limit:16, snooze:60, uBed:1350, uWake:420 };
+  var BLOCKS = [['Morning routine',45],['Work',240],['Lunch',45],['Work',180],['Self care',60],['Dinner',60]];
+  function hm(m){ m=((m%1440)+1440)%1440; var h=Math.floor(m/60), mm=m%60; return (h<10?'0':'')+h+':'+(mm<10?'0':'')+mm; }
+  function dur(m){ var neg=m<0; m=Math.abs(Math.round(m)); var s=Math.floor(m/60)+' h '+(m%60<10?'0':'')+(m%60); return neg?'−'+s:s; }
+  function parse(v){ var p=v.split(':'); return (+p[0])*60+(+p[1]); }
+  function $(id){ return document.getElementById(id); }
+  function sleepLen(bed, wake){ var d=wake-bed; while(d<=0) d+=1440; return d; }
+  function rangeMsg(len){
+    if (len < S.min*60) return ['Only '+dur(len)+' sleep: below your range ('+S.min+'–'+S.max+' h). Shown, not blocked.', true];
+    if (len > S.max*60) return [dur(len)+' sleep: above your range ('+S.min+'–'+S.max+' h). Shown, not blocked.', true];
+    return ['Inside your range ('+S.min+'–'+S.max+' h).', false];
+  }
+
+  // tabs
+  document.querySelectorAll('[data-tab]').forEach(function(b){
+    b.onclick=function(){
+      document.querySelectorAll('[data-tab]').forEach(function(x){ x.setAttribute('aria-pressed', x===b); });
+      ['a','b','c'].forEach(function(t){ $('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab); });
+    };
+  });
+
+  // A
+  function renderA(){
+    $('aWake').value=hm(S.wake); $('aBed').value=hm(S.bed); $('aTw').value=hm(S.tw);
+    $('aBed2').textContent=hm(S.bed); $('aPrevBed').textContent=hm(S.prevBed); $('aPrevWake').textContent=hm(S.wake);
+    var pl=sleepLen(S.prevBed,S.wake); $('aPrevLen').textContent=dur(pl);
+    var pm=rangeMsg(pl); $('aPrevMsg').textContent=pm[0]; $('aPrevMsg').className='msg'+(pm[1]?' bad':'');
+    var bedAbs = S.bed <= S.wake ? S.bed+1440 : S.bed;   // bedtime after midnight
+    var t=S.wake, h='';
+    BLOCKS.forEach(function(b){
+      var e=t+b[1], over=e>bedAbs;
+      h+='<div class="blk'+(over?' over':'')+'"><span>'+b[0]+(over?' · past bedtime':'')+'</span><span class="t">'+hm(t)+'–'+hm(e)+'</span></div>';
+      t=e;
+    });
+    if (bedAbs>t) h+='<div class="blk gap"><span>unplanned</span><span class="t">'+hm(t)+'–'+hm(bedAbs)+' · '+dur(bedAbs-t)+'</span></div>';
+    $('aBlocks').innerHTML=h;
+    var awake=bedAbs-S.wake, planned=t-S.wake;
+    var sum=$('aSum');
+    sum.innerHTML='Awake <b>'+dur(awake)+'</b> ('+hm(S.wake)+' → '+hm(bedAbs)+') · planned '+dur(planned)+(awake>S.limit*60?'<br>More than '+S.limit+' h awake. Shown, not blocked.':'');
+    sum.className='sum'+(awake>S.limit*60?' warn':'');
+    var len=sleepLen(S.bed,S.tw); $('aLen').textContent=dur(len);
+    $('aOk').style.left=(S.min/12*100)+'%'; $('aOk').style.width=((S.max-S.min)/12*100)+'%';
+    $('aMark').style.left=Math.min(100,len/720*100)+'%';
+    var m=rangeMsg(len); $('aMsg').textContent=m[0]; $('aMsg').className='msg'+(m[1]?' bad':'');
+  }
+  document.querySelectorAll('[data-mv]').forEach(function(b){
+    b.onclick=function(){ var k=b.dataset.mv; S[k]=((S[k]+(+b.dataset.d))%1440+1440)%1440; renderA(); };
+  });
+  $('aWake').onchange=function(){ S.wake=parse(this.value); renderA(); };
+  $('aBed').onchange=function(){ S.bed=parse(this.value); renderA(); };
+  $('aTw').onchange=function(){ S.tw=parse(this.value); renderA(); };
+
+  // B
+  function renderB(){
+    var len=sleepLen(S.uBed,S.uWake), m=rangeMsg(len);
+    $('bSum').innerHTML='Usual sleep: <b>'+dur(len)+'</b> · usual awake: <b>'+dur(1440-len)+'</b><br>'+m[0];
+    $('bSum').className='sum'+(m[1]?' warn':'');
+  }
+  function readB(){
+    S.min=+$('bMin').value; S.max=Math.max(S.min,+$('bMax').value); S.limit=+$('bLimit').value; S.snooze=+$('bSnooze').value;
+    S.uBed=parse($('bBed').value); S.uWake=parse($('bWake').value);
+    renderA(); renderB(); renderC();
+  }
+  ['bMin','bMax','bLimit','bSnooze','bBed','bWake'].forEach(function(id){ $(id).onchange=readB; $(id).oninput=readB; });
+
+  // C  (time t = minutes since Sat 06:00)
+  var C = { up:130, sleepAt:null, wakeAt:null, snoozeUntil:null };
+  function clockOf(t){ var abs=360+t; return [abs>=1440?'Sun':'Sat', hm(abs)]; }
+  function usualLen(){ var l=sleepLen(S.uBed,S.uWake); return Math.min(S.max*60, Math.max(S.min*60, l)); }
+  function renderC(){
+    var t=+$('cSlide').value, ck=clockOf(t);
+    $('cDay').textContent=ck[0]; $('cNow').textContent=ck[1];
+    var limitAt=C.up+S.limit*60, tile=$('cTile'), info=$('cInfo'), cnt=$('cCount'), sub=$('cSub'), main=$('cMain'), sheet=$('cSheet');
+    sheet.classList.add('hidden'); cnt.classList.remove('late'); main.innerHTML=''; tile.className='tile';
+    if (C.sleepAt!=null && t<C.sleepAt) { C.sleepAt=null; C.wakeAt=null; }
+    if (C.wakeAt!=null && t<C.wakeAt) C.wakeAt=null;
+    if (t<C.up) { tile.className='tile sleep'; tile.innerHTML='Sleep'; info.textContent=''; cnt.textContent='…'; sub.textContent='before you got up'; }
+    else if (C.sleepAt==null) {
+      var a=t-C.up; tile.innerHTML='Free time<small>tapped</small>';
+      cnt.textContent=dur(a).replace(' h ',':'); sub.textContent='awake '+dur(a)+' since '+clockOf(C.up)[1];
+      info.textContent = a>=(S.limit-1)*60 && t<limitAt ? 'Sleep suggested at '+clockOf(limitAt)[1] : '';
+      main.innerHTML='<button class="btn go">Pick</button><button class="btn sl" data-c="sleep">Sleep</button>';
+      if (t>=limitAt) {
+        cnt.classList.add('late'); cnt.textContent='+'+dur(t-limitAt).replace(' h ',':');
+        sub.textContent='past '+S.limit+' h awake (since '+clockOf(C.up)[1]+')'; info.textContent='';
+        if (C.snoozeUntil==null || t>=C.snoozeUntil) {
+          sheet.classList.remove('hidden');
+          sheet.innerHTML='<h3>☾ Awake '+dur(t-C.up)+'. Time to sleep?</h3><p>Nothing is planned today, so the app suggests sleep after '+S.limit+' h.</p><div class="btns"><button class="btn sl" data-c="sleep">Sleep</button><button class="btn" data-c="snooze">Not yet · ask in '+S.snooze+' min</button><button class="btn go">Pick</button></div>';
+        } else info.textContent='Asking again at '+clockOf(C.snoozeUntil)[1];
+      }
+    } else if (C.wakeAt==null) {
+      var s=t-C.sleepAt, exp=C.sleepAt+usualLen(), maxAt=C.sleepAt+S.max*60;
+      tile.className='tile sleep'; tile.innerHTML='Sleep<small>since '+clockOf(C.sleepAt)[1]+'</small>';
+      cnt.textContent=dur(s).replace(' h ',':');
+      sub.textContent='expected up at '+clockOf(exp)[1]+' (usual '+dur(usualLen())+')';
+      info.textContent='';
+      main.innerHTML='<button class="btn" data-c="undo">Undo</button><button class="btn go" data-c="up">I\'m up</button>';
+      if (t>=maxAt) { tile.className='tile q'; tile.innerHTML='?<small>Still Sleep?</small>'; info.textContent='10 h reached: missed screen (02m)'; sub.textContent='top of your range ('+S.max+' h)'; main.innerHTML='<button class="btn sl" data-c="up">Still Sleep</button><button class="btn go" data-c="up">I\'m up</button>'; }
+      else if (t>=exp) { sheet.classList.remove('hidden'); sheet.innerHTML='<h3>Good morning?</h3><p>Usual sleep length reached ('+dur(usualLen())+').</p><div class="btns"><button class="btn sl">Still asleep</button><button class="btn go" data-c="up">I\'m up</button></div>'; }
+    } else {
+      var slept=C.wakeAt-C.sleepAt, m=rangeMsg(slept);
+      tile.innerHTML='?<small>Pick next</small>'; tile.className='tile q';
+      cnt.textContent=dur(t-C.wakeAt).replace(' h ',':');
+      info.innerHTML=(slept<S.min*60?'<span style="color:var(--late);font-weight:700">Short night: '+dur(slept)+'</span>':'Slept '+dur(slept));
+      sub.textContent=m[0];
+      main.innerHTML='<button class="btn go">Pick</button>';
+    }
+    // timebar 0..1920
+    var W=1920, bar='';
+    function seg(a,b,col){ if(b<=a) return; bar+='<div style="left:'+(a/W*100)+'%;width:'+((b-a)/W*100)+'%;background:'+col+'"></div>'; }
+    seg(0,C.up,'var(--sleep)');
+    var awakeEnd = C.sleepAt!=null ? C.sleepAt : t;
+    seg(C.up,Math.min(awakeEnd,limitAt),'var(--accent)');
+    seg(limitAt,awakeEnd,'var(--late)');
+    if (C.sleepAt!=null) {
+      seg(C.sleepAt+S.min*60,C.sleepAt+S.max*60,'color-mix(in srgb, var(--sleep) 35%, transparent)');
+      seg(C.sleepAt,C.wakeAt!=null?C.wakeAt:t,'var(--sleep)');
+      if (C.wakeAt!=null) seg(C.wakeAt,t,'var(--accent)');
+    }
+    bar+='<div class="lim" style="left:'+(limitAt/W*100)+'%" title="'+S.limit+' h"></div>';
+    bar+='<div class="now" style="left:'+(t/W*100)+'%"></div>';
+    $('cBar').innerHTML=bar;
+  }
+  $('cSlide').oninput=renderC;
+  document.querySelector('#tab-c').addEventListener('click', function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    var t=+$('cSlide').value;
+    if (b.dataset.jump){ $('cSlide').value=b.dataset.jump; }
+    if (b.hasAttribute('data-reset')){ C.sleepAt=C.wakeAt=C.snoozeUntil=null; $("cSlide").value=130; }
+    var c=b.dataset.c;
+    if (c==='sleep' && t>=C.up) { C.sleepAt=t; C.snoozeUntil=null; }
+    if (c==='snooze') C.snoozeUntil=t+S.snooze;
+    if (c==='undo') { C.sleepAt=null; }
+    if (c==='up') C.wakeAt=t;
+    renderC();
+  });
+
+  renderA(); renderB(); renderC();
+})();
+</script>
+<script src="../_shared/nav.js"></script>
+</body>
+</html>

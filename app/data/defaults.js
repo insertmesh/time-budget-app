@@ -98,7 +98,16 @@
   function dayKey(ms) { const d = new Date(ms == null ? Date.now() : ms); if (d.getHours() < 4) d.setDate(d.getDate() - 1); return isoOf(d); }
   function go(key, hash) { try { root.parent.postMessage({ tbPush: key, hash: hash || '' }, '*'); } catch (e) { /* not in the frame */ } }
 
-  const api = { CAT_ORDER, TINT, CAT_NAME, SUBS, subId, slug, wk, starting, ensure, dayKey, isoOf, go };
+  // 04m (feedback row 14): THE ONE SWITCH for free themes.
+  //   true  = testing: every finished theme is free (no unlocking needed).
+  //   false = normal: only START_THEMES are free; the others unlock on Rewards.
+  // Lino is not in READY_THEMES yet (8 of 10 tiles, "coming later" in Settings).
+  const ALL_THEMES_FREE = true;
+  const READY_THEMES = ['felt', 'chalk', 'riso'];
+  const START_THEMES = ['felt'];             // later maybe 3 start themes, e.g. ['felt', 'chalk', 'riso']
+  const freeThemes = () => (ALL_THEMES_FREE ? READY_THEMES : START_THEMES).slice();
+
+  const api = { ALL_THEMES_FREE, READY_THEMES, START_THEMES, freeThemes, CAT_ORDER, TINT, CAT_NAME, SUBS, subId, slug, wk, starting, ensure, dayKey, isoOf, go };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBDefaults = api;
 })(typeof self !== 'undefined' ? self : this);

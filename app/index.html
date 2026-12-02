@@ -102,6 +102,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 <script src="sync/merge.js"></script>
 <script src="sync/google.js"></script>
 <script src="sync/engine.js"></script>
+<!-- 05b: Google Calendar import (Daily / 1st of the month) runs here, in the app frame -->
+<script src="data/store.js"></script>
+<script src="data/defaults.js"></script>
+<script src="calendar/calendar.logic.js"></script>
+<script src="calendar/calendar.js"></script>
+<script>(function () { const run = () => { if (window.TBCal && !document.hidden) TBCal.auto(); }; window.addEventListener("load", () => setTimeout(run, 3000)); setInterval(run, 10 * 60 * 1000); document.addEventListener("visibilitychange", run); })();</script>
 <script src="themes.data.js"></script>   <!-- 04l: tile themes for the Tap tab icon -->
 <script src="themes.js"></script>
 <script>

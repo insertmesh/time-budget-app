@@ -83,7 +83,7 @@ function loadState() {
   });
 
   const w = C.wallet(events);
-  const owned = R.owned(unlocks);
+  const owned = R.owned(unlocks, window.TBDefaults && TBDefaults.freeThemes ? TBDefaults.freeThemes() : []);   // 04m row 14
   return { now, today, entries, checkins, events, unlocks, treats, slots, guesses, cats, subs, goals, plans, catCol, catName, capSubs, capCats, wallet: w, owned };
 }
 

@@ -145,6 +145,11 @@ h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
 .edge .txt { flex: 1; } .edge .txt b { display: block; }
 .stepper { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .stepper button { width: 28px; height: 28px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; font-weight: 800; padding: 0; }
+.stepper .tin { width: 64px; padding: 3px 4px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ins { flex: 0 0 auto; width: 26px; height: 26px; border: 1px dashed var(--line); border-radius: 50%; background: none; color: var(--muted); font-weight: 800; padding: 0; line-height: 1; }
+.ins.on { border-style: solid; border-color: var(--accent); color: var(--accent); }
+.ins.sp { border: 0; }
+.inspanel { padding: 6px 10px 10px; border-top: 1px dashed var(--line); }
 .stepper span { min-width: 54px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .blk { border-bottom: 1px solid var(--line); }
 .blk .row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; position: relative; }
@@ -215,6 +220,13 @@ h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
 .drag.fixed { cursor: default; font-size: 14px; }
 .blk.dragging { opacity: .45; }
 .blk.drop-before { box-shadow: 0 -3px 0 var(--accent); } .blk.drop-after { box-shadow: 0 3px 0 var(--accent); }
+.night { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }   /* 04o: Last night / Tonight */
+.night .nrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.night .sbar { position: relative; height: 10px; border-radius: 5px; background: var(--bg); margin: 6px 0 2px; overflow: hidden; }
+.night .sbar .rng { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, #5B5FA8 18%, transparent); }
+.night .sbar .fill { position: absolute; left: 0; top: 3px; height: 4px; border-radius: 2px; background: #5B5FA8; }
+.night .sbar .fill.out { background: var(--warn, #C0522F); }
+.night .scale { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
 .linkbtn { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; margin: 4px 0 0 56px; }
 .linkbtn.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .tag.new { background: #FFE9B8; color: #7A5300; }
@@ -297,7 +309,8 @@ body { padding: 0; }
 .wknav2 { font-size: 15px; padding: 0 6px; }
 @media (max-width: 440px) { .phone { border-radius: 0; padding: 12px 10px 112px; } }
 </style>
-<script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="yes_check.logic.js"></script>
+<script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="../data/time24.js"></script><script src="../data/sleep.js"></script><script src="yes_check.logic.js"></script>
+<script src="../sync/google.js"></script><script src="../calendar/calendar.logic.js"></script><script src="../calendar/calendar.js"></script>   <!-- 05b: calendar sync -->
 </head>
 <body class="idle-2 shadow-drop">
   <div class="phone" id="phone">
@@ -536,6 +549,7 @@ function restoreDraft() {
   if (!o) return false;
   if (o.tpls) { draft.tpls = cp(o.tpls); bindDraft(); }
   Object.keys(o.days || {}).forEach(d => { ensureDay(d); if (o.meta[d]) meta[d] = o.meta[d]; days[d] = o.days[d]; });
+  calRefresh();
   return isDirty();
 }
 let prevDone = null, stickyExtra = '', afterSafe = null;
@@ -553,12 +567,14 @@ function planDone(alsoDays) {
     tc.forEach(id => TBData.put('template', PL.toTemplateRecord(id, TPLS[id])));
     ch.forEach(d => TBData.put('day', PL.toDayRecord(d, meta[d], days[d], at)));
   } finally { writing = false; }
+  calPush(ch, at);   // 05b: "Also add my plans to the calendar" (before reloadAll: uses the days just saved)
   try { localStorage.removeItem(DKEY); } catch (e) { /* ignore */ }
   reloadAll(); readUndo();
   return ch.length;
 }
 function undoLastDone() {
   const u = TBData.get('plan_undo', 'last'); if (!u) return false;
+  if (window.TBCal) TBCal.undoDone(u.at).then(r => { if (r) toast('Calendar taken back too.'); }).catch(e => toast('Calendar: ' + TBCalLogic.errorText(e)));   // 05b
   writing = true;
   try {
     Object.keys(u.days || {}).forEach(d => { const r = u.days[d]; if (r) TBData.put('day', r); else TBData.remove('day', d); });
@@ -569,6 +585,42 @@ function undoLastDone() {
   reloadAll(); readUndo(); return true;
 }
 function revert() { draft = cp(base); bindDraft(); try { localStorage.removeItem(DKEY); } catch (e) { /* ignore */ } }
+
+// ---------- 05b: Google Calendar ----------
+// calendar dates are calendar_date records, not part of the plan: swap the current ones into every open day (saved + draft)
+function calRefresh() {
+  calDates = TBData.list('calendar_date');
+  const swap = (p, d) => { if (!p) return; p.blocks = p.blocks.filter(x => !x.cal).concat(PL.calBlocks(calDates.filter(c => c.date === d))); };
+  Object.keys(base.days).forEach(d => swap(base.days[d], d));
+  Object.keys(draft.days).forEach(d => swap(draft.days[d], d));
+}
+function calLine() {
+  if (!window.TBCal) return 'Calendar sync could not load.';
+  const st = TBCal.status();
+  return (st.mode === 'off' ? 'Calendar: only "Sync now" (Settings → Data & calendar). ' : '') + TBCalLogic.statusText(st);
+}
+function calPush(ch, at) {
+  if (!window.TBCal || !TBCal.status().twoway) return;
+  const list = ch.filter(d => d >= TODAY && days[d]).map(d => ({ date: d, items: TBCalLogic.planItems(d, layoutDay(days[d]).segs, days[d].blocks, x => (TITLE[x.k] || x.k) + (x.d ? ' · ' + x.d : '')) }));
+  if (!list.length) return;
+  TBCal.pushDone(list, at).then(r => { if (r) toast(`Sent to your calendar: ${r.events} block${r.events === 1 ? '' : 's'}.`); })
+    .catch(e => toast('Calendar not updated (tries again with the next sync): ' + TBCalLogic.errorText(e)));
+}
+async function calNow(btn) {
+  if (!window.TBCal) return;
+  if (btn) btn.disabled = true;
+  const ln = $('calLine'); if (ln) ln.textContent = 'Syncing with your calendar…';
+  try {
+    const r = await TBCal.syncNow();
+    calRefresh(); render(); toast('Calendar: ' + TBCalLogic.resultText(r) + '.');
+  } catch (e) { toast(TBCalLogic.errorText(e)); render(); }
+}
+function calSetK(id, k) {   // approve an imported date and give it a tile (written right away: it is the calendar's record, not the plan)
+  const r = TBData.get('calendar_date', id); if (!r) return;
+  writing = true;
+  try { TBData.put('calendar_date', Object.assign(r, { k, sub: null, approved: true })); } finally { writing = false; }
+  calRefresh();
+}
 
 function sheetSafety(kind, after) {   // safety check: never leave a half-edited plan behind
   afterSafe = after;
@@ -583,7 +635,7 @@ function sheetSafety(kind, after) {   // safety check: never leave a half-edited
       <button type="button" class="btn" data-safe="revert">Revert (back to the last saved plan)</button></div>`;
   $('sheet').hidden = false;
 }
-let cur, tab, sel, adding, flow, fromSel = {}, selTpl, selDay, dragged, tplLinked = true, touchedT, stepMode;
+let cur, tab, sel, adding, flow, fromSel = {}, selTpl, selDay, dragged, touchedT, stepMode;
 
 const $$ = s => document.querySelector(s);
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => t.hidden = true, 3000); }
@@ -613,6 +665,32 @@ function dayBar(p, L) {
     h += r.gap != null ? `<span class="gap" style="width:${w}%" title="unplanned"></span>` : `<span style="width:${w}%;background:${TINT[p.blocks[r.i].k] || '#999'}" title="${btitle(p.blocks[r.i])}"></span>`;
   });
   return h + '</div>';
+}
+
+// ---------- 04o: sleep between two days (design 02o) ----------
+const sleepCfg = () => TBSleep.cfg((k, d) => TBData.setting(k, d));
+const nextWake = d => day(PL.addDays(d, 1)).wake;
+function setNextWake(v) {   // tomorrow's wake-up = tomorrow's day start (same value)
+  const n = PL.addDays(cur, 1); ensureDay(n);
+  days[n].wake = ((Math.round(v) % 1440) + 1440) % 1440; meta[n].edited = true; render();
+}
+function awakeLine(p) {
+  const c = sleepCfg(), aw = p.bed - p.wake;
+  return aw > c.after * 60 ? `<div class="warnline">Awake ${fmtD(aw)}: over the ${c.after} h after which the app suggests sleep. Shown, not blocked.</div>`
+    : `<div class="small muted" style="margin:2px 0 6px 34px">Awake ${fmtD(aw)}. Wake-up and bedtime move on their own.</div>`;
+}
+// kind 'last' = previous bedtime → this day's wake-up (top of the day) · 'tonight' = this bedtime → tomorrow's wake-up (end of the day, editable)
+function nightBox(kind, d) {
+  const c = sleepCfg(), prev = PL.addDays(d, -1), next = PL.addDays(d, 1);
+  const bed = kind === 'last' ? day(prev).bed : day(d).bed, wake = kind === 'last' ? day(d).wake : nextWake(d);
+  const len = TBSleep.nightLen(bed, wake), chk = TBSleep.rangeCheck(c, len), pc = m => Math.max(0, Math.min(100, m / 720 * 100));
+  const bar = `<div class="sbar" role="img" aria-label="Sleep ${fmtD(len)}, range ${TBSleep.hrs(c.min)} to ${TBSleep.hrs(c.max)}"><span class="rng" style="left:${pc(c.min * 60)}%;width:${pc(c.max * 60) - pc(c.min * 60)}%"></span><span class="fill${chk ? ' out' : ''}" style="width:${pc(len)}%"></span></div>
+    <div class="scale"><span>0 h</span><span>range ${TBSleep.hrs(c.min)}–${TBSleep.hrs(c.max)}</span><span>12 h</span></div>`;
+  const warn = chk ? `<div class="warnline">${chk === 'short' ? 'Short night' : 'Long night'}: ${fmtD(len)}, outside your sleep range (${TBSleep.hrs(c.min)}–${TBSleep.hrs(c.max)}). Shown, not blocked.</div>` : '';
+  if (kind === 'last') return `<div class="night"><div class="nrow"><b>☾ Last night</b><span class="small muted">${dname(prev)} bedtime ${fmtT(bed)} → wake-up ${fmtT(wake)} · sleep <b>${fmtD(len)}</b></span></div>${bar}${warn}</div>`;
+  return `<div class="night"><div class="nrow"><b>☾ Tonight</b><span class="small muted">bedtime ${fmtT(bed)} → sleep <b>${fmtD(len)}</b></span></div>
+    <div class="nrow" style="margin-top:6px"><span class="small"><b>Wake-up ${dname(next)}</b><br><span class="muted">= the start of ${dname(next)}</span></span>
+    <span class="stepper"><button type="button" data-nwake="-5" aria-label="5 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="5" data-tset="nwake" data-t24 value="${fmtT(wake)}" aria-label="Wake-up ${dname(next)}, type it"><button type="button" data-nwake="5" aria-label="5 min later">+</button></span></div>${bar}${warn}</div>`;
 }
 
 // ---------- PLAN view ----------
@@ -673,10 +751,9 @@ function renderDay() {
 // shared block list: day plans and templates
 function renderBlocks(p, L, ctx) {
   const isTheme = ctx === 'tpl' && TPLS[selTpl].kind !== 'base';
-  const lk = ctx === 'tpl' ? tplLinked : meta[cur].linked !== false;
-  let h = `<div class="edge"><span class="ico" aria-hidden="true">☀</span><span class="txt"><b>Wake up</b><span class="small muted">${isTheme ? 'Taken from the day type (weekday / weekend) on the day itself.' : 'Before your first tap = unlogged (checkout asks).'}</span></span>
-    ${isTheme ? `<span class="muted small">${fmtT(p.wake)}</span>` : `<span class="stepper"><button type="button" data-wake="-15" aria-label="15 min earlier">−</button><span>${fmtT(p.wake)}</span><button type="button" data-wake="15" aria-label="15 min later">+</button></span>`}</div>
-    ${isTheme ? '' : `<button type="button" class="linkbtn${lk ? ' on' : ''}" data-link="1">${lk ? `🔗 linked: moving wake-up or bedtime moves both (awake ${fmtD(p.bed - p.wake)}, sleep ${fmtD(1440 - (p.bed - p.wake))})` : '⛓️‍💥 not linked: wake-up and bedtime move separately'}</button>`}`;
+  let h = (ctx === 'day' ? nightBox('last', cur) : '') + `<div class="edge"><span class="ico" aria-hidden="true">☀</span><span class="txt"><b>Wake up</b><span class="small muted">${isTheme ? 'Taken from the day type (weekday / weekend) on the day itself.' : 'Before your first tap = unlogged (checkout asks).'}</span></span>
+    ${isTheme ? `<span class="muted small">${fmtT(p.wake)}</span>` : `<span class="stepper"><button type="button" data-wake="-5" aria-label="5 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="8" data-tset="wake" data-t24 value="${fmtT(p.wake)}" aria-label="Wake-up time, type it"><button type="button" data-wake="5" aria-label="5 min later">+</button></span>`}</div>
+    ${ctx === 'day' ? awakeLine(p) : ''}`;
   L.segs.forEach(r => {
     if (r.gap != null) { h += `<div class="gaprow">${fmtT(r.at)}–${fmtT(r.at + r.gap)} · ${fmtD(r.gap)} ${isTheme && r.tail ? 'left over → becomes Self Care on the day' : 'unplanned'}</div>`; return; }
     const x = p.blocks[r.i], on = sel === r.i;
@@ -684,19 +761,28 @@ function renderBlocks(p, L, ctx) {
     const tags = (x.isNew ? '<span class="tag new">new</span>' : '') + (x.cal ? '<span class="tag cal">calendar</span>' : '') + (x.pin != null && !x.cal ? '<span class="tag pin">fixed time</span>' : '') + (x.focus ? '<span class="tag focus">focus</span>' : '') + (x.ess ? '<span class="tag ess">always-do</span>' : '') + (x.fill ? '<span class="tag ess">leftover</span>' : '')
       + (rep ? `<span class="tag chg">repeats ${rep === 'week' ? 'weekly' : rep === 'other' ? 'every other week' : 'every ' + x.repeat.n + ' ' + x.repeat.u}</span>` : '') + (x.repOf ? `<span class="tag chg">repeat from ${dname(x.repOf)}</span>` : '');
     const handle = x.pin != null ? `<span class="drag fixed" title="fixed: order cannot change" aria-label="fixed">📌</span>` : `<button type="button" class="drag" data-drag="${r.i}" aria-label="drag to reorder ${btitle(x)}" title="drag to reorder">⠿</button>`;
-    h += `<div class="blk${on ? ' sel' : ''}${r.conflict ? ' bad' : ''}${x.cal ? ' calb' : ''}" data-bi="${r.i}"${x.pin == null ? ' data-flex="1"' : ''}><div class="row">${handle}
+    h += `<div class="blk${on ? ' sel' : ''}${r.conflict ? ' bad' : ''}${x.cal ? ' calb' : ''}" data-bi="${r.i}"${x.pin == null ? ' data-flex="1"' : ''}><div class="row">${handle}${r.part === 1 ? `<button type="button" class="ins${insAt && insAt.i === r.i ? ' on' : ''}" data-ins="${r.i}" aria-label="add an activity before or after ${btitle(x)}" title="add an activity before or after this one">＋</button>` : '<span class="ins sp"></span>'}
       <button class="main" type="button" data-sel="${r.i}">${art(x.k, 'sm')}<span class="txt"><b>${btitle(x)}${r.parts > 1 ? ` <span class="muted" style="font-weight:600">(part ${r.part}/${r.parts})</span>` : ''}</b>
         <span class="small muted">${fmtT(r.start)}–${fmtT(r.end)}</span>${tags}</span></button>
       ${x.cal ? `<span class="lock">${fmtD(x.dur)}</span>` : r.part > 1 ? `<span class="small muted">${fmtD(r.dur)}</span>`
-        : `<span class="stepper"><button type="button" data-dur="${r.i}:-15" aria-label="15 min shorter">−</button><span>${fmtD(x.dur)}</span><button type="button" data-dur="${r.i}:15" aria-label="15 min longer">+</button></span>`}
+        : `<span class="stepper"><button type="button" data-dur="${r.i}:-5" aria-label="5 min shorter">−</button><input class="tin" type="text" inputmode="numeric" maxlength="8" data-tset="dur:${r.i}" value="${fmtD(x.dur)}" aria-label="Length, type it (e.g. 1:30 or 45)"><button type="button" data-dur="${r.i}:5" aria-label="5 min longer">+</button></span>`}
       ${zeroBlk === x && r.part === 1 ? `<div class="delover" role="alertdialog" aria-label="Delete ${btitle(x)}?"><span class="q"><b>0 min</b> · delete ${btitle(x)}?</span><button type="button" class="btn danger" data-delok="${r.i}">Delete</button><button type="button" class="btn" data-delkeep="1">Keep ${fmtD(x.dur)}</button></div>` : ''}
-    </div>${r.conflict ? `<div class="warnline">Overlaps the block before by ${fmtD(r.conflict)}. Shown, not blocked.</div>` : ''}${on && r.part === r.parts ? editor(x, r, ctx) : ''}</div>`;
+    </div>${insAt && insAt.i === r.i && r.part === r.parts ? insPanel(x) : ''}${r.conflict ? `<div class="warnline">Overlaps the block before by ${fmtD(r.conflict)}. Shown, not blocked.</div>` : ''}${on && r.part === r.parts ? editor(x, r, ctx) : ''}</div>`;
   });
   h += `<div class="addrow">${adding ? `<div class="small muted" style="margin-bottom:6px">Add which tile? (goes before bedtime)</div><div class="grid8">${ALL8.map(k => `<button type="button" class="tile" data-add="${k}">${art(k)}<span class="title">${esc(TITLE[k])}</span></button>`).join('')}</div>
     <div class="nextrow"><button type="button" class="textlink" data-addtoggle="1">cancel</button></div>` : `<button type="button" class="btn" data-addtoggle="1">+ Add activity</button>`}</div>`;
   h += `<div class="edge"><span class="ico" aria-hidden="true">☾</span><span class="txt"><b>Planned bedtime</b><span class="small muted">${isTheme ? 'Taken from the day type on the day itself.' : 'A timer still running after this = "after bedtime" (checkout asks).'}</span></span>
-    ${isTheme ? `<span class="muted small">${fmtT(p.bed)}</span>` : `<span class="stepper"><button type="button" data-bed="-15" aria-label="15 min earlier">−</button><span>${fmtT(p.bed)}</span><button type="button" data-bed="15" aria-label="15 min later">+</button></span>`}</div>`;
+    ${isTheme ? `<span class="muted small">${fmtT(p.bed)}</span>` : `<span class="stepper"><button type="button" data-bed="-5" aria-label="5 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="8" data-tset="bed" data-t24 value="${fmtT(p.bed)}" aria-label="Bedtime, type it"><button type="button" data-bed="5" aria-label="5 min later">+</button></span>`}</div>`;
+  if (ctx === 'day') h += nightBox('tonight', cur);
   return h;
+}
+// 04m (row 10): "＋" on a block = add a new activity right before or after it
+let insAt = null;   // { i, pos: 'before' | 'after' }
+function insPanel(x) {
+  const nm = btitle(x);
+  return `<div class="inspanel"><div class="chips"><span class="small"><b>Add a new activity</b></span><button type="button" class="chip${insAt.pos === 'before' ? ' on' : ''}" data-inspos="before">before ${nm}</button><button type="button" class="chip${insAt.pos === 'after' ? ' on' : ''}" data-inspos="after">after ${nm}</button></div>
+    <div class="grid8">${ALL8.map(k => `<button type="button" class="tile" data-insk="${k}">${art(k)}<span class="title">${esc(TITLE[k])}</span></button>`).join('')}</div>
+    <div class="nextrow" style="justify-content:flex-start"><button type="button" class="textlink" data-ins="${insAt.i}">cancel</button></div></div>`;
 }
 function repRow(x) {   // v9: how often this block comes back (matches the Yes-check screen, 08); stored as block.repeat
   const m = PL.repMode(x.repeat), n = x.repeat ? x.repeat.n : 3, u = x.repeat ? x.repeat.u : 'weeks';
@@ -708,7 +794,9 @@ function repRow(x) {   // v9: how often this block comes back (matches the Yes-c
 function editor(x, r, ctx) {
   if (x.cal) {
     return `<div class="editor"><div class="rule" style="margin-top:0">From your calendar. <b>Fixed start ${fmtT(x.pin)}, planned length ${fmtD(x.dur)}</b>, always.</div>
-      <div class="small muted" style="margin-top:6px">Changing or approving calendar dates comes later.</div>
+      <div class="sec">Tile${x.isNew ? ' <span class="tag new">new: pick a tile to approve it</span>' : ''}</div>
+      <div class="grid8">${ALL8.map(k => `<button type="button" class="tile${!x.isNew && k === x.k ? ' on' : ''}" data-calk="${k}" data-calid="${esc(x.calId || '')}">${art(k)}<span class="title">${esc(TITLE[k])}</span></button>`).join('')}</div>
+      <div class="small muted" style="margin-top:6px">Time and length come from your calendar: change them there, then "Sync now" (Month).</div>
       <div class="nextrow" style="justify-content:flex-start;margin-top:6px"><button type="button" class="textlink" data-sel="${r.i}">done</button></div></div>`;
   }
   const subs = SUBS[x.k] || [];
@@ -719,7 +807,7 @@ function editor(x, r, ctx) {
     <div class="chips"><button type="button" class="chip${!x.d ? ' on' : ''}" data-setd="">none</button>${subs.map(s => `<button type="button" class="chip${(x.sub ? x.sub === s.id : x.d === s.name) ? ' on' : ''}" data-setd="${s.id}">${esc(s.name)}</button>`).join('')}</div>
     <div class="sec">Timing</div>
     <div class="chips"><button type="button" class="chip${x.pin == null ? ' on' : ''}" data-pin="0">flexible (order can change)</button><button type="button" class="chip${x.pin != null ? ' on' : ''}" data-pin="1">fixed time (order locked)</button>
-      ${x.pin != null ? `<span class="stepper"><button type="button" data-pinm="-15" aria-label="15 min earlier">−</button><span>${fmtT(x.pin)}</span><button type="button" data-pinm="15" aria-label="15 min later">+</button></span>` : ''}</div>
+      ${x.pin != null ? `<span class="stepper"><button type="button" data-pinm="-5" aria-label="5 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="8" data-tset="pin" data-t24 value="${fmtT(x.pin)}" aria-label="Fixed start time, type it"><button type="button" data-pinm="5" aria-label="5 min later">+</button></span>` : ''}</div>
     ${x.pin != null && ctx === 'day' ? `<div class="small muted" style="margin-top:6px">Adding it to your calendar comes later.</div>` : ''}
     ${ctx === 'tpl' && TPLS[selTpl].kind === 'theme' ? `<div class="chips" style="margin-top:6px"><button type="button" class="chip${x.focus ? ' on' : ''}" data-focus="1">counts as this theme's focus</button></div>` : ''}
     ${ctx === 'day' && !x.repOf ? repRow(x) : ''}${x.repOf ? `<div class="small muted" style="margin-top:8px">Repeats from ${dname(x.repOf)}: change how often it comes back on that day.</div>` : ''}
@@ -808,7 +896,7 @@ function applySlide(k, val) { dragged = k; touchedT.add(k); const dl = PL.scaleT
 // ---------- MONTH ----------
 function renderMonth() {
   const MD = PL.monthOf(selDay); MD.forEach(ensureDay);
-  let h = `<div class="syncbar"><button type="button" class="btn" data-mshift="-1" aria-label="previous month">‹</button><b>${MONL[+selDay.slice(5, 7) - 1]} ${selDay.slice(0, 4)}</b><button type="button" class="btn" data-mshift="1" aria-label="next month">›</button><span class="small muted" style="width:100%">Calendar import comes later.</span></div>`;
+  let h = `<div class="syncbar"><button type="button" class="btn" data-mshift="-1" aria-label="previous month">‹</button><b>${MONL[+selDay.slice(5, 7) - 1]} ${selDay.slice(0, 4)}</b><button type="button" class="btn" data-mshift="1" aria-label="next month">›</button>${selDay !== TODAY ? `<button type="button" class="btn" data-mtoday="1">Today</button>` : ''}<button type="button" class="btn" data-calnow="1">Sync now</button><span class="small muted" style="width:100%" id="calLine">${esc(calLine())}</span></div>`;
   h += `<div class="cal">${DAYN.map((n, j) => `<span class="h${j >= 5 ? ' we' : ''}">${n}</span>`).join('')}${'<span></span>'.repeat(wdOf(MD[0]))}`;
   MD.forEach(d => {
     const lab = dayLabel(d), themed = meta[d].theme || (meta[d].base === 'work' && isWE(d)), ev = days[d].blocks.filter(x => x.cal).length;
@@ -899,10 +987,11 @@ document.addEventListener('click', ev => {
   }
   if ((e = q('[data-budgetmore]'))) { budgetOpen = !budgetOpen; render(); return; }
   if ((e = q('[data-gotap]'))) { leaveTo('tap'); return; }
-  if ((e = q('[data-tab]'))) { tab = e.dataset.tab; sel = -1; adding = false; if (tab === 'month') selDay = cur; render(); return; }
+  if ((e = q('[data-tab]'))) { tab = e.dataset.tab; sel = -1; adding = false; insAt = null; if (tab === 'month') selDay = TODAY; render(); return; }   // 04m (row 9): Month opens on today
   if ((e = q('[data-shift]'))) { cur = PL.addDays(cur, +e.dataset.shift); sel = -1; render(); return; }
+  if ((e = q('[data-mtoday]'))) { selDay = TODAY; render(); return; }
   if ((e = q('[data-mshift]'))) { selDay = PL.addMonths(selDay, +e.dataset.mshift); render(); return; }
-  if ((e = q('[data-day]'))) { cur = e.dataset.day; sel = -1; render(); return; }
+  if ((e = q('[data-day]'))) { cur = e.dataset.day; sel = -1; insAt = null; render(); return; }
   if ((e = q('[data-openday]')) || (e = q('[data-planday]'))) { const fromBar = !!e.closest('.draftbar'); cur = e.dataset.openday || e.dataset.planday; tab = 'day'; sel = -1; render(); if (fromBar) window.scrollTo(0, 0); return; }   // the bar sits at the page end: show that day from the top
   if ((e = q('[data-tomonth]'))) { selDay = e.dataset.tomonth; tab = 'month'; render(); return; }
   // month
@@ -914,7 +1003,7 @@ document.addEventListener('click', ev => {
     meta[selDay].focusMin = Math.max(30, sum + +e.dataset.mfocus); meta[selDay].edited = false; rebuild(selDay); render(); return;
   }
   // templates
-  if ((e = q('[data-tpl]'))) { selTpl = e.dataset.tpl; sel = -1; adding = false; render(); return; }
+  if ((e = q('[data-tpl]'))) { selTpl = e.dataset.tpl; sel = -1; adding = false; insAt = null; render(); return; }
   if ((e = q('[data-newtpl]'))) {
     const id = 'tpl_' + TBData.uid(), em = TPLS.empty;
     TPLS[id] = { id, kind: 'theme', name: 'New theme', color: PALETTE[themeIds().length % PALETTE.length], icon: 'a02', keepWork: false, wake: em ? em.wake : 420, bed: em ? em.bed : 1350, blocks: em ? cp(em.blocks) : ESS() };
@@ -931,18 +1020,20 @@ document.addEventListener('click', ev => {
     else { const [t, id] = v.split(':'); if (t === 'b') { m.base = id; m.theme = null; } else m.theme = id; m.edited = false; m.focusMin = null; rebuild(cur); }
     fromSel[cur] = v; sel = -1; render(); return;
   }
-  if ((e = q('[data-wake]'))) { const v = +e.dataset.wake, lk = tab === 'templates' ? tplLinked : meta[cur].linked !== false; p.wake += v; if (lk) p.bed += v; touched(); render(); return; }
-  if ((e = q('[data-bed]'))) { const v = +e.dataset.bed, lk = tab === 'templates' ? tplLinked : meta[cur].linked !== false; p.bed += v; if (lk) p.wake += v; touched(); render(); return; }
-  if ((e = q('[data-link]'))) { if (tab === 'templates') tplLinked = !tplLinked; else meta[cur].linked = meta[cur].linked === false; render(); return; }
+  if ((e = q('[data-wake]'))) { p.wake += +e.dataset.wake; touched(); render(); return; }   // 04o: wake-up and bedtime move on their own
+  if ((e = q('[data-bed]'))) { p.bed += +e.dataset.bed; touched(); render(); return; }
+  if ((e = q('[data-nwake]'))) { setNextWake(nextWake(cur) + +e.dataset.nwake); return; }   // 04o: tomorrow's wake-up from today's "Tonight" box
+  if ((e = q('[data-calnow]'))) { calNow(e); return; }
+  if ((e = q('[data-calk]'))) { calSetK(e.dataset.calid, e.dataset.calk); render(); toast('Calendar date approved.'); return; }
   if ((e = q('[data-plandone]'))) { const n = planDone(); render(); miniStamp('Plan saved', n ? `${n} day${n > 1 ? 's' : ''} saved` : 'templates saved'); return; }
   if ((e = q('[data-undodone]'))) { if (undoLastDone()) { sel = -1; render(); toast('Last Plan done undone.'); } return; }
   if ((e = q('[data-undoall]'))) { revert(); sel = -1; render(); toast('All changes since the last Plan done are undone.'); return; }
   if ((e = q('[data-resetdef]'))) { Object.keys(days).forEach(d => { meta[d].edited = false; meta[d].focusMin = null; rebuild(d); }); sel = -1; render(); toast('Back to the template defaults (themes kept). Not saved yet: press Plan done, or Undo changes.'); return; }
   if ((e = q('[data-autofix]'))) { autoFix(); toast('Auto-fix done (not saved yet): the rest was spread over the tiles you did not touch. Check the month goals.'); render(); return; }
   if ((e = q('[data-dur]'))) { const [i, d] = e.dataset.dur.split(':').map(Number);
-    if (d < 0 && p.blocks[i].dur + d < 15) { zeroBlk = p.blocks[i]; render(); return; }   // v8: would hit 0 → ask "Delete?"
-    p.blocks[i].dur = Math.max(15, p.blocks[i].dur + d); touched(); render(); return; }
-  if ((e = q('[data-sel]'))) { const i = +e.dataset.sel; sel = sel === i ? -1 : i; adding = false; render(); return; }
+    if (d < 0 && p.blocks[i].dur + d < PL.STEP) { zeroBlk = p.blocks[i]; render(); return; }   // v8: would hit 0 → ask "Delete?"
+    p.blocks[i].dur = Math.max(PL.STEP, p.blocks[i].dur + d); touched(); render(); return; }
+  if ((e = q('[data-sel]'))) { const i = +e.dataset.sel; sel = sel === i ? -1 : i; adding = false; insAt = null; render(); return; }
   if ((e = q('[data-setk]'))) { p.blocks[sel].k = e.dataset.setk; p.blocks[sel].d = null; p.blocks[sel].sub = null; touched(); render(); return; }
   if ((e = q('[data-rep]'))) { const x = p.blocks[sel], r = PL.repFromMode(e.dataset.rep, x.repeat); if (r) x.repeat = r; else delete x.repeat; touched(); render(); return; }
   if ((e = q('[data-repn]'))) { const x = p.blocks[sel]; x.repeat = Object.assign({ n: 3, u: 'weeks' }, x.repeat); x.repeat.n = Math.max(1, x.repeat.n + +e.dataset.repn); touched(); render(); return; }
@@ -950,7 +1041,7 @@ document.addEventListener('click', ev => {
   if ((e = q('[data-setd]'))) { const x = p.blocks[sel], id = e.dataset.setd; x.sub = id || null; x.d = id ? (SUBNAME[id] || null) : null; touched(); render(); return; }
   if ((e = q('[data-pin]'))) {
     const x = p.blocks[sel];
-    if (e.dataset.pin === '1' && x.pin == null) { const r = layoutDay(p).segs.find(s => s.i === sel); x.pin = Math.round(r.start / 15) * 15; }
+    if (e.dataset.pin === '1' && x.pin == null) { const r = layoutDay(p).segs.find(s => s.i === sel); x.pin = Math.round(r.start / PL.STEP) * PL.STEP; }
     if (e.dataset.pin === '0') x.pin = null; touched(); render(); return;
   }
   if ((e = q('[data-pinm]'))) { p.blocks[sel].pin += +e.dataset.pinm; touched(); render(); return; }
@@ -959,7 +1050,10 @@ document.addEventListener('click', ev => {
     [p.blocks[sel], p.blocks[j]] = [p.blocks[j], p.blocks[sel]]; sel = j; touched(); render(); return;
   }
   if ((e = q('[data-del]'))) { delBlock(p, sel); return; }
-  if ((e = q('[data-addtoggle]'))) { adding = !adding; sel = -1; render(); return; }
+  if ((e = q('[data-ins]'))) { const i = +e.dataset.ins; insAt = insAt && insAt.i === i ? null : { i, pos: 'after' }; sel = -1; adding = false; render(); return; }
+  if ((e = q('[data-inspos]'))) { if (insAt) insAt.pos = e.dataset.inspos; render(); return; }
+  if ((e = q('[data-insk]'))) { if (!insAt) return; const at = PL.insertBlock(p.blocks, insAt.i, insAt.pos, b(e.dataset.insk, null, 60)); insAt = null; sel = at; touched(); render(); toast(TITLE[p.blocks[at].k] + ' added (1 h, not saved yet). Change its length below.'); return; }
+  if ((e = q('[data-addtoggle]'))) { adding = !adding; sel = -1; insAt = null; render(); return; }
   if ((e = q('[data-add]'))) { p.blocks.push(b(e.dataset.add, null, 60)); adding = false; sel = p.blocks.length - 1; touched(); render(); return; }
   if ((e = q('[data-ready]'))) {
     const d = cur; flow = null; planDone([d]); render(); sheetReady(d);
@@ -1006,7 +1100,22 @@ document.addEventListener('change', ev => {
   const s = ev.target.closest('[data-slide]');
   if (s) { applySlide(s.dataset.slide, +s.value); return; }
   if (ev.target.id === 'tplName') render();
+  const ti = ev.target.closest('[data-tset]');
+  if (ti) { setTyped(ti.dataset.tset, ti.value); return; }
 });
+// 04m (row 12): type exact times / lengths (rounded to 5 min). A wrong entry puts the old value back.
+function setTyped(key, val) {
+  const p = target(); if (!p) return;
+  let v = null;
+  if (key === 'nwake') { v = PL.parseClock(val); if (v != null) { setNextWake(v >= 1440 ? v - 1440 : v); return; } toast('Could not read that. Type e.g. 7:30.'); render(); return; }   // 04o
+  if (key === 'wake') { v = PL.parseClock(val); if (v != null) { if (v >= 1440) v -= 1440; p.wake = v; } }   // 04o: not linked any more
+  else if (key === 'bed') { v = PL.parseClock(val, p.wake); if (v != null) p.bed = v; }
+  else if (key === 'pin') { v = PL.parseClock(val, p.wake); if (v != null && p.blocks[sel]) p.blocks[sel].pin = v; else v = null; }
+  else if (key.startsWith('dur:')) { const i = +key.slice(4); v = PL.parseDur(val); if (v != null && p.blocks[i]) p.blocks[i].dur = v; else v = null; }
+  if (v == null) toast('Could not read that. Type e.g. 7:30 for a time, or 1:30 / 45 for a length.');
+  else touched();
+  render();
+}
 
 // ---------- start ----------
 function applyHash() {   // #today / #tomorrow = plan-ahead flow (Start from + Plan ready) · #day=YYYY-MM-DD · #week · #month · #templates
@@ -1037,6 +1146,7 @@ TBData.onChange(where => {
   loadStatic(); readUndo();
   base.tpls = tplsFromRecords();
   Object.keys(base.days).forEach(d => { const x = baseDay(d); base.meta[d] = x.meta; base.days[d] = x.plan; });
+  calRefresh();   // 05b: new calendar dates also reach the draft days
   render();
 });
 // for the app frame (04h): ask before leaving with unsaved changes
