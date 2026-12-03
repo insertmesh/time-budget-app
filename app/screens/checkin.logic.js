@@ -32,7 +32,9 @@
 
   // ---------- plan ----------
   // Day plan: the `day` record (id = date) if it has blocks, else template `weekend` (Sat/Sun) or `work`. Wake/bed: day → template → settings (D12).
-  function planFor(date, dayRec, templates, settings = {}) {
+  // 04r: planOf (optional) = the Plans engine's day (TBPlansLogic.planCache) → the same "planned" as Plans and the tap screen.
+  function planFor(date, dayRec, templates, settings = {}, planOf = null) {
+    if (planOf) { const e = planOf(date); if (e) return { src: 'engine', wake: e.wake, bed: e.bed, blocks: e.blocks }; }
     const wakeS = hmMin(settings.wake || '07:00'), bedS = hmMin(settings.bed || '22:30');
     if (dayRec && Array.isArray(dayRec.blocks)) return { src: 'day', wake: dayRec.wake ?? wakeS, bed: dayRec.bed ?? bedS, blocks: dayRec.blocks };
     const wd = weekday(date), tid = wd === 0 || wd === 6 ? 'weekend' : 'work';
@@ -81,11 +83,11 @@
   const opt = (label, val, fx) => ({ label, val, fx: fx || null });
 
   /* buildRows(o) → rows. o = { entries, date, kind ('evening'|'morning'), from, to, now, plan, untap ('A'|'B'|'C'), gap (min), gapto ('next'|'prev'),
-       subs: [{id, cat, name}], cap: Set of subcategory ids whose goal is a cap ("want less"), names }
+       subs: [{id, cat, name}], names }   (04q7: o.cap is gone: no "want less" goals since 02q Musts / Needs / Wants)
      row = { key, type, from, to, min, cat, sub, title, sub2 (small text), auto, val, pts, q, opts:[{label,val,fx}], entry, entries, hidden } */
   function buildRows(o) {
     const names = o.names || NAMES, now = o.now, from = o.from, to = o.to;
-    const subs = o.subs || [], cap = o.cap || new Set();
+    const subs = o.subs || [];
     const slots = planSlots(o.date, o.plan);
     const wakeMs = o.plan ? atMin(o.date, o.plan.wake) : from, bedMs = o.plan ? atMin(o.date, o.plan.bed) : to;
     const all = (o.entries || []).filter(e => e.start < to && endOf(e, now) > from).sort((a, b) => a.start - b.start);
@@ -125,7 +127,6 @@
       else if (e.edited) why = 'changed by you';
       else if (inPlan) why = 'planned, kept';
       const g = e.tap || e.id, total = groupMin[g];
-      if (e.src !== 'forgot' && sid && cap.has(sid) && plannedMin && lastOfGroup[g] === e && e.end != null && total < plannedMin - 5) { val = 2; why = 'unwanted reduced'; }
       const carried = o.kind === 'morning' && e.start < from;   // still running at last night's checkout: earned its point there
       const autopilot = e.src === 'auto' && !!e.autoFrom && !e.edited;                // 04k: its times can be changed here
       rows.push(Object.assign(base, { key: 'e:' + e.id, type: 'tap', title: nameOf(cat, sname, names), sub2: carried ? why + ', continued' : why, val, pts: carried ? 0 : val >= 2 ? 2 : 1, autopilot }));
@@ -144,7 +145,7 @@
         const extra = total - plannedMin;
         rows.push({ key: 'o:' + g, type: 'over', from: Math.max(s, en - extra * MIN), to: en, min: extra, cat, sub: sname, entry: e.id, auto: false, val: 0, pts: 0,
           title: 'Overtime · ' + nameOf(cat, sname, names), q: `Planned ${fmtMin(plannedMin)}, ran ${fmtMin(total)}. What were the extra ${fmtMin(extra)} mostly?`,
-          opts: [opt((sname || names[cat]) + ' (worth it)', cap.has(sid) ? 0 : 1), opt('Forgot to tap the switch', 0), opt("Couldn't stop", -1), opt('Stuck', -1)] });
+          opts: [opt((sname || names[cat]) + ' (worth it)', 1), opt('Forgot to tap the switch', 0), opt("Couldn't stop", -1), opt('Stuck', -1)] });
       }
     });
 

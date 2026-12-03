@@ -8,6 +8,7 @@
 <script src="../data/sleep.js"></script>
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
+<script src="../data/plan_engine.js"></script>   <!-- 04q6: plan setting defaults (TBPlanEngine.SETTINGS); precached by sw.js -->
 <script src="settings.logic.js"></script>
 <script src="../haptics.js"></script>   <!-- 04l: vibration test -->
 <script src="../sync/google.js"></script>            <!-- 05b: calendar sync (same Google sign-in as Drive) -->
@@ -109,6 +110,10 @@ button { cursor: pointer; }
 .stpv button { border: 0; background: none; font: inherit; font-weight: 700; padding: 4px 10px; color: var(--ink); cursor: pointer; }
 .stpv b { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; }
 input[data-t24] { width: 5em; text-align: center; font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; background: var(--surface); }
+.ctl.wk { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }   /* 04q6: work hours */
+.len { display: inline-flex; align-items: center; gap: 4px; }
+input[data-len] { width: 2.6em; text-align: center; font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 4px 6px; background: var(--surface); }
+.hint.warn { color: #B4561E; }
 select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; background: var(--surface); }
 
 /* tile preview (felt Chill tile from ../v6/assets) */
@@ -205,7 +210,7 @@ body { padding: 0; }
     <button type="button" data-to="s-day">Day &amp; sleep</button>
     <button type="button" data-to="s-alarm">Alarms</button>
     <button type="button" data-to="s-plans">Plans</button>
-    <button type="button" data-to="s-cats">Categories</button>
+    <button type="button" data-to="s-cats">Body care</button>
     <button type="button" data-to="s-check">Checkout &amp; rewards</button>
     <button type="button" data-to="s-data">Data &amp; calendar</button>
   </nav>
@@ -365,14 +370,47 @@ body { padding: 0; }
     <!-- ============ PLANS ============ -->
     <div class="sec" id="s-plans"><h2>Plans</h2><button class="textlink small" type="button" data-reset="plans">reset section</button></div>
     <div class="card">
-      <div class="row" data-key="autofix">
-        <div class="top"><span class="name">Week Auto-fix steps<span class="dot"></span></span></div>
-        <div class="hint">How big each + / − step is in the week view. "Auto" = 1 h → 30 → 15 → 5 min as the imbalance gets smaller.</div>
-        <div class="ctl"><span class="seg" data-seg="autofix"><button type="button" data-v="auto">Auto</button><button type="button" data-v="15">15 min</button><button type="button" data-v="30">30 min</button><button type="button" data-v="60">1 h</button></span></div>
+      <!-- 04q6 (2026-12-03, 02q rule 18): plan settings the engine reads (TBPlanEngine.SETTINGS keys). Week Auto-fix steps retired (rule 1). -->
+      <div class="row" data-key="workhours">
+        <div class="top"><span class="name">Work hours<span class="dot"></span></span></div>
+        <div class="hint">Work is a locked part of every workday: at least this long, placed inside the usual range. One day can leave the range (move it in Days).</div>
+        <div class="ctl wk">
+          <span class="small"><b>At least</b></span>
+          <span class="len"><input type="text" inputmode="numeric" maxlength="2" data-len="workmin" data-part="h" aria-label="Work minimum, hours"> h <input type="text" inputmode="numeric" maxlength="2" data-len="workmin" data-part="m" aria-label="Work minimum, minutes"> min</span>
+          <span class="small">a workday</span>
+        </div>
+        <div class="ctl wk">
+          <span class="small"><b>Usually between</b></span>
+          <input type="text" inputmode="numeric" maxlength="5" data-t24 data-mtime="workfrom" aria-label="Usual work start"> and
+          <input type="text" inputmode="numeric" maxlength="5" data-t24 data-mtime="workto" aria-label="Usual work end">
+        </div>
+        <div class="hint warn" id="workWarn" hidden></div>
+      </div>
+      <div class="row" data-key="numbers">
+        <div class="top"><span class="name">Show numbers<span class="dot"></span></span><button class="sw" type="button" role="switch" data-sw="numbers" aria-label="Show numbers"></button></div>
+        <div class="hint">Hours and minutes on the Plans pages. Off = bars and sliders only.</div>
+      </div>
+      <div class="row" data-key="slider">
+        <div class="top"><span class="name">Activity sliders<span class="dot"></span></span></div>
+        <div class="hint">When you raise one activity inside a tile, the time comes from … (also switchable at the top of an open tile). Lowering always sends time to Unplanned. 🔒 activities never give.</div>
+        <div class="opts" data-opts="slider">
+          <button class="opt" type="button" data-v="low"><span class="t"><span class="radio"></span>Lowest first</span><span class="d">The lowest activity in the tile gives first.</span></button>
+          <button class="opt" type="button" data-v="equal"><span class="t"><span class="radio"></span>All equally</span><span class="d">The other activities each give the same amount.</span></button>
+          <button class="opt" type="button" data-v="off"><span class="t"><span class="radio"></span>Off</span><span class="d">Nothing gives: the tile's goal goes up instead.</span></button>
+        </div>
+      </div>
+      <div class="row" data-key="autofill">
+        <div class="top"><span class="name">Autofill days<span class="dot"></span></span><button class="sw" type="button" role="switch" data-sw="autofill" aria-label="Autofill days"></button></div>
+        <div class="hint" id="autofillHint"></div>
+      </div>
+      <div class="row" data-key="planday">
+        <div class="top"><span class="name">Plan-week day<span class="dot"></span></span></div>
+        <div class="hint">On this day Plans → Goals asks you to plan the week ("Something came up" → Unplanned time: Suggest, then Accept). You can do it any other day too.</div>
+        <div class="ctl"><span class="seg" data-seg="planday"><button type="button" data-v="0">Mon</button><button type="button" data-v="1">Tue</button><button type="button" data-v="2">Wed</button><button type="button" data-v="3">Thu</button><button type="button" data-v="4">Fri</button><button type="button" data-v="5">Sat</button><button type="button" data-v="6">Sun</button></span></div>
       </div>
       <div class="row" data-key="chains">
         <div class="top"><span class="name">Suggestion chains<span class="dot"></span></span><button class="sw" type="button" role="switch" data-sw="chains" aria-label="Suggestion chains"></button></div>
-        <div class="hint">Chains like "Food (lunch) → Chores (dishes) → Chill (TV)" are offered as "next". Made on the Categories page, Chains tab.</div>
+        <div class="hint">Chains like "Food (lunch) → Chores (dishes) → Self Care (TV)" are offered as "next". Made in Plans → Templates.</div>
         <div class="sub" id="chainsSub">
           <div class="small"><b>Suggest chains</b></div>
           <div class="opts" data-opts="chainwhen">
@@ -385,19 +423,20 @@ body { padding: 0; }
     </div>
 
     <!-- ============ CATEGORIES ============ -->
-    <div class="sec" id="s-cats"><h2>Categories</h2><button class="textlink small" type="button" data-reset="cats">reset section</button></div>
+    <!-- 04q6: was "Categories" with the old Self-care-thoroughness title. The setting is about Body care (Chores → Body care), not the Self Care tile; key stays `selfcare`. -->
+    <div class="sec" id="s-cats"><h2>Body care</h2><button class="textlink small" type="button" data-reset="cats">reset section</button></div>
     <div class="card">
       <div class="row" data-key="selfcare">
-        <div class="top"><span class="name">Self care: how thorough?<span class="dot"></span></span></div>
-        <div class="hint">Hygiene, toilet time, calming down after a meltdown.</div>
+        <div class="top"><span class="name">Body care: log it?<span class="dot"></span></span></div>
+        <div class="hint">Hygiene, toilet, getting dressed = <b>Chores → Body care</b>. This is not the Self Care tile (Sofa, TV, Walk …): that tile always stays on the tap screen.</div>
         <div class="opts" data-opts="selfcare">
-          <button class="opt" type="button" data-v="log"><span class="t"><span class="radio"></span>Log it</span><span class="d">Self care gets tapped like any activity.</span></button>
-          <button class="opt" type="button" data-v="dontcare"><span class="t"><span class="radio"></span>Don't care</span><span class="d">Not tapped. Counted automatically in the short gaps between activities.</span></button>
+          <button class="opt" type="button" data-v="log"><span class="t"><span class="radio"></span>Log it</span><span class="d">Tap Chores → Body care like any activity.</span></button>
+          <button class="opt" type="button" data-v="dontcare"><span class="t"><span class="radio"></span>Don't care</span><span class="d">Not tapped. Short gaps between activities count as Chores → Body care.</span></button>
         </div>
         <div class="sub" id="selfcareSub">
           <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="small"><b>Toilet time as its own line</b><br><span class="muted">"an hour a day, a chore you HAVE to do"</span></span><button class="sw" type="button" role="switch" data-sw="toilet" aria-label="Toilet time as its own line"></button></div>
           <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="small"><b>Long baths count as</b></span>
-            <span class="seg" data-seg="bath"><button type="button" data-v="chores">Chores</button><button type="button" data-v="chill">Chill</button></span></div>
+            <span class="seg" data-seg="bath"><button type="button" data-v="chores">Chores</button><button type="button" data-v="chill">Self Care</button></span></div>
         </div>
       </div>
     </div>
@@ -492,7 +531,8 @@ const DEF = {
   ...TBSleep.DEF,                     // 04o: sleep_min '5', sleep_max '10', sleep_after '16', sleep_notyet '60'
   untap: 'C', gap: '10', gapto: 'next',
   forget: 'BC', forget_min: '10',     // 04k: when I forget to tap (BC = Ask me, A = Autopilot)
-  autofix: 'auto', chains: true, chainwhen: 'unplanned',
+  ...TBSettingsLogic.planDefaults(window.TBPlanEngine && TBPlanEngine.SETTINGS),   // 04q6: slider, autofill, numbers, planday, workmin, workfrom, workto (engine types)
+  chains: true, chainwhen: 'unplanned',
   selfcare: 'log', toilet: false, bath: 'chill',
   comments: true, sounds: false, snd_good: true, snd_neutral: true, snd_bad: false, pack: 'felt', theme: 'felt', plain: false,
   calsync: 'off', twoway: false,
@@ -524,14 +564,14 @@ $('alerts').innerHTML = ALERTS.map(([k, n, h]) => `<div class="row" data-key="${
 const SECTIONS = {
   tap: ['colour', 'idle', 'shadow', 'mintap', 'bar_suggest', 'bar_morning', 'bar_first', 'bar_bed'],
   day: ['wake', 'bed', 'daystart', 'planahead', 'sleep_min', 'sleep_max', 'sleep_after', 'sleep_notyet', 'untap', 'gap', 'gapto', 'forget', 'forget_min'],
-  plans: ['autofix', 'chains', 'chainwhen'],
+  plans: ['workmin', 'workfrom', 'workto', 'numbers', 'slider', 'autofill', 'planday', 'chains', 'chainwhen'],
   cats: ['selfcare', 'toilet', 'bath'],
   check: ['comments', 'sounds', 'snd_good', 'snd_neutral', 'snd_bad', 'pack', 'theme', 'plain'],
   data: ['calsync', 'twoway'],
   alarm: ['notif', 'al_day_on', 'al_day_type', 'al_check_on', 'al_check_type', 'al_check_t', 'al_next_on', 'al_next_type', 'al_next_lead', 'al_next_which', 'al_bed_on', 'al_bed_type', 'alarmsound', 'vibrate', 'vibpat', 'vibalways']
 };
 // which row (data-key) shows the gold dot for which values
-const ROWKEY = { sleep_min: 'sleeprange', sleep_max: 'sleeprange', gap: 'untap', gapto: 'untap', forget_min: 'forget', chainwhen: 'chains', toilet: 'selfcare', bath: 'selfcare', snd_good: 'sounds', snd_neutral: 'sounds', snd_bad: 'sounds', pack: 'sounds', twoway: 'calsync',
+const ROWKEY = { workmin: 'workhours', workfrom: 'workhours', workto: 'workhours', sleep_min: 'sleeprange', sleep_max: 'sleeprange', gap: 'untap', gapto: 'untap', forget_min: 'forget', chainwhen: 'chains', toilet: 'selfcare', bath: 'selfcare', snd_good: 'sounds', snd_neutral: 'sounds', snd_bad: 'sounds', pack: 'sounds', twoway: 'calsync',
   al_day_on: 'al_day', al_day_type: 'al_day', al_check_on: 'al_check', al_check_type: 'al_check', al_check_t: 'al_check',
   al_next_on: 'al_next', al_next_type: 'al_next', al_next_lead: 'al_next', al_next_which: 'al_next', al_bed_on: 'al_bed', al_bed_type: 'al_bed',
   vibpat: 'vibrate', vibalways: 'vibrate' };
@@ -540,7 +580,8 @@ let S = { ...DEF };
 // 04h: real values (type setting, id = key; DATA_MODEL §5). Saved on every change; synced by 04f.
 TBDefaults.ensure(TBData);
 let saved = {};
-function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(k, DEF[k]); if (k === 'forget' && S[k] !== 'A') S[k] = 'BC'; saved[k] = S[k]; }); }
+const SL = TBSettingsLogic;
+function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(k, DEF[k]); if (SL.PLAN_KEYS.includes(k)) S[k] = SL.coerce(k, S[k]); if (k === 'forget' && S[k] !== 'A') S[k] = 'BC'; saved[k] = S[k]; }); }
 // 04o fix: write a snapshot. Each setSetting can fire onChange → loadSettings(), which used to reset the other unsaved keys (two keys changed at once lost the second).
 function saveSettings() { const ch = Object.keys(DEF).filter(k => !eq(S[k], saved[k])).map(k => [k, S[k]]); ch.forEach(([k, v]) => { saved[k] = v; }); ch.forEach(([k, v]) => TBData.setSetting(k, v)); }
 function owned() { const o = new Set(['felt'].concat(TBDefaults.freeThemes ? TBDefaults.freeThemes() : []));   /* 04m row 14: free themes */ TBData.list('reward_unlock').forEach(r => { if (r.kind === 'theme') o.add(r.id.replace(/^theme_/, '')); }); return o; }
@@ -619,6 +660,11 @@ function render() {
   document.querySelectorAll('[data-stp]').forEach(g => { g.querySelector('[data-sv]').textContent = TBSleep.hrs(+S[g.dataset.stp]); });   // 04o
   { const c = TBSleep.cfg((k, d) => S[k] != null ? S[k] : d); $('usualSleep').textContent = 'Usual sleep: ' + TBSleep.dur(TBSleep.usualLen(c)) + ' (kept inside the range). A day without a plan expects you up after this.'; }
   document.querySelectorAll('[data-sel]').forEach(i => { i.value = S[i.dataset.sel]; });
+  // 04q6: work hours (minutes in storage; two length boxes + 24 h clock boxes on screen)
+  document.querySelectorAll('[data-mtime]').forEach(i => { i.value = SL.clock(S[i.dataset.mtime]); });
+  document.querySelectorAll('[data-len]').forEach(i => { if (document.activeElement !== i) { const p = SL.lenParts(S[i.dataset.len]); i.value = i.dataset.part === 'h' ? p.h : p.m; } });
+  { const w = SL.workCheck(S); $('workWarn').hidden = !w.msg; $('workWarn').textContent = w.msg; }
+  $('autofillHint').textContent = S.autofill ? 'On: goal time fills the days by itself.' : 'Off: each day in Plans → Days shows Suggest → Accept → Undo.';
 
   // sub panels
   $('untapB').hidden = S.untap !== 'B';
@@ -699,8 +745,8 @@ document.addEventListener('click', e => {
     if (+S.sleep_min > +S.sleep_max) { if (k === 'sleep_min') S.sleep_max = S.sleep_min; else S.sleep_min = S.sleep_max; }
     render(); return;
   }
-  if (g && b.dataset.v !== undefined) { S[g.dataset.seg] = b.dataset.v; render(); return; }
-  if (o && b.dataset.v !== undefined) { S[o.dataset.opts] = b.dataset.v; render(); return; }
+  if (g && b.dataset.v !== undefined) { S[g.dataset.seg] = SL.coerce(g.dataset.seg, b.dataset.v); render(); return; }   // 04q6: planday stays a number
+  if (o && b.dataset.v !== undefined) { S[o.dataset.opts] = SL.coerce(o.dataset.opts, b.dataset.v); render(); return; }
   if (b.dataset.sw) { S[b.dataset.sw] = !S[b.dataset.sw]; render(); return; }
   if (b.dataset.chip) { S[b.dataset.chip] = !S[b.dataset.chip]; render(); return; }
   if (b.dataset.toast) { toast(b.dataset.toast); return; }
@@ -722,6 +768,17 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.time) { S[t.dataset.time] = t.value; render(); }
   if (t.dataset.sel) { S[t.dataset.sel] = t.value; render(); }
+  if (t.dataset.mtime) {   // 04q6: usual work range; the end must stay after the start
+    const k = t.dataset.mtime, v = SL.minutes(t.value), next = { ...S, [k]: v };
+    if (v == null || !SL.workCheck(next).ok) { toast('Work must end after it starts. Kept ' + SL.clock(S[k]) + '.'); render(); return; }
+    S[k] = v; render();
+  }
+  if (t.dataset.len) {     // 04q6: [h] h [min] min → minutes (5 min steps)
+    const k = t.dataset.len, box = p => document.querySelector(`[data-len="${k}"][data-part="${p}"]`);
+    const v = SL.lenFrom(box('h').value, box('m').value);
+    if (v == null) { toast('Digits only, please.'); } else S[k] = v;
+    t.blur(); render();
+  }
 });
 
 // ---------- 04h: real actions (sync, backup, about) ----------

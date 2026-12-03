@@ -18,6 +18,8 @@
      TBCal.undoDone(at)       → "Undo last Plan done": takes the calendar back too (only if cal_undo.at === at).
      TBCal.status()           → { mode, twoway, lastRun, lastError, pending, connected }
      TBCal.connect(write)     → ask Google for the calendar permission now (from a tap).
+     TBCal.addDates(recs)     → 04q4: app-made calendar_date records ("Sync" in Plans' add row) → events in "Time Budget plans";
+                                writes gid (event id) on each record. TBCal.removeDates(gids) takes them out again (Undo / delete).
 
    Data (synced through TBData records, additive): calendar_date (imported dates, source 'google', id 'gc_<event id>'),
    cal_push (id = date: { items, ids } = what this app put in its calendar for that day), cal_undo (id 'last'),
@@ -161,6 +163,41 @@
           Object.keys(u.days || {}).forEach(date => { if (back[date]) data.put('cal_push', { id: date, items: back[date].items, ids: back[date].ids }); else data.remove('cal_push', date); });
           data.remove('cal_undo', 'last');
           return { deleted: plan.del.length, restored: plan.add.length };
+        });
+      },
+
+      /* 04q4: a date added in Plans with "Sync" (calendar sync on) → also into the app's own "Time Budget plans" calendar.
+         recs = calendar_date records (source 'app'); each gets gid = the Google event id. Call from a tap. */
+      async addDates(recs) {
+        const list = (recs || []).filter(r => r && r.source === 'app' && !r.gid);
+        if (!list.length) return { events: 0 };
+        return guarded(async () => {
+          const tok = await token(true, 'tap');
+          let calId = await ownCal(tok), n = 0;
+          for (const r of list) {
+            const item = { title: r.d || r.title || 'Time Budget', date: r.date, start: r.start, end: r.start + r.dur };
+            const body = Object.assign(L.eventBody(item, tz()), { description: 'Added in Time Budget (Plans).' });
+            let ev;
+            try { ev = await call(tok, API + '/calendars/' + encodeURIComponent(calId) + '/events', { method: 'POST', body: JSON.stringify(body) }); }
+            catch (e) {
+              if (e.type !== 'missing') throw e;   // the "Time Budget plans" calendar was deleted by hand → make a new one once
+              data.patch('cal_state', 'main', { pushCal: null }); calId = await ownCal(tok);
+              ev = await call(tok, API + '/calendars/' + encodeURIComponent(calId) + '/events', { method: 'POST', body: JSON.stringify(body) });
+            }
+            if (data.get('calendar_date', r.id)) data.patch('calendar_date', r.id, { gid: ev.id });
+            n++;
+          }
+          return { events: n };
+        });
+      },
+      // 04q4: Undo / delete of such dates: take their events out again (gids = Google event ids)
+      async removeDates(gids) {
+        const list = (gids || []).filter(Boolean);
+        if (!list.length) return { deleted: 0 };
+        return guarded(async () => {
+          const tok = await token(true, 'tap'), calId = await ownCal(tok);
+          for (const id of list) await delEvent(tok, calId, id);
+          return { deleted: list.length };
         });
       },
 

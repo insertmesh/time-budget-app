@@ -70,7 +70,10 @@
   const overlapMin = (s, t, a, b) => Math.max(0, Math.min(t, b) - Math.max(s, a)) / MIN;
 
   /* ---------- plans ---------- */
-  function planFor(k, days, templates) {
+  // 04r: planOf (optional) = the Plans engine's day (TBPlansLogic.planCache): the same "planned" as Plans, the tap screen
+  // and Rewards. Without it (tests, no goal entries) the old day-record / template blocks are used.
+  function planFor(k, days, templates, planOf) {
+    if (planOf) { const p = planOf(k); if (p) return { source: 'engine', base: p.base || null, theme: null, wake: p.wake, bed: p.bed, blocks: p.blocks || [] }; }
     const d = days && days[k];
     if (d) return { source: 'day', base: d.base || null, theme: d.theme || null, wake: d.wake, bed: d.bed, blocks: d.blocks || [] };
     const id = weekday(k) >= 5 ? 'weekend' : 'work', t = templates && templates[id];
@@ -89,7 +92,7 @@
   function summarizeDay(k, data) {
     const now = data.now, a = dayStartMs(k), b = dayStartMs(addDays(k, 1)), mid = midnightMs(k);
     const toMin = ms => (ms - mid) / MIN;
-    const plan = planFor(k, data.days, data.templates);
+    const plan = planFor(k, data.days, data.templates, data.planOf);
     const set = data.settings || {};
     const bedPlan = plan && plan.bed != null ? plan.bed : T(set.bed || '22:30');
     const wakePlan = plan && plan.wake != null ? plan.wake : T(set.wake || '07:00');

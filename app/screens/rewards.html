@@ -8,11 +8,14 @@
   Progress + Rewards + Guess your week (step 04h3, 2026-11-29).
   Look + flow = mockup\02d_rewards\rewards.html v3.
   Logic = rewards.logic.js (tests\rewards.test.js) + checkin.logic.js + plans.logic.js.
+  04q7 (2026-12-03): "Real-life treats" = the planned-week rule (02q rule 8, engine plannedWeek via R.weekStatus): a planned week
+  gives +10 points once and one treat slot. The old "want less" freed time is gone (no cap goals since 02q).
   Data = TBData (entries, checkin, reward_event, reward_unlock, treat, treat_slot, guess, category, subcategory, goal, day, template, calendar_date).
 -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
 <link rel="stylesheet" href="rewards.css">
 <script src="../data/store.js"></script><script src="../data/defaults.js"></script>
+<script src="../data/plan_engine.js"></script>
 <script src="checkin.logic.js"></script><script src="plans.logic.js"></script>
 <script src="rewards.logic.js"></script><script src="rewards.fx.js"></script>
 </head>
@@ -48,7 +51,7 @@ let addingTreat = false;
 const set = (k, d) => TBData.setting(k, d);
 const cut = () => C.hmMin(set('daystart', '04:00'));
 const todayKey = () => C.dayKey(Date.now(), cut());
-const fmtMin = m => (m >= 60 ? Math.floor(m / 60) + ' h ' : '') + (m % 60 ? m % 60 + ' min' : '').trim() || '0 min';
+const fmtMin = m => ((m >= 60 ? Math.floor(m / 60) + ' h ' : '') + (m % 60 ? m % 60 + ' min' : '')).trim() || '0 min';   // 04q7: trim the whole text ("8 h", not "8 h ")
 const minHm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(Math.round(m) % 60).padStart(2, '0');
 
 function loadState() {
@@ -72,7 +75,7 @@ function loadState() {
   const bed = C.hmMin(set('bed', '22:30'));
   const dayMap = {};
   dayRecords.forEach(d => { dayMap[d.id] = d; });
-  const plans = iso => P.planFor(iso, { day: dayMap[iso] || null, templates: tpls, dayRecords, calendar, wake, bed });
+  const plans = P.planCache ? P.planCache(Object.assign({ templates: tpls, dayRecords, calendar, wake, bed }, P.engineCtx(TBData))) : iso => P.planFor(iso, { day: dayMap[iso] || null, templates: tpls, dayRecords, calendar, wake, bed });   // 04r: engine day, one run per week
 
   const catCol = {}, catName = {};
   cats.forEach(c => { catCol[c.id] = c.colour || '#7A8682'; catName[c.id] = c.name; });
@@ -82,9 +85,23 @@ function loadState() {
     if (g.cat) capCats.add(g.cat);
   });
 
+  // 04q7: this week as Plans → Goals sees it (engine; saved day records, week record's buffer, Settings)
+  let week = null;
+  const PE = window.TBPlanEngine;
+  if (PE) {
+    try {
+      const so = {}; Object.keys(PE.SETTINGS).forEach(k => { so[k] = set(k, PE.SETTINGS[k]); });
+      const x = P.withSkips(tpls, dayRecords), wr = TBData.get('week', PE.mondayOf(today));
+      week = PE.planWeek({ date: today, types: x.types, dayRecords: x.dayRecords, calendar, chains: TBData.list('chain'), entries: TBData.list('entry'),
+        settings: PE.settingsOf(so), buffer: wr && wr.buffer != null ? wr.buffer : null });
+    } catch (e) { week = null; }
+  }
+  const weekSt = R.weekStatus(week);
+  const pe = R.plannedEvent(weekSt, C.weekStart(today), events, now);
+  if (pe) { TBData.put('reward_event', pe); events.push(pe); }
   const w = C.wallet(events);
   const owned = R.owned(unlocks, window.TBDefaults && TBDefaults.freeThemes ? TBDefaults.freeThemes() : []);   // 04m row 14
-  return { now, today, entries, checkins, events, unlocks, treats, slots, guesses, cats, subs, goals, plans, catCol, catName, capSubs, capCats, wallet: w, owned };
+  return { now, today, entries, checkins, events, unlocks, treats, slots, guesses, cats, subs, goals, plans, catCol, catName, capSubs, capCats, wallet: w, owned, weekSt };
 }
 
 function ensureTreats() {
@@ -181,9 +198,9 @@ function renderProgress(st, animateNew) {
 function renderRewards(st) {
   const sk = FX.S(), w = st.wallet;
   const ws = C.weekStart(st.today);
-  const fr = R.freed({ weekStartDate: ws, entries: st.entries, checkins: st.checkins, plans: st.plans, cap: st.capSubs, subs: st.subs, slots: st.slots, now: st.now });
+  const ps = st.weekSt;   // 04q7: planned-week status (null = engine not loaded)
   const activeSlots = st.slots.filter(s => !s.undone && C.weekStart(s.date) === ws);
-  const slotReady = fr.left >= R.SLOT_MIN;
+  const slotReady = !!(ps && ps.planned) && !activeSlots.length;   // one treat slot per planned week
   const targetDay = R.slotDate(st.today, C.hmMin(new Date().toTimeString().slice(0, 5)));
   const targetLabel = DAYS[(C.weekday(targetDay) + 6) % 7];
   const curTheme = FX.pickSkin(TBData);
@@ -193,9 +210,10 @@ function renderRewards(st) {
     <div class="wallet">${FX.ico()}<span class="n">${w}</span><span class="lbl">${esc(sk.pts)} to spend</span></div>
 
     <div class="sec">Real-life treats</div>
-    <div class="freed"><b>Freed this week: ${fmtMin(fr.total)}</b>
-      <div class="small">Used less than planned on "want less" goals. From 1 h freed, the app makes a treat slot.</div>
-      <div class="bar2" style="margin-top:6px"><i style="width:${Math.min(100, 100 * fr.total / 120)}%;background:var(--accent)"></i></div></div>
+    ${ps ? `<div class="freed"><b>${ps.planned ? '★ This week counts as planned' : '☆ Not a planned week yet'}</b>
+      <div class="small">A planned week: nothing over, nothing unplanned, buffer up to ${fmtMin(ps.max)}. It gives +${R.PLANNED_BONUS} ${esc(sk.pts)} and a treat slot.</div>
+      ${ps.planned ? '' : `<div class="small" style="margin-top:4px">${[ps.over ? `${fmtMin(ps.over)} over` : '', ps.unplanned ? `${fmtMin(ps.unplanned)} unplanned` : '', ps.extra ? `buffer ${fmtMin(ps.extra)} above ${fmtMin(ps.max)}` : ''].filter(Boolean).join(' · ')}
+        · <button class="textlink" type="button" data-goals="1">open Plans → Goals</button></div>`}</div>` : ''}
     ${activeSlots.map(s => {
       const tr = st.treats.find(t => t.id === s.treat);
       const title = s.treat === 'free' ? 'Free time' : (tr ? tr.name : 'Treat');
@@ -205,7 +223,7 @@ function renderRewards(st) {
         <div class="small muted">Treat slot · ${s.price ? `−${s.price} ${esc(sk.pts)} · ` : ''}<button class="textlink" type="button" data-unslot="${esc(s.id)}">undo</button></div></div>`;
     }).join('')}
     ${slotReady ? `<div class="slot"><div class="top"><span>🎁 Treat slot ready</span><span class="small">${targetLabel} 19:00–20:00</span></div>
-      <div class="small" style="margin:2px 0 6px">Made from your freed time. Fill it with a treat, or keep it as free time.</div>
+      <div class="small" style="margin:2px 0 6px">Made from your planned week. Fill it with a treat, or keep it as free time.</div>
       <div class="chips">${st.treats.map(t => `<button type="button" class="chip" data-treat="${esc(t.id)}" ${w >= t.price ? '' : 'disabled style="opacity:.45"'}>${esc(t.name)} · ${t.price}</button>`).join('')}<button type="button" class="chip quiet" data-treat="free">Just free time</button></div></div>` : ''}
     <div class="card">
       ${st.treats.map(t => `<div class="row2"><span><b>${esc(t.name)}</b> <span class="muted small">· ${fmtMin(t.minutes)}</span></span><span class="price">${t.price} ${FX.mini()}</span></div>`).join('')}
@@ -343,6 +361,7 @@ document.addEventListener('click', e => {
     tab = d.tab; page.scrollTop = 0; render(); return;
   }
   if (d.day) { FX.goTo('overviews', 'day=' + d.day); return; }
+  if (d.goals) { FX.goTo('plans', 'goals'); return; }
   if (d.preview) { previewModal(d.preview); return; }
   if (d.close) { b.closest('.modal').remove(); return; }
   if (d.beep) { FX.beep(d.beep); return; }

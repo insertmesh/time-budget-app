@@ -21,7 +21,45 @@
     if (d.taps) ls.setItem(KEY, JSON.stringify(d.taps)); else ls.removeItem(KEY);
     ls.setItem(RKEY, JSON.stringify(d.records || {}));
   }
-  const api = { makeBackup, readBackup, applyBackup };
+
+  /* 04q6 (2026-12-03): plan settings the engine reads (app/data/plan_engine.js → TBPlanEngine.SETTINGS).
+     PLAN_DEF is a copy for when the engine file is not loaded (tests check it still matches the engine).
+     Stored types match the engine: numbers in minutes (workmin, workfrom, workto), planday 0 = Mon … 6 = Sun, booleans. */
+  const PLAN_KEYS = ['slider', 'autofill', 'numbers', 'planday', 'workmin', 'workfrom', 'workto'];
+  const PLAN_DEF = { slider: 'low', autofill: true, numbers: true, planday: 6, workmin: 480, workfrom: 540, workto: 1080 };
+  const NUM_KEYS = ['planday', 'workmin', 'workfrom', 'workto'], BOOL_KEYS = ['autofill', 'numbers'];
+  function planDefaults(engineSettings) {
+    const src = engineSettings || PLAN_DEF, out = {};
+    PLAN_KEYS.forEach(k => { out[k] = src[k] != null ? src[k] : PLAN_DEF[k]; });
+    return out;
+  }
+  // A value from a button (always a string) or from storage → the engine's type. Other keys pass through.
+  function coerce(key, v) {
+    if (NUM_KEYS.includes(key)) { const n = Number(v); return Number.isFinite(n) ? n : PLAN_DEF[key]; }
+    if (BOOL_KEYS.includes(key)) return v === true || v === 'true';
+    if (key === 'slider') return ['low', 'equal', 'off'].includes(v) ? v : PLAN_DEF.slider;
+    return v;
+  }
+  const pad = n => String(n).padStart(2, '0');
+  const clock = min => pad(Math.floor(min / 60) % 24) + ':' + pad(min % 60);          // 540 → "09:00"
+  const minutes = hhmm => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '')); return m ? +m[1] * 60 + +m[2] : null; };
+  const lenParts = min => ({ h: Math.floor(min / 60), m: min % 60 });                  // 480 → { h: 8, m: 0 }
+  // Two length boxes ([h] h [min] min) → minutes, 5-minute steps, 0 … 16 h. Empty box = 0. Not a number → null.
+  function lenFrom(h, m) {
+    const hs = String(h == null ? '' : h).trim(), ms = String(m == null ? '' : m).trim();
+    if (!/^\d*$/.test(hs) || !/^\d*$/.test(ms)) return null;
+    const t = (+hs || 0) * 60 + (+ms || 0);
+    return Math.min(16 * 60, Math.max(0, Math.round(t / 5) * 5));
+  }
+  // Work hours row: the range must end after it starts; a minimum longer than the range is allowed (shown, not blocked).
+  function workCheck(s) {
+    const span = s.workto - s.workfrom;
+    if (!(span > 0)) return { ok: false, span, msg: 'The range must end after it starts.' };
+    if (s.workmin > span) return { ok: true, span, warn: true, msg: `The minimum is longer than the range (${Math.floor(span / 60)} h${span % 60 ? ' ' + span % 60 + ' min' : ''}), so work runs past it every workday.` };
+    return { ok: true, span, warn: false, msg: '' };
+  }
+
+  const api = { makeBackup, readBackup, applyBackup, PLAN_KEYS, PLAN_DEF, planDefaults, coerce, clock, minutes, lenParts, lenFrom, workCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBSettingsLogic = api;
 })(typeof self !== 'undefined' ? self : this);

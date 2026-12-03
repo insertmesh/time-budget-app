@@ -13,7 +13,19 @@
 <link rel="stylesheet" href="rewards.css">
 <script src="../data/store.js"></script><script src="../data/defaults.js"></script>
 <script src="../data/missed.js"></script><script src="slider.js"></script>   <!-- 04k: change unplanned and autopilot times -->
+<script src="plans.logic.js"></script><script src="../data/plan_engine.js"></script>   <!-- 04r: "planned" from the Plans engine -->
 <script src="checkin.logic.js"></script><script src="rewards.fx.js"></script>
+<script>
+// 04r: the Plans engine's day (goal entries, locked parts, calendar dates, chains); null = old day logic (no entries yet)
+let planOfCache = null;
+function enginePlan() {
+  if (planOfCache !== null) return planOfCache || null;
+  const PLx = window.TBPlansLogic, ex = PLx && PLx.engineCtx ? PLx.engineCtx(TBData) : {};
+  const tpls = {}; TBData.list('template').forEach(t => { tpls[t.id] = t; });
+  planOfCache = ex.entries ? PLx.planCache(Object.assign({ templates: tpls, dayRecords: TBData.list('day'), calendar: TBData.list('calendar_date') }, ex)) : false;
+  return planOfCache || null;
+}
+</script>
 </head>
 <body>
 <div class="phone" id="phone" data-skin="felt">
@@ -49,11 +61,10 @@ function ctx(kind) {
   const from = kind === 'morning' ? (ev && !ev.open && ev.at ? ev.at : C.dayStartMs(date, cut())) : C.dayStartMs(date, cut());
   const to = kind === 'morning' ? C.dayStartMs(today, cut()) : now;
   const tpl = {}; TBData.list('template').forEach(t => { tpl[t.id] = t; });
-  const plan = C.planFor(date, TBData.get('day', date), tpl, { wake: set('wake', '07:00'), bed: set('bed', '22:30') });
+  const plan = C.planFor(date, TBData.get('day', date), tpl, { wake: set('wake', '07:00'), bed: set('bed', '22:30') }, enginePlan());
   const subs = TBData.list('subcategory');
-  const cap = new Set(TBData.list('goal').filter(g => g.type === 'cap' && g.sub).map(g => g.sub));
   const names = {}; TBData.list('category').forEach(c => { names[c.id] = c.name; });
-  const rows = C.buildRows({ entries: TBData.entries(), date, kind, from, to, now, plan, untap: set('untap', 'C'), gap: +set('gap', 10), gapto: set('gapto', 'next'), subs, cap, names: Object.assign({}, C.NAMES, names) });
+  const rows = C.buildRows({ entries: TBData.entries(), date, kind, from, to, now, plan, untap: set('untap', 'C'), gap: +set('gap', 10), gapto: set('gapto', 'next'), subs, names: Object.assign({}, C.NAMES, names) });
   const rec = TBData.get('checkin', id);
   const closed = rec && !rec.open ? rec : null;
   const answers = (rec && rec.answers) || {}, reopen = (rec && rec.reopen) || {};
@@ -151,7 +162,7 @@ function planEnv() {
     dayKey: ms => C.dayKey(ms, cut()),
     day(key) {
       if (cache[key]) return cache[key];
-      const p = C.planFor(key, TBData.get('day', key), tpl, { wake: set('wake', '07:00'), bed: set('bed', '22:30') });
+      const p = C.planFor(key, TBData.get('day', key), tpl, { wake: set('wake', '07:00'), bed: set('bed', '22:30') }, enginePlan());
       const bed = p.bed <= p.wake ? p.bed + 1440 : p.bed;
       return (cache[key] = { wake: C.atMin(key, p.wake), bed: C.atMin(key, bed), slots: C.planSlots(key, p).filter(x => x.k !== 'sleep' && x.k !== 'stuck') });
     }

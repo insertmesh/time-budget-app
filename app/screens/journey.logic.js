@@ -35,8 +35,15 @@
     // 2. templates: add = two new "Journey" templates · replace = new blocks/wake/bed for Workday + Weekend
     ['work', 'weekend'].forEach(kind => {
       const b = plan.templates && plan.templates[kind]; if (!b) return;
-      const blocks = b.blocks.map(x => { const o = { k: x.k, d: x.d || null, sub: subId(x.k, x.d), dur: x.dur, pin: x.pin == null ? null : x.pin };
+      let blocks = b.blocks.map(x => { const o = { k: x.k, d: x.d || null, sub: subId(x.k, x.d), dur: x.dur, pin: x.pin == null ? null : x.pin };
         ['ess', 'focus', 'fill', 'buffer'].forEach(f => { if (x[f]) o[f] = 1; }); return o; });
+      // 04r (02q rules 9 + 14): a day type of the new model keeps its locked parts (Work from Settings, meals in their range);
+      // Journey's blocks for those tiles are left out (the locked part covers them), the rest become normal blocks (length only).
+      const baseT = store.get('template', kind), locked = ((baseT && baseT.blocks) || []).filter(x => x && (x.lock || x.work));
+      if (locked.length) {
+        const lockedK = new Set(locked.map(x => x.k));
+        blocks = locked.map(x => JSON.parse(JSON.stringify(x))).concat(blocks.filter(x => !lockedK.has(x.k)).map(x => { const o = Object.assign({}, x); delete o.pin; return o; }));
+      }
       let rec;
       if (plan.mode === 'replace') rec = Object.assign({}, store.get('template', kind) || { id: kind, kind: 'base', name: kind === 'work' ? 'Workday' : 'Weekend', color: TPL_LOOK[kind].color, icon: TPL_LOOK[kind].icon },
         { wake: b.wake, bed: b.bed, blocks });
@@ -46,7 +53,22 @@
 
     // 3. weekly goals per category: a category goal is the sum of its subcategory goals (Decision 2026-11-16),
     //    so the subcategory goals are scaled to the new total; amount AND "normal" follow (Journey sets the starting point)
-    if (plan.goals) {
+    // 04r: with goal entries (02q model) the entries are scaled (acts keep their share; never below a 🔒 act's minutes),
+    //      then the derived `goal` records are rewritten (TBDefaults.legacyGoals) → Plans, Overviews and Rewards agree.
+    const entries = plan.goals ? store.list('entry') : [];
+    if (plan.goals && entries.length) {
+      const next = entries.map(e => JSON.parse(JSON.stringify(e)));
+      Object.keys(plan.goals).forEach(cat => {
+        const target = Math.max(0, plan.goals[cat] * 60), mine = next.filter(e => e.cat === cat);
+        if (!mine.length) return;
+        const acts = [].concat(...mine.map(e => e.acts || [])), sum = acts.reduce((t, a) => t + (a.min || 0), 0);
+        if (sum > 0) acts.forEach(a => { a.min = Math.max(a.lock ? a.min : 0, r5(a.min * target / sum)); });
+        else if (acts.length) acts[0].min = r5(target);
+        mine.forEach(e => { e.goal = (e.acts || []).reduce((t, a) => t + (a.min || 0), 0); write('entry', e); applied.goalIds.push('entry:' + e.id); });
+      });
+      const D = (typeof module !== 'undefined' && module.exports) ? (() => { try { return require('../data/defaults.js'); } catch (e) { return null; } })() : root.TBDefaults;
+      if (D && D.legacyGoals) Object.values(D.legacyGoals(next)).forEach(g => { write('goal', g); applied.goalIds.push(g.id); });
+    } else if (plan.goals) {
       const goals = store.list('goal');
       Object.keys(plan.goals).forEach(cat => {
         const target = Math.max(0, plan.goals[cat] * 60), mine = goals.filter(g => g.cat === cat && g.sub);

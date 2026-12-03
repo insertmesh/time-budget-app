@@ -88,7 +88,8 @@ h2 { font-size: 20px; margin: 26px 0 4px; } h3 { font-size: 16px; }
 .row .nm b, .rowbtn .nm b { font-size: 15.5px; }
 .rb { position: relative; height: 16px; border-radius: 8px; background: color-mix(in srgb, var(--line) 55%, transparent); margin-top: 5px; }
 .rb .f { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; }
-.rb .plan { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--ink); border-radius: 2px; }
+.rb .plan { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--ink); border-radius: 2px; }   /* only the sleep bar's planned bedtime (a clock time, not a plan-so-far tick) */
+.rb .pl { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; background: repeating-linear-gradient(45deg, var(--c) 0 3px, color-mix(in srgb, var(--c) 30%, transparent) 3px 6px); }   /* 04q7: hatched = planned */
 .rb .ghost { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; border: 2px dashed var(--ink); opacity: .55; }
 .diff { font-size: 13.5px; color: var(--muted); }
 .diff .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
@@ -124,7 +125,9 @@ h2 { font-size: 20px; margin: 26px 0 4px; } h3 { font-size: 16px; }
 .goal .tagk { margin-left: auto; font-weight: 700; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--muted); white-space: nowrap; }
 .gb { position: relative; height: 14px; border-radius: 8px; background: color-mix(in srgb, var(--line) 55%, transparent); margin: 12px 0 4px; }
 .gb .f { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; }
-.gb .pace { position: absolute; top: -5px; bottom: -5px; width: 3px; background: var(--ink); border-radius: 2px; }
+/* 04q7 (02q rule 5): solid = tapped, hatched = planned; no "plan so far" tick (the text line says ahead / behind) */
+.gb .pl { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; background: repeating-linear-gradient(45deg, var(--c) 0 3px, color-mix(in srgb, var(--c) 30%, transparent) 3px 6px); }
+.lg { display: inline-block; width: 14px; height: 9px; border-radius: 3px; vertical-align: middle; margin: 0 3px 0 6px; }
 .gb .capline { position: absolute; top: -5px; bottom: -5px; right: 0; width: 3px; background: var(--ot); border-radius: 2px; }
 .gl { font-size: 13.5px; }
 
@@ -164,7 +167,7 @@ svg text { font-family: var(--font-ui); fill: var(--muted); font-size: 11px; }
 <main id="main"></main>
 </div>
 
-<script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="overviews.logic.js"></script>
+<script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="../data/plan_engine.js"></script><script src="overviews.logic.js"></script>
 <script>
 (function () {
 'use strict';
@@ -185,6 +188,9 @@ function load() {
   const byId = t => Object.fromEntries(TBData.list(t).map(r => [r.id, r]));
   DATA = { entries: TBData.entries(), cats, subs: TBData.list('subcategory'), goals: TBData.list('goal'), days: byId('day'), templates: byId('template'),
     checkins: TBData.list('checkin'), settings: { wake: TBData.setting('wake', '07:00'), bed: TBData.setting('bed', '22:30') }, now: Date.now() };
+  // 04r: "planned" comes from the Plans engine (goal entries, locked parts, calendar dates, chains), one run per week
+  const PLx = window.TBPlansLogic, ex = PLx && PLx.engineCtx ? PLx.engineCtx(TBData) : {};
+  DATA.planOf = ex.entries ? PLx.planCache(Object.assign({ templates: DATA.templates, dayRecords: TBData.list('day'), calendar: TBData.list('calendar_date') }, ex)) : null;
   TODAY = L.dayKey(DATA.now);
 }
 const cat = id => C[id] || { id, name: TBDefaults.CAT_NAME[id] || id, col: TBDefaults.TINT[id] || '#8F9A96' };
@@ -216,7 +222,8 @@ function tile(id, S) {
 
 /* ===== shared pieces ===== */
 function bar(id, val, plan, max) {
-  return `<div class="rb"><div class="f" style="width:${Math.min(100, val / max * 100)}%;background:${cat(id).col}"></div>${plan ? `<div class="plan" style="left:calc(${Math.min(100, plan / max * 100)}% - 1px)" title="Plan: ${hm(plan)}"></div>` : ''}</div>`;
+  // 04q7 (02q rule 5): hatched = planned, solid = tapped on top; no black plan tick
+  return `<div class="rb" style="--c:${cat(id).col}"${plan ? ` title="${hm(val)} tapped · ${hm(plan)} planned"` : ''}>${plan ? `<div class="pl" style="width:${Math.min(100, plan / max * 100)}%"></div>` : ''}<div class="f" style="width:${Math.min(100, val / max * 100)}%;background:${cat(id).col}"></div></div>`;
 }
 const shade = (col, i) => [col, `color-mix(in srgb, ${col} 68%, #000)`, `color-mix(in srgb, ${col} 62%, #fff)`, `color-mix(in srgb, ${col} 38%, #fff)`, `color-mix(in srgb, ${col} 50%, #000)`][i % 5];
 function subsHtml(id, subs, total) {
@@ -258,7 +265,7 @@ const state = { view: 'day', anchor: null, sel: null, open: new Set() };
 function vDay() {
   const k = state.anchor, D = L.summarizeDay(k, DATA), p = D.plan;
   $('ptitle').textContent = k === TODAY ? 'Today' : k === L.addDays(TODAY, -1) ? 'Yesterday' : L.fmtDay(k);
-  $('pnote').textContent = (k === TODAY || k === L.addDays(TODAY, -1) ? '· ' + L.fmtDay(k) + ' ' : '') + '· ' + (!p ? 'no plan' : p.source === 'day' ? 'a planned day' : p.base === 'weekend' ? 'a weekend day' : 'a workday');
+  $('pnote').textContent = (k === TODAY || k === L.addDays(TODAY, -1) ? '· ' + L.fmtDay(k) + ' ' : '') + '· ' + (!p ? 'no plan' : p.source === 'engine' ? ((DATA.templates[p.base] || {}).name || 'planned') + (DATA.days[k] && !DATA.days[k].deleted ? ', planned' : '') : p.source === 'day' ? 'a planned day' : p.base === 'weekend' ? 'a weekend day' : 'a workday');
   // timeline axis: at least 06:00 → 01:00, wider when the day was
   const planS = L.planSegs(p);
   const lo = Math.min(360, D.wake != null ? D.wake : 1e9, planS.length ? planS[0].s : 1e9), hi = Math.max(1500, D.end || 0, planS.length ? planS[planS.length - 1].t : 0, D.bedPlan || 0);
@@ -301,7 +308,7 @@ function vDay() {
   if (otUn >= 1) otList.push(`${hm(otUn)} unplanned past ${lineTxt}`);
   const stuckTxt = D.stuck.length ? D.stuck.slice(0, 3).map(s => `${clock(s.s)} – ${clock(s.t)}`).join(' · ') + ' · tap to see the reason you gave.' : 'No Stuck time this day.';
   // sleep
-  const prevPlan = L.planFor(L.addDays(k, -1), DATA.days, DATA.templates);
+  const prevPlan = L.planFor(L.addDays(k, -1), DATA.days, DATA.templates, DATA.planOf);
   const prevBed = prevPlan && prevPlan.bed != null ? prevPlan.bed : L.T(DATA.settings.bed);
   const sleepPlan = D.wakePlan + 1440 - prevBed;
   const bedDiff = D.bedActual != null ? D.bedActual - D.bedPlan : null;
@@ -317,7 +324,7 @@ function vDay() {
   <div class="card">${lead}</div>
   ${timeline}
   <h2>Planned vs tapped</h2>
-  <div class="card">${rows}<div class="key"><b style="display:inline-block;width:3px;height:12px;background:var(--ink);vertical-align:-2px;margin-right:6px"></b>= what you planned. The coloured bar = what you tapped. Neither is "right". Tap a row to see its details.</div></div>
+  <div class="card">${rows}<div class="key">Hatched = what you planned, solid = what you tapped. Neither is "right". Tap a row to see its details.</div></div>
 
   <div class="two">
     <div><h2>Unplanned time and overtime</h2><div class="card">
@@ -366,7 +373,7 @@ function vWeek() {
   </div>
 
   <h2>Planned vs tapped this week</h2>
-  <div class="card">${rows}<div class="key">Black tick = this week's plan. The week plan is the one you set on the Plans page.</div></div>
+  <div class="card">${rows}<div class="key">Solid = tapped, hatched = planned this week (from Plans).</div></div>
 
   <div class="two">
     <div><h2>Bedtime and sleep</h2><div class="card">${sleepWeek(W)}</div></div>
@@ -387,7 +394,7 @@ function sleepWeek(W) {
   const dots = have.map(([m, i]) => `<circle cx="${px(i)}" cy="${y(m / 60)}" r="5" fill="${m - plans[i] > 30 ? 'var(--ot)' : cat('sleep').col}"><title>${L.WD[i]}: bed ${clock(m)} (planned ${clock(plans[i])})</title></circle>`).join('') +
     L.WD.map((d, i) => `<text x="${px(i) - 9}" y="${hgt + 6}">${d}</text>`).join('');
   const slept = W.days.map(d => d.slept), sl = slept.filter(x => x != null);
-  const plan0 = W.days.map((d, i) => { const pb = i ? W.days[i - 1].bedPlan : (L.planFor(L.addDays(d.key, -1), DATA.days, DATA.templates) || {}).bed; return d.wakePlan + 1440 - (pb != null ? pb : L.T(DATA.settings.bed)); });
+  const plan0 = W.days.map((d, i) => { const pb = i ? W.days[i - 1].bedPlan : (L.planFor(L.addDays(d.key, -1), DATA.days, DATA.templates, DATA.planOf) || {}).bed; return d.wakePlan + 1440 - (pb != null ? pb : L.T(DATA.settings.bed)); });
   const planAvg = plan0.reduce((a, b) => a + b, 0) / 7;
   return `<svg viewBox="0 0 ${wid} ${hgt + 12}" style="width:100%" role="img" aria-label="Bedtime per night">${grid}<polyline points="${planPts}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="6 4"/>${pts ? `<polyline points="${pts}" fill="none" stroke="${cat('sleep').col}" stroke-width="2" opacity=".45"/>` : ''}${dots}</svg>
   <div class="small" style="margin-top:4px">Slept per night: ${slept.map(m => m == null ? '–' : (m / 60).toFixed(1) + ' h').join(' · ')}</div>
@@ -397,24 +404,28 @@ function sleepWeek(W) {
 /* ---------- MONTH ---------- */
 const KIND_WORD = { grow: 'grow to', reduce: 'keep under', keep: 'keep around' };
 function goalName(g) { const s = g.sub && DATA.subs.find(x => x.id === g.sub); return s ? s.name : name(g.cat); }
+// 04q7: goal bar like Plans → Goals: hatched = planned, solid = tapped on top (no even-pace tick)
+function goalBar(col, tapped, planned, sc, cap) {
+  return `<div class="gb" style="--c:${col}" title="${hm(tapped)} tapped · ${hm(planned)} planned"><div class="pl" style="width:${Math.min(100, planned / sc * 100)}%"></div><div class="f" style="width:${Math.min(100, tapped / sc * 100)}%;background:${col}"></div>${cap ? '<div class="capline" title="Cap"></div>' : ''}</div>`;
+}
 function goalCard(x) {
-  const g = x.g, c = cat(g.cat), pct = x.amt ? x.so / x.amt * 100 : 0, pacePct = x.amt ? x.pace / x.amt * 100 : 0;
-  return `<div class="goal"><div class="hd">${tile(g.cat, 44)}<div><b>${esc(goalName(g))}</b><div class="small muted">${g.sub ? esc(c.name) + ' · ' : ''}${KIND_WORD[x.kind]} ${hm(x.amt)} this month</div></div><button class="tagk ${x.kind}" data-goal="${esc(g.id)}" title="Open the Goals page">${x.kind}</button></div>
-      <div class="gb"><div class="f" style="width:${Math.min(100, pct)}%;background:${c.col}"></div><div class="pace" style="left:calc(${Math.min(100, pacePct)}% - 1px)" title="Even pace today: ${hm(x.pace)}"></div>${x.cap ? '<div class="capline" title="Cap"></div>' : ''}</div>
-      <div class="gl"><b>${hm(x.so)}</b> so far <span class="muted">· tick = where an even pace would be (${hm(x.pace)})</span></div><div class="diff">${x.line}</div></div>`;
+  const g = x.g, c = cat(g.cat), sc = Math.max(x.amt, x.so, 1);
+  return `<div class="goal"><div class="hd">${tile(g.cat, 44)}<div><b>${esc(goalName(g))}</b><div class="small muted">${g.sub ? esc(c.name) + ' · ' : ''}${KIND_WORD[x.kind]} ${hm(x.amt)} this month</div></div><button class="tagk ${x.kind}" data-goal="${esc(g.cat)}" title="Open Plans → Goals">${x.kind}</button></div>
+      ${goalBar(c.col, x.so, x.amt, sc, x.cap)}
+      <div class="gl"><b>${hm(x.so)}</b> tapped of ${hm(x.amt)} planned</div><div class="diff">${x.line}</div></div>`;
 }
 function untilCard(u) {
-  const g = u.g, c = cat(g.cat), max = Math.max(u.perWk, u.week, 1);
+  const g = u.g, c = cat(g.cat), max = Math.max(u.perWk, u.week, 1);   // 04q7: planned = this week's amount (perWk)
   const what = u.deadline ? `reach ${hm(u.total)} by ${L.fmtDate(g.until)} · ${hm(u.done)} done, ${hm(u.left)} to go → about ${hm(u.perWk)} a week (${u.weeksLeft} ${u.weeksLeft === 1 ? 'week' : 'weeks'} left)`
                          : `${hm(u.perWk)} a week until ${L.fmtDate(g.until)}`;
   const then = u.after === 'zero' ? 'then down to 0' : `then back to normal (${hm(g.base || 0)} a week)`;
   const daysLeft = 6 - L.weekday(TODAY);
-  return `<div class="goal"><div class="hd">${tile(g.cat, 44)}<div><b>${esc(goalName(g))}</b><div class="small muted">${what} · ${then}</div></div><button class="tagk ${u.kind}" data-goal="${esc(g.id)}" title="Open the Goals page">${u.kind}</button></div>
-      <div class="gb"><div class="f" style="width:${Math.min(100, u.week / max * 100)}%;background:${c.col}"></div><div class="pace" style="left:calc(${Math.min(100, u.pace / max * 100)}% - 1px)" title="Even pace today: ${hm(u.pace)}"></div></div>
-      <div class="gl"><b>${hm(u.week)}</b> this week <span class="muted">· tick = even pace for this week (${hm(u.pace)})</span></div><div class="diff">${L.paceLine(u.kind === 'reduce' ? 'reduce' : u.kind === 'grow' ? 'grow' : 'keep', u.week, u.pace, u.perWk, daysLeft)}</div></div>`;
+  return `<div class="goal"><div class="hd">${tile(g.cat, 44)}<div><b>${esc(goalName(g))}</b><div class="small muted">${what} · ${then}</div></div><button class="tagk ${u.kind}" data-goal="${esc(g.cat)}" title="Open the Goals page">${u.kind}</button></div>
+      ${goalBar(c.col, u.week, u.perWk, max, false)}
+      <div class="gl"><b>${hm(u.week)}</b> tapped this week of ${hm(u.perWk)} planned</div><div class="diff">${L.paceLine(u.kind === 'reduce' ? 'reduce' : u.kind === 'grow' ? 'grow' : 'keep', u.week, u.pace, u.perWk, daysLeft)}</div></div>`;
 }
 function goalsHtml(GM) {
-  if (!GM.list.length) return '<h2>Goals</h2><div class="card"><p class="lead" style="margin:0">No goals yet. You set them on the Goals page.</p><button class="btn" data-goto="goals" style="margin-top:10px">Open Goals</button></div>';
+  if (!GM.list.length) return '<h2>Goals</h2><div class="card"><p class="lead" style="margin:0">No goals yet. You set them in Plans → Goals.</p><button class="btn" data-goto="goals" style="margin-top:10px">Open Goals</button></div>';
   const by = k => GM.list.filter(x => x.kind === k).sort((a, b) => b.amt - a.amt);
   const grow = by('grow'), reduce = by('reduce'), keep = by('keep');
   const U = L.goalsUntil(DATA);
@@ -426,7 +437,7 @@ function goalsHtml(GM) {
   ${!grow.length && !reduce.length ? '<div class="key">No goal asks for more or less than its normal amount yet, so every goal counts as keep.</div>' : ''}
   ${keep.length ? `<details style="margin-top:12px"${state.open.has('keepgoals') ? ' open' : ''} data-det="keepgoals"><summary class="btn" style="display:inline-block">Keep (${keep.length})</summary><div class="goals" style="margin-top:10px">${keep.map(goalCard).join('')}</div></details>` : ''}
   ${U.length ? `<h3 style="margin:18px 0 6px">Until a date (${U.length})</h3><div class="goals">${U.map(untilCard).join('')}</div>` : ''}
-  <div class="key">Grow (green) = an amount you want more of. Reduce (red) = less than your normal amount. Keep (blue) = stay around your normal amount. Tap a stamp to open that goal on the Goals page. The tick is an even pace: where you'd be if each day were the same.</div>`;
+  <div class="key">Grow (green) = an amount you want more of. Reduce (red) = less than your normal amount. Keep (blue) = stay around your normal amount. Tap a stamp to open that goal in Plans → Goals. Bars: <span class="lg" style="background:var(--ink)"></span>solid = tapped, <span class="lg" style="background:repeating-linear-gradient(45deg,var(--ink) 0 3px,transparent 3px 6px)"></span>hatched = planned. The line under each bar says if you are ahead or behind an even pace.</div>`;
 }
 function vMonth() {
   const M = L.summarizeMonth(state.anchor, DATA), first = M.from, last = L.addDays(first, M.n - 1);
@@ -463,7 +474,7 @@ function vMonth() {
   ${goalsHtml(GM)}
 
   <h2>Planned vs tapped so far</h2>
-  <div class="card">${rows}<div class="key">Black tick = plan up to today (from the day plans). Tap a row to see its details.</div></div>
+  <div class="card">${rows}<div class="key">Solid = tapped, hatched = planned up to today (from Plans). Tap a row to see its details.</div></div>
 
   <h2>Trends, last 8 weeks</h2>
   ${sp ? `<div class="sparks">${sp}</div><div class="key">Each line is scaled to itself, so you see the shape, not a score. Up is not good and down is not bad: it is just the direction.</div>` : '<div class="card small muted">Trends show up once two full weeks (Monday to Sunday) have taps.</div>'}
@@ -497,7 +508,7 @@ function bind() {
   });
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const k = b.dataset.open; state.open.has(k) ? state.open.delete(k) : state.open.add(k); rerender(); });
   document.querySelectorAll('[data-det]').forEach(d => d.ontoggle = () => { d.open ? state.open.add(d.dataset.det) : state.open.delete(d.dataset.det); });
-  document.querySelectorAll('[data-goal]').forEach(b => b.onclick = () => TBDefaults.go('goals', 'goal=' + b.dataset.goal));
+  document.querySelectorAll('[data-goal]').forEach(b => b.onclick = () => TBDefaults.go('plans', 'goals=' + b.dataset.goal));   // 04q7: Plans → Goals with that tile open
   document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => TBDefaults.go(b.dataset.goto));
   document.querySelectorAll('.col').forEach(b => b.onclick = () => { state.sel = +b.dataset.i; rerender(); });
   document.querySelectorAll('[data-go]').forEach(b => {

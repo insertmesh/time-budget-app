@@ -167,7 +167,7 @@ const PAGE = {
 
   rules: 'screens/rules.html', tour: 'screens/tour.html',   // REAL (04l): texts from 02f_content
 
-  checkin: 'screens/checkin.html', journey: 'screens/journey.html', yes: 'screens/yes_check.html', more: null,   // checkin/journey: REAL (04h)
+  checkin: 'screens/checkin.html', journey: 'screens/journey.html', yes: 'screens/plans.html#goals', more: null,   // checkin/journey: REAL (04h) · 04q7: Yes-check retired → Plans → Goals ("Can I say yes?")
   sync: 'sync.html',                               // REAL screen (04f): Google Drive sync; moves into Settings when Settings is built
   feedback: '../feedback/index.html'               // REAL (04i): feedback page with the Google Form; gets ?from=app&screen=<last screen>
 };
@@ -175,7 +175,7 @@ const REAL = { tap: 1, plans: 1, overviews: 1, rewards: 1, checkin: 1, more: 1, 
 const TITLE = { tap: 'Tap', plans: 'Plans', overviews: 'Overviews', rewards: 'Rewards', more: 'More', categories: 'Categories', goals: 'Goals',
   settings: 'Settings', rules: 'Rules', tour: 'Tour', checkin: 'Check-in', journey: 'Journey', yes: 'Yes-check', sync: 'Sync', feedback: 'Feedback' };
 const MORE = [['sync','⟳','Sync · Google Drive'],['categories','▤','Categories'],['goals','◎','Goals'],['settings','⚙','Settings'],['rules','?','Rules'],['tour','▶','Tour'],['feedback','✎','Feedback & bugs'],
-  ['checkin','☾','Check-in'],['journey','➶','Journey · shape your week'],['yes','✓','Yes-check']];
+  ['checkin','☾','Check-in'],['journey','➶','Journey · shape your week']];   // 04q7: Yes-check entry removed (lives in Plans → Goals)
 const MOCK = { plans: '/02a_plans/plans.html', overviews: '/02c_overviews/overviews.html', rewards: '/02d_rewards/rewards.html',
   settings: '/02e_settings/settings.html', checkin: '/06_checkin/checkin.html', journey: '/07_journey/journey.html' };
 const pathOf = u => decodeURIComponent(new URL(u, location.href).pathname);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Time Budget – Categories &amp; Goals</title>
+<title>Time Budget – Categories</title>
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
 <style>
@@ -101,8 +101,8 @@ input.typed { width: 76px; text-align: right; font-weight: 700; }
 </head>
 <body>
 <div class="wrap">
-  <h1>Categories &amp; Goals</h1>
-  <p class="sub">Page 1 creates categories and subcategories, page 2 sets how much time each gets (reduce / keep / grow is worked out for you), page 3 builds chains for unplanned time.</p>
+  <h1>Categories</h1>
+  <p class="sub">Tiles and their activities (subcategories): one list per tile, used on every screen. How much time each gets is set in <b>Plans → Goals</b>; chains are in <b>Plans → Templates</b>.</p>
   <div class="tabs" id="tabs"></div>
   <div id="view"></div>
 </div>
@@ -172,7 +172,7 @@ let CATS = {};   // filled by load() from TBData
 let ORDER = TBDefaults.CAT_ORDER.slice();
 const NAMES = { a11: 'Bureaucracy', a15: 'Car repairs', a12: 'Health appointment' };
 
-const S = { tab: 'cats', cat: 'a05', sub: 'Self care', chain: 0 };
+const S = { tab: 'cats', cat: 'a05', sub: 'Body care', chain: 0 };   // 04r: Body care (hygiene, under Chores), not the Self Care tile
 const $v = document.getElementById('view');
 
 // ---------- helpers ----------
@@ -201,7 +201,9 @@ const sentence = (n, g) => { let t = `${n}: ${TYPEL[g.type]} · ${DIRL[dirG(g)]}
 const stepVal = g => g.unit === 'month' ? 60 : g.unit === 'day' ? 5 : 15;
 
 // ---------- real data (04h): TBData records ⇄ the page's CATS / CHAINS ----------
-// category / subcategory / goal / chain records (app\DATA_MODEL.md §4). Everything saves at once.
+// category / subcategory records (app\DATA_MODEL.md §4). Everything saves at once.
+// 04q3: Goals and Chains left this page (rule 1): goals = Plans → Goals (entry records), chains = Plans → Templates. This page writes
+// subcategory records only; a subcategory deleted or moved to another tile also leaves its goal entry (one list per tile, rule 16).
 let snap = {}, saving = false;
 const clean = v => String(v || '').replace(/["<>]/g, '').trim().slice(0, 40);
 const GOAL_KEYS = ['type', 'unit', 'amt', 'base', 'fr', 'session', 'note', 'until', 'mode', 'total', 'after', 'from'];
@@ -220,7 +222,6 @@ function load() {
     if (r.isSelfCare) { s.sc = true; s.kids = r.kids || []; }
     CATS[r.cat].subs.push(s);
   });
-  CHAINS = TBData.list('chain').map(ch => ({ id: ch.id, name: ch.name, steps: (ch.steps || []).map(x => ({ c: x.c, d: x.d || '' })) }));
   doneSoFar();
   snap = wanted();
 }
@@ -237,7 +238,7 @@ function doneSoFar() {
 }
 // the records this page's state stands for: { type: { id: record } }
 function wanted() {
-  const out = { subcategory: {}, goal: {}, chain: {} };
+  const out = { subcategory: {} };
   ORDER.forEach(cid => {
     const c = CATS[cid];
     c.subs.forEach((s, i) => {
@@ -245,13 +246,7 @@ function wanted() {
       const r = { id: s.id, cat: cid, name: s.n, order: i };
       if (s.sc) { r.isSelfCare = true; r.kids = s.kids; }
       out.subcategory[s.id] = r;
-      out.goal[s.gid] = goalRec(s.gid, cid, s.id, s.g);
     });
-    if (!c.subs.length && c.goal) out.goal['g_' + cid] = goalRec('g_' + cid, cid, null, c.goal);
-  });
-  CHAINS.forEach((ch, i) => {
-    if (!ch.id) ch.id = 'chain_' + TBData.uid();
-    out.chain[ch.id] = { id: ch.id, name: ch.name, order: i, steps: ch.steps.map(x => ({ c: x.c, d: x.d || '', sub: x.d ? subIdOf(x.c, x.d) : null })) };
   });
   return out;
 }
@@ -276,14 +271,21 @@ function persist() {
       });
       Object.keys(was).forEach(id => { if (!now[type][id]) TBData.remove(type, id); });
     });
+    // a subcategory gone or moved to another tile leaves its goal entry (+ its old goal record)
+    const gone = new Set(Object.keys(snap.subcategory || {}).filter(id => !now.subcategory[id] || now.subcategory[id].cat !== snap.subcategory[id].cat));
+    if (gone.size) TBData.list('entry').forEach(e => {
+      const keep = (e.acts || []).filter(a => !gone.has(a.sub)); if (keep.length === (e.acts || []).length) return;
+      const rec = Object.assign({}, e, { acts: keep, goal: keep.reduce((m, a) => m + (a.min || 0), 0) }); delete rec.u; TBData.put('entry', rec);
+      (e.acts || []).filter(a => gone.has(a.sub)).forEach(a => { if (TBData.get('goal', 'g_' + a.sub)) TBData.remove('goal', 'g_' + a.sub); });
+    });
   } finally { saving = false; }
   snap = now;
 }
 
 // ---------- views ----------
 function tabs() {
-  const T = [['cats','1 · Categories'], ['goals','2 · Goals'], ['chains','3 · Chains']];
-  document.getElementById('tabs').innerHTML = T.map(([k, l]) => `<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${l}</button>`).join('');
+  // 04q3: Goals and Chains moved to Plans (Goals tab / Templates tab)
+  document.getElementById('tabs').innerHTML = `<button class="tab" data-toplans="goals">Goals → Plans</button><button class="tab" data-toplans="templates">Chains → Plans · Templates</button>`;
 }
 
 function tileBtn(id, label, meta, extraCls = '', badge = '') {
@@ -315,14 +317,14 @@ function sysCard(name, what, goalNote, dir, type, unit, amt) {
 function catCard(c) {
   const sub = findSub(S.cat, S.sub);
   let h = `<div class="card hl"><h2>${c.name} · subcategories</h2>
-  <p class="note">Written by you. They become the text buttons under the big tile on the tap screen. Goals are set on the Goals page.</p><div class="chips">`;
+  <p class="note">Written by you. They become the text buttons under the big tile on the tap screen. Goals are set in Plans → Goals.</p><div class="chips">`;
   c.subs.forEach(s => h += `<button class="chip ${s.n === S.sub ? 'on' : ''} ${s.sc ? 'sc' : ''}" data-sub="${s.n}">${s.n}</button>`);
   h += `<button class="chip add" data-addsub="1">＋ add subcategory</button></div>
   <div class="row" id="addrow" style="margin-top:8px" hidden><input type="text" id="newsub" placeholder="e.g. Plant watering"><button class="btn pri sm" data-addok="1">Add</button></div></div>`;
   if (sub) {
     h += `<div class="card"><h2>${sub.n}</h2><span class="lbl">Rename</span><input type="text" data-rename="1" value="${sub.n}">
     <span class="lbl">Move to</span><select data-move="1">${ORDER.map(id => `<option value="${id}" ${id===S.cat?'selected':''}>${CATS[id].name}</option>`).join('')}</select>
-    <div class="row" style="margin-top:10px"><button class="btn pri sm" data-goto="1">Set its goal →</button><button class="btn sm" data-del="1">Delete subcategory</button></div></div>`;
+    <div class="row" style="margin-top:10px"><button class="btn pri sm" data-toplans="goals=${S.cat}">Set its goal in Plans →</button><button class="btn sm" data-del="1">Delete subcategory</button></div></div>`;
     if (sub.sc) h += selfCareCard(sub);
   }
   return h;
@@ -406,56 +408,9 @@ function mappingCard() {
   return h + `</table></div>`;
 }
 
-function viewGoals() {
-  const isSys = S.cat === 'stuck' || S.cat === 'sleep';
-  if (!isSys && !ORDER.includes(S.cat)) S.cat = 'a09';
-  let h = `<div class="card"><h2>Goals · pick a category</h2><div class="grid">`;
-  ORDER.forEach(id => h += tileBtn(id, CATS[id].name, fmt(catSum(id)) + ' / week', S.cat === id ? 'on' : ''));
-  h += tileBtn('stuck', 'Stuck', 'system', S.cat === 'stuck' ? 'on' : '') + tileBtn('sleep', 'Sleep', 'system', S.cat === 'sleep' ? 'on' : '');
-  h += `</div><p class="note">How much time you want to give each category and subcategory. Creating subcategories is on the Categories page. The totals / reduce-grow overview lives on Overviews.</p></div>`;
-  if (S.cat === 'stuck') return h + sysCard('Stuck', 'The "?" tile: not pickable.', 'Optional goal: a cap, so you see how much time went to being stuck. Data, not shame.', 'reduce', 'cap', 'week', 420);
-  if (S.cat === 'sleep') return h + sysCard('Sleep', 'Bedtime and wake-up come from the Plans page.', 'Goal: a length. Sleeping less shows up as a cost elsewhere.', 'keep', 'flex', 'day', 480);
-  const c = CATS[S.cat];
-  if (!findSub(S.cat, S.sub)) S.sub = c.subs[0] ? c.subs[0].n : null;
-  h += catGoalCard(S.cat);
-  h += `<div class="card"><h2>${c.name} · subcategories</h2><table>`;
-  c.subs.forEach(s => h += `<tr><td><button class="chip ${s.n === S.sub ? 'on' : ''} ${s.sc ? 'sc' : ''}" data-sub="${s.n}">${s.n}</button></td><td>${dirPill(dirG(s.g))} ${TYPEL[s.g.type]}${s.g.until ? ' 📅 ' + fmtDate(s.g.until) : ''}</td><td class="n">${s.g.until && s.g.mode === 'deadline' ? fmt(effWk(s.g)) + ' / week' : fmt(s.g.amt) + ' ' + UN[s.g.unit]}</td></tr>`);
-  h += `</table></div>`;
-  const sub = findSub(S.cat, S.sub);
-  if (sub) h += goalEditor(sub);
-  return h;
-}
-
-let CHAINS = [];   // filled by load()
-function viewChains() {
-  let h = `<div class="card hl"><h2>Chains · for time you did not plan</h2>
-  <p class="note">Don't want to plan the whole day, or the weekend? A chain is a short ready-made order of categories WITH a subcategory each. When nothing is planned, "next" suggests the first step; after that it suggests the second, and so on. Every step still needs your tap. Chaining small steps also helps against task paralysis.</p></div>`;
-  CHAINS.forEach((ch, ci) => {
-    h += `<div class="card"><div class="row"><input type="text" data-chname="${ci}" value="${ch.name}"><button class="btn sm" data-chdel="${ci}">Delete chain</button></div><div class="row" style="margin-top:8px;align-items:flex-start">`;
-    ch.steps.forEach((st, si) => {
-      h += `${si ? '<span class="note" style="align-self:center">›</span>' : ''}<div style="display:flex;flex-direction:column;align-items:center;gap:4px">${tileArt(st.c)}
-      <select data-stc="${ci}:${si}">${ORDER.map(id => `<option value="${id}" ${id===st.c?'selected':''}>${CATS[id].name}</option>`).join('')}</select>
-      <select data-std="${ci}:${si}"><option value="">(no detail)</option>${CATS[st.c].subs.map(s => `<option ${s.n===st.d?'selected':''}>${s.n}</option>`).join('')}</select>
-      <button class="btn sm" data-stdel="${ci}:${si}">remove</button></div>`;
-    });
-    h += `<button class="btn sm" data-stadd="${ci}">＋ step</button></div></div>`;
-  });
-  h += `<button class="btn" data-chadd="1">＋ new chain</button>`;
-  const ch = CHAINS[Math.min(S.chain, CHAINS.length - 1)];
-  if (ch && ch.steps.length) {
-    const f = ch.steps[0], rest = ch.steps.slice(1).map(x => `${CATS[x.c].name}${x.d ? ' (' + x.d + ')' : ''}`).join(' › ');
-    h += `<div class="card"><h2>On the tap screen (preview)</h2><div class="row">${CHAINS.map((x, i) => `<button class="tab ${i === S.chain ? 'on' : ''}" data-chpick="${i}">${x.name}</button>`).join('')}</div>
-    <div class="phone" style="margin-top:8px"><div class="hero">${tileArt(f.c, 'big')}<b>${CATS[f.c].name}</b><div class="chips" style="justify-content:center"><span class="det">${f.d || '–'}</span></div>
-    <span class="note">Nothing planned: suggested chain "${ch.name}"</span>${rest ? `<span class="note">then: ${rest}</span>` : ''}
-    <div class="row"><span class="btn sm">next</span><span class="btn sm">pick</span></div></div></div>
-    <p class="note">Which chain is suggested when (and whether chains are on at all) is a setting. <button class="btn sm" data-go="settings">Settings</button></p></div>`;
-  }
-  return h;
-}
-
 function render() {
   tabs();
-  $v.innerHTML = S.tab === 'cats' ? viewCats() : S.tab === 'goals' ? viewGoals() : viewChains();
+  $v.innerHTML = viewCats();
 }
 
 // ---------- events ----------
@@ -470,9 +425,9 @@ document.addEventListener('click', e => {
   const d = t.dataset; if (!Object.keys(d).length) return;
   const sub = findSub(S.cat, S.sub), c = CATS[S.cat], cg = c && c.goal;
   if (d.go) { TBDefaults.go(d.go); return; }
+  if (d.toplans) { toPlans(d.toplans); return; }
   if (d.tab) S.tab = d.tab;
   else if (d.cat) { S.cat = d.cat; S.sub = (CATS[d.cat] || { subs: [] }).subs[0]?.n || null; }
-  else if (d.goto) S.tab = 'goals';
   else if (d.sub) S.sub = d.sub;
   else if (d.addsub) { document.getElementById('addrow').hidden = false; document.getElementById('newsub').focus(); return; }
   else if (d.addok) { const v = clean(document.getElementById('newsub').value); if (v && !findSub(S.cat, v)) { c.subs.push({ n: v, g: G('keep', 'flex', 'week', 120) }); S.sub = v; } }
@@ -490,11 +445,6 @@ document.addEventListener('click', e => {
   else if (d.sc) { if (sub && sub.sc && d.sc !== S.cat) { c.subs.splice(c.subs.indexOf(sub), 1); CATS[d.sc].subs.push(sub); S.cat = d.sc; } }
   else if (cg && d.cunit) { cg.amt = conv(cg, d.cunit); cg.unit = d.cunit; }
   else if (cg && d.camt) cg.amt = Math.max(0, cg.amt + (+d.camt) * stepVal(cg));
-  else if (d.chadd) CHAINS.push({ name: 'New chain', steps: [{ c: 'a06', d: '' }] });
-  else if (d.chdel) { CHAINS.splice(+d.chdel, 1); S.chain = 0; }
-  else if (d.stadd) CHAINS[+d.stadd].steps.push({ c: 'a05', d: '' });
-  else if (d.stdel) { const [a, b] = d.stdel.split(':').map(Number); CHAINS[a].steps.splice(b, 1); }
-  else if (d.chpick) S.chain = +d.chpick;
   else return;
   persist(); render();
   if (S.pick) { S.pick = false; const di = document.querySelector('[data-date]'); if (di) { di.focus(); try { di.showPicker(); } catch (err) {} } }
@@ -508,21 +458,21 @@ document.addEventListener('change', e => {
   else if (d.kid !== undefined && sub) sub.kids[+d.kid].on = t.checked;
   else if (d.typed) { const v = parseH(t.value); if (v !== null) { if (d.typed === 'total') sub.g.total = v; else (d.typed === 'cat' ? c.goal : sub.g).amt = v; } }
   else if (d.date && sub) { if (t.value) sub.g.until = t.value; }
-  else if (d.chname) CHAINS[+d.chname].name = clean(t.value) || 'Chain';
-  else if (d.stc) { const [a, b] = d.stc.split(':').map(Number); CHAINS[a].steps[b] = { c: t.value, d: '' }; }
-  else if (d.std) { const [a, b] = d.std.split(':').map(Number); CHAINS[a].steps[b].d = t.value; }
   else return;
   persist(); render();
 });
-// Entry point from Overviews goal stamps: categories.html#cat=a09 (optional &sub=Client%20work)
+// Entry points from Overviews goal stamps (categories.html#cat=a09), the app's "Goals" item (#goals) and old #chains links:
+// 04q3 → Plans (Goals tab, that tile open / Templates tab). #cat=sleep and system tiles stay here.
+function toPlans(hash) {
+  try { if (window.parent && window.parent !== window) { TBDefaults.go('plans', hash); return; } } catch (e) { /* not in the frame */ }
+  location.replace('plans.html#' + hash);
+}
 function fromHash() {
   const p = new URLSearchParams(location.hash.slice(1)), id = p.get('cat');
-  if (p.has('goals') && !id) { S.tab = 'goals'; render(); return; }
-  if (p.has('chains')) { S.tab = 'chains'; render(); return; }
-  if (!id || !(CATS[id] || id === 'sleep')) return;  // 02j: also #cat=sleep (Bedtime goal stamp in Overviews)
-  S.tab = 'goals'; S.cat = id;
-  S.sub = id === 'sleep' ? null : (p.get('sub') && findSub(id, p.get('sub'))) ? p.get('sub') : (CATS[id].subs[0] || {}).n || null;
-  render();
+  if (p.has('chains')) { toPlans('templates'); return; }
+  if (id && CATS[id]) { toPlans('goals=' + id); return; }
+  if (p.has('goals')) { toPlans('goals'); return; }
+  if (id === 'sleep' || id === 'stuck') { S.cat = id; S.sub = null; render(); }
 }
 window.addEventListener('hashchange', fromHash);
 load();

@@ -13,16 +13,18 @@
   var base = me ? me.src.replace(/_shared\/nav\.js(\?.*)?$/, '') : '../';
 
   // [label, path from the mockup folder, status]  status: '' = designed, 'soon' = placeholder page
+  // 04q7 (2026-12-03): Plans + Goals = 02q plan rethink v5 (replaces 02a / 02p Plans and the 02b Goals tab);
+  // Yes-check is retired: "Can I say yes?" lives in 02q Goals. Categories (tiles + activities) stays 02b.
   var PAGES = [
     ['Tap',        '02g_tap/tap.html',               ''],
-    ['Plans',      '02a_plans/plans.html',           ''],
+    ['Plans',      '02q_plan_rethink/plans.html',    ''],
     ['Categories', '02b_categories/categories.html', ''],
-    ['Goals',      '02b_categories/categories.html#cat=a09', ''],
+    ['Goals',      '02q_plan_rethink/plans.html#goals', ''],
     ['Overviews',  '02c_overviews/overviews.html',   ''],
     ['Rewards',    '02d_rewards/rewards.html',       ''],
     ['Check-in',   '06_checkin/checkin.html',        'soon'],
     ['Journey',    '07_journey/journey.html',        ''    ],
-    ['Yes-check',  '08_yes_check/yes_check.html',    ''    ],
+    ['Yes-check',  '02q_plan_rethink/plans.html#goals', ''],   // retired page → "Can I say yes?" in 02q Goals
     ['Settings',   '02e_settings/settings.html',     ''],
     ['Content',    '02f_content/content.html',       ''],
     ['Navigation', '02k_navigation/navigation.html', '']
@@ -36,12 +38,14 @@
   function file(p) { return p.split('#')[0]; }
   function here() {
     var path = decodeURIComponent(location.pathname).replace(/\\/g, '/');
-    var onGoals = /(^|[#&])cat=/.test(location.hash.slice(1));
+    var onGoals = /(^|[#&])(cat=|goals)/.test(location.hash.slice(1));
     var hit = '';
     PAGES.forEach(function (p) {
       if (path.slice(-file(p[1]).length) !== file(p[1])) return;
       if (p[0] === 'Goals' && !onGoals) return;
       if (p[0] === 'Categories' && onGoals) return;
+      if (p[0] === 'Plans' && onGoals) return;
+      if (p[0] === 'Yes-check') return;   // same page as Goals: never the highlighted one
       hit = p[0];
     });
     return hit;

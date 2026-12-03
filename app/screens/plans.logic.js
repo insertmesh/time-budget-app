@@ -14,6 +14,11 @@
   'use strict';
 
   const DRAFT_ONLY = ['changed', 'pendingAdd', 'isNew', 'mine'];
+  // 04q1: the new Plans engine (app\data\plan_engine.js). Node: required; browser: window.TBPlanEngine if the page loads it.
+  function engine() {
+    if (typeof module !== 'undefined' && module.exports) { try { return require('../data/plan_engine.js'); } catch (e) { return null; } }
+    return root.TBPlanEngine || null;
+  }
   const r5 = m => Math.max(5, Math.round(m / 5) * 5);
   const cp = x => JSON.parse(JSON.stringify(x));
   const pad = n => String(n).padStart(2, '0');
@@ -130,10 +135,54 @@
     }
     return { meta: m, plan: buildDay(iso, m, tpls, ctx) };
   }
+  /* 04r: the engine's extra input from the saved data (T = TBData or any { list(type), setting(key, def) }): goal entries,
+     chains, engine Settings (numbers / booleans coerced like the tap screen). No entries or no engine → {} (old day logic).
+     Every screen that shows "planned" (tap screen, Overviews, Rewards, Check-in) passes this to planFor, so all agree with Plans. */
+  function engineCtx(T) {
+    const E = engine(); if (!E || !T) return {};
+    let entries = []; try { entries = T.list('entry') || []; } catch (e) { entries = []; }
+    if (!entries.length) return {};
+    const settings = {};
+    Object.keys(E.SETTINGS).forEach(k => {
+      const d = E.SETTINGS[k], v = T.setting(k, d);
+      settings[k] = typeof d === 'number' ? (isFinite(parseFloat(v)) ? parseFloat(v) : d) : typeof d === 'boolean' ? (v !== false && v !== 'false') : v;
+    });
+    let chains = []; try { chains = T.list('chain') || []; } catch (e) { chains = []; }
+    return { entries, chains, settings };
+  }
+  /* 04r: planFor for many dates (Overviews' month, Rewards' week): one engine run per week instead of one per date.
+     src = planFor's src without `day` (dayRecords = all saved days). Returns iso → { wake, bed, blocks, base } | null. */
+  function planCache(src) {
+    const weeks = {}, E = src && src.entries && engine();
+    return iso => {
+      if (!E) return planFor(iso, Object.assign({}, src, { day: (src.dayRecords || []).find(r => r && r.id === iso && !r.deleted) || null }));
+      const mon = weekOf(iso)[0];
+      if (!weeks[mon]) {
+        const x = withSkips(src.templates, src.dayRecords || []);
+        weeks[mon] = E.planWeek({ date: iso, types: x.types, dayRecords: x.dayRecords, calendar: src.calendar, chains: src.chains, entries: src.entries, settings: src.settings, buffer: src.buffer });
+      }
+      const d = E.dayBlocks(weeks[mon], iso); if (!d) return null;
+      d.blocks = d.blocks.filter(b => b.dur > 0);
+      d.base = typeIdFor(iso, (src.dayRecords || []).find(r => r && r.id === iso && !r.deleted) || null, src.templates || {});
+      return d;
+    };
+  }
   /* For the timer (04h): src = { day: rec|null, templates: {id: tpl}, dayRecords: [day], calendar: [calendar_date], wake, bed }.
+     04q1: add entries (+ chains, settings) and load ../data/plan_engine.js to get the new engine's day (see planFor below).
      Returns { wake, bed, blocks } for that date; same result Plans shows. */
   function planFor(iso, src) {
     src = src || {};
+    // 04q1: with goal entries (src.entries) and the new engine loaded, the day comes from the week engine:
+    // locked parts in their range, calendar dates, picked chains, then goal time. Same { wake, bed, blocks } shape (pin = start).
+    const E = src.entries && engine();
+    if (E) {
+      const x = withSkips(src.templates, src.dayRecords || (src.day ? [src.day] : []));   // 04q2: locked parts left out for a day
+      const w = E.planWeek({ date: iso, types: x.types, dayRecords: x.dayRecords, calendar: src.calendar,
+        chains: src.chains, entries: src.entries, settings: src.settings, buffer: src.buffer });
+      const d = E.dayBlocks(w, iso);
+      if (d) d.blocks = d.blocks.filter(b => b.dur > 0);
+      return d;
+    }
     const ctx = { repeats: repeatsOn(iso, src.dayRecords), late: lateRepeats(iso, src.day, src.dayRecords), cal: (src.calendar || []).filter(e => e.date === iso), wake: src.wake, bed: src.bed };
     return dayPlan(iso, src.day || null, src.templates || {}, ctx).plan;
   }
@@ -169,60 +218,6 @@
   }
   function perTile(p, cats) { const o = {}; cats.forEach(k => o[k] = 0); p.blocks.forEach(x => { o[x.k] = (o[x.k] || 0) + x.dur; }); return o; }
   const isFlex = x => !x.cal && x.pin == null;
-
-  // ---------- week: + / −, sliders, auto-fix (plans = { date: plan }, week = [dates]) → returns the dates it changed ----------
-  function stepSize(net, mode) {
-    if (mode && mode !== 'auto') return +mode;
-    const n = Math.abs(net); return n >= 120 ? 60 : n >= 45 ? 30 : n >= 15 ? 15 : Math.max(5, Math.round(n / 5) * 5);
-  }
-  function weekStats(plans, week) {
-    let awake = 0, planned = 0, unpl = 0, over = 0;
-    week.forEach(d => { const L = layoutDay(plans[d]); awake += L.awake; planned += L.planned; unpl += L.unplanned; over += L.over; });
-    const net = planned - awake;
-    return { awake, planned, unpl, over, net, state: net > 10 ? 'over' : net < -10 ? 'under' : 'ok' };
-  }
-  function adjustTile(plans, week, k, delta, fallbackDay) {   // exact: adds / removes delta minutes over the tile's flexible blocks this week
-    const bl = [], touched = new Set();
-    week.forEach(d => plans[d].blocks.forEach(x => { if (x.k === k && isFlex(x)) { bl.push(x); touched.add(d); } }));
-    if (!bl.length) { if (delta > 0) { const d = fallbackDay || week[0]; plans[d].blocks.push({ k, d: null, sub: null, dur: delta, pin: null }); touched.add(d); } return [...touched]; }
-    const tot = bl.reduce((a, x) => a + x.dur, 0); let done = 0;
-    bl.forEach(x => { const add = Math.round(delta * x.dur / tot / 5) * 5; const nd = Math.max(5, x.dur + add); done += nd - x.dur; x.dur = nd; });
-    const big = bl.reduce((a, x) => x.dur > a.dur ? x : a, bl[0]); big.dur = Math.max(5, big.dur + (delta - done));
-    return [...touched];
-  }
-  function autoFix(plans, week, touchedTiles, dragged) {   // every day: the other flexible blocks absorb the difference so the day is full again
-    const changed = [], tt = touchedTiles || new Set();
-    week.forEach(d => {
-      const p = plans[d], L = layoutDay(p), room = L.awake - L.planned;
-      if (!room) return;
-      let others = p.blocks.filter(x => !tt.has(x.k) && isFlex(x));
-      if (!others.length) others = p.blocks.filter(x => x.k !== dragged && isFlex(x));
-      const O = others.reduce((a, x) => a + x.dur, 0);
-      if (!O) return;
-      const f = Math.max(0, (O + room) / O);
-      others.forEach(x => x.dur = Math.max(5, Math.round(x.dur * f / 5) * 5));
-      const rest = (O + room) - others.reduce((a, x) => a + x.dur, 0), big = others.reduce((a, x) => x.dur > a.dur ? x : a, others[0]);
-      big.dur = Math.max(5, big.dur + rest); changed.push(d);
-    });
-    return changed;
-  }
-  function scaleTile(plans, week, k, newTotal) {   // sets tile k's weekly total; returns { date: change }
-    const cur = {}; let flexSum = 0, fixSum = 0;
-    week.forEach(d => { cur[d] = 0; plans[d].blocks.forEach(x => { if (x.k !== k) return; if (isFlex(x)) { cur[d] += x.dur; flexSum += x.dur; } else fixSum += x.dur; }); });
-    const target = Math.max(0, newTotal - fixSum), delta = {};
-    if (!flexSum) {
-      if (target <= 0) { week.forEach(d => delta[d] = 0); return delta; }
-      const each = r5(target / week.length);   // tile not planned yet this week: one block per day
-      week.forEach(d => { plans[d].blocks.push({ k, d: null, sub: null, dur: each, pin: null }); delta[d] = each; }); return delta;
-    }
-    const f = target / flexSum;
-    week.forEach(d => {
-      let after = 0;
-      plans[d].blocks = plans[d].blocks.filter(x => { if (x.k !== k || !isFlex(x)) return true; x.dur = Math.round(x.dur * f / 5) * 5; after += x.dur; return x.dur >= 5; });
-      delta[d] = after - cur[d];
-    });
-    return delta;
-  }
 
   // ---------- goals (goal records, DATA_MODEL D8) ----------
   // minutes a goal asks for over a span of `days` days; null when it no longer applies
@@ -325,9 +320,247 @@
     return at;
   }
 
-  const api = { STEP, parseClock, parseDur, insertBlock, r5, addDays, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
-    repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor,
-    layoutDay, perTile, isFlex, stepSize, weekStats, adjustTile, autoFix, scaleTile,
+  // ---------- 04q2: Days tab glue for the engine (app\data\plan_engine.js) ----------
+  /* Day record field added by 04q2: skip = [partIndex] = a locked part left out for this day (unlock → Delete → "Stay hungry?").
+     For the engine the part becomes a 0-minute normal block (skipped, was = its minimum) on a per-day copy of the
+     day type (id '<type>~<date>'; part indexes stay the same, so `at` keeps working). Never saved; only engine input. */
+  function typeIdFor(iso, rec, types) {
+    const t = types || {};
+    if (rec && rec.base && t[rec.base]) return rec.base;
+    const w = weekdayOf(iso) < 5 ? 'work' : 'weekend';
+    return t[w] ? w : Object.keys(t)[0] || null;
+  }
+  function withSkips(types, dayRecords) {
+    const list = Array.isArray(dayRecords) ? dayRecords : Object.values(dayRecords || {});
+    if (!list.some(r => r && !r.deleted && r.skip && r.skip.length)) return { types: types || {}, dayRecords: list };
+    const T = Object.assign({}, types);
+    const recs = list.map(r => {
+      if (!r || r.deleted || !r.skip || !r.skip.length) return r;
+      const base = typeIdFor(r.id, r, types); if (!base) return r;
+      const id = base + '~' + r.id, t = cp(types[base]);
+      t.blocks = (t.blocks || []).map((b, i) => r.skip.includes(i) ? { k: b.k, d: b.d || null, sub: b.sub || null, dur: 0, pin: null, skipped: true, was: b.dur || 0, wasWork: !!b.work } : b);
+      T[id] = t;
+      return Object.assign({}, r, { base: id });
+    });
+    return { types: T, dayRecords: recs };
+  }
+  /* one day's engine blocks (week.blocks[iso]) → numbers for the Days budget box and the week strip
+     left = unplanned gaps ≥ 20 min · small = gaps under 20 min (buffer) · over = minutes past bedtime (late goal time)
+     + minutes locked parts run past their range */
+  function dayStats(blocks) {
+    const o = { left: 0, small: 0, over: 0, lateParts: 0, goal: 0 };
+    (blocks || []).forEach(b => {
+      if (!(b.dur > 0)) return;
+      if (b.kind === 'gap') { if (b.dur >= 20) o.left += b.dur; else o.small += b.dur; return; }
+      if (b.late === true) o.over += b.dur;
+      else if (b.late > 0) o.lateParts = Math.max(o.lateParts, b.late);
+      if (b.kind === 'goal') o.goal += b.dur;
+    });
+    return o;
+  }
+  /* the two-box length field [h] h [min] min (digits keypad) → minutes, snapped to 5; null = can't read it.
+     Empty boxes count as 0; both empty = null. Max 24 h. */
+  function lenFromBoxes(h, m) {
+    h = String(h == null ? '' : h).trim(); m = String(m == null ? '' : m).trim();
+    if (!h && !m) return null;
+    if ((h && !/^\d+$/.test(h)) || (m && !/^\d+$/.test(m))) return null;
+    const v = (+h || 0) * 60 + (+m || 0);
+    return Math.min(1440, snap5(v));
+  }
+  // a day record as saved by the Days tab: only the fields that carry something (so "no change" compares equal)
+  const DAY_FIELDS = ['base', 'wake', 'bed', 'at', 'chains', 'extra', 'adj', 'fill', 'skip'];
+  function cleanDay(rec) {
+    const out = { id: rec.id };
+    DAY_FIELDS.forEach(f => {
+      const v = rec[f];
+      if (v == null || v === false) return;
+      if (Array.isArray(v) && !v.length) return;
+      if (typeof v === 'object' && !Array.isArray(v)) {
+        const o = {}; Object.keys(v).forEach(k => { if (v[k] != null && v[k] !== 0) o[k] = v[k]; });
+        if (!Object.keys(o).length) return;
+        out[f] = o; return;
+      }
+      out[f] = v;
+    });
+    return out;
+  }
+
+  /* ---------- 04q3: Goals tab glue (entries = goal entries, see app\data\plan_engine.js header) ----------
+     All functions work on copies and return new lists; the page saves the difference (entryDiff). */
+  const KORDER = { must: 0, need: 1, want: 2 };
+  const sortEntries = es => es.slice().sort((a, b) => (KORDER[a.kind] - KORDER[b.kind]) || ((a.order ?? 1e9) - (b.order ?? 1e9)));
+  const actGoal = e => (e.acts && e.acts.length ? e.acts.reduce((s, a) => s + (a.min || 0), 0) : (e.goal || 0));
+  const fixGoal = e => { e.goal = actGoal(e); return e; };
+  // records to write / delete so the store matches `next` (compares without the store stamp u)
+  function entryDiff(prev, next) {
+    const strip = r => { const x = cp(r); delete x.u; return JSON.stringify(x); };
+    const old = {}; (prev || []).forEach(e => { old[e.id] = e; });
+    const put = (next || []).filter(e => !old[e.id] || strip(old[e.id]) !== strip(e));
+    const ids = new Set((next || []).map(e => e.id));
+    return { put, remove: (prev || []).filter(e => !ids.has(e.id)).map(e => e.id) };
+  }
+  // the same for the old `goal` records the old screens still read (TBDefaults.legacyGoals(entries) → next)
+  function goalDiff(prevList, nextObj) {
+    const next = Object.values(nextObj || {});
+    const d = entryDiff((prevList || []).map(g => { const x = cp(g); delete x.u; return x; }), next);
+    return d;
+  }
+  // move an entry to a section (must / need / want), before entry `beforeId` (null = at the end); orders renumbered 0…n
+  function moveEntry(entries, id, kind, beforeId) {
+    const es = cp(entries || []), e = es.find(x => x.id === id); if (!e || !KORDER.hasOwnProperty(kind)) return es;
+    const from = e.kind; e.kind = kind;
+    const sec = sortEntries(es.filter(x => x.kind === kind && x.id !== id));
+    const at = beforeId ? sec.findIndex(x => x.id === beforeId) : -1;
+    sec.splice(at >= 0 ? at : sec.length, 0, e);
+    sec.forEach((x, i) => { x.order = i; });
+    if (from !== kind) sortEntries(es.filter(x => x.kind === from)).forEach((x, i) => { x.order = i; });
+    return es;
+  }
+  // activities of a tile that no entry uses yet (rule 3: inside one tile an activity belongs to one entry)
+  function freeSubs(entries, subcats, cat) {
+    const used = new Set(); (entries || []).filter(e => e.cat === cat).forEach(e => (e.acts || []).forEach(a => used.add(a.sub)));
+    return (subcats || []).filter(s => s.cat === cat && !s.deleted && !used.has(s.id)).sort((a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || String(a.name).localeCompare(b.name));
+  }
+  // a new entry for a tile in a section: its first free activity, 1 h a week (0 when the tile has no free activity)
+  function addEntry(entries, cat, kind, subcats, id) {
+    const es = cp(entries || []), f = freeSubs(es, subcats, cat)[0];
+    const order = es.filter(x => x.kind === kind).reduce((m, x) => Math.max(m, (x.order ?? -1) + 1), 0);
+    const e = { id, cat, kind, order, acts: f ? [{ sub: f.id, d: f.name, min: 60 }] : [], goal: f ? 60 : 0 };
+    es.push(e); return es;
+  }
+  // add an activity (subcategory) to an entry with `min` minutes a week (goal goes up by min); opts.until = 'YYYY-MM-DD' (one week only)
+  function addAct(entries, eid, sub, name, min, opts) {
+    const es = cp(entries || []), e = es.find(x => x.id === eid); if (!e || !sub) return es;
+    if (es.some(x => x.cat === e.cat && (x.acts || []).some(a => a.sub === sub))) return es;   // already in an entry of this tile
+    const a = { sub, d: name, min: Math.max(0, Math.round((min || 0) / STEP) * STEP) };
+    if (opts && opts.until) a.until = opts.until;
+    e.acts = (e.acts || []).concat(a); fixGoal(e); return es;
+  }
+  // take an activity out of its entry (its minutes leave the goal → Unplanned); tapped time then counts as the tile's "Other"
+  function removeAct(entries, eid, sub) {
+    const es = cp(entries || []), e = es.find(x => x.id === eid); if (!e) return es;
+    e.acts = (e.acts || []).filter(a => a.sub !== sub); fixGoal(e); return es;
+  }
+  // activity order inside an entry ('lowest first' takes from the bottom, freed time goes to the top)
+  function moveAct(entries, eid, from, to) {
+    const es = cp(entries || []), e = es.find(x => x.id === eid); if (!e || !e.acts || !e.acts[from]) return es;
+    const [a] = e.acts.splice(from, 1); e.acts.splice(Math.max(0, Math.min(e.acts.length, to)), 0, a); return es;
+  }
+  function toggleLock(entries, eid, sub) {
+    const es = cp(entries || []), e = es.find(x => x.id === eid), a = e && (e.acts || []).find(x => x.sub === sub); if (!a) return es;
+    if (a.lock) delete a.lock; else a.lock = true; return es;
+  }
+  // "this week only" activities (Can I say yes? → Keep it) leave after their week: until < today → removed
+  function expireActs(entries, today) {
+    const gone = [], es = cp(entries || []);
+    es.forEach(e => { const keep = (e.acts || []).filter(a => !(a.until && a.until < today)); if (keep.length !== (e.acts || []).length) { (e.acts || []).filter(a => !keep.includes(a)).forEach(a => gone.push({ eid: e.id, sub: a.sub, d: a.d })); e.acts = keep; fixGoal(e); } });
+    return { entries: es, gone };
+  }
+  // "Can I say yes?" preview: the Unplanned-time slider with tried items (minutes) taken out first
+  function tryPreview(week, tryMin, buffer) {
+    const left = (week ? week.left : 0) - (tryMin || 0);
+    if (left < 0) return { left, over: -left, buffer: 0, unplanned: 0 };
+    const b = buffer == null ? Math.round(left / 2 / STEP) * STEP : Math.max(0, Math.min(left, buffer));
+    return { left, over: 0, buffer: b, unplanned: left - b };
+  }
+  // a week accepted in Goals stays accepted while goals and plannable time are the same ("any change after Accept reopens it")
+  const weekSig = w => (w ? Math.round(w.G) + '|' + Math.round(w.C) : '');
+  // traffic-light text line (rule 5: colour + text carry ahead / behind; no "plan so far" tick)
+  function tlLine(st, fmt) {
+    const f = fmt || (m => Math.round(m) + ' min');
+    if (!st || !st.target) return { word: 'no goal this week', cls: 'none' };
+    if (st.tl === 'blue') return { word: 'reached' + (st.tap > st.target ? ' · ' + f(st.tap - st.target) + ' more' : ''), cls: 'blue' };
+    const d = Math.round(st.diff), ahead = d >= 0;
+    const tail = Math.abs(d) >= 5 ? (ahead ? f(d) + ' ahead' : f(-d) + ' behind') : 'on time';
+    if (st.tl === 'green') return { word: 'on your plan · ' + tail, cls: 'green' };
+    if (st.tl === 'yellow') return { word: 'off your plan, still OK · ' + tail, cls: 'yellow' };
+    return { word: (ahead ? 'far ahead · ' : "won't reach it at this rate · ") + tail, cls: 'red' };
+  }
+
+  // ---------- 04q4: timed chains editor (rule 13) ----------
+  /* Stored the way the engine runs them (plan_engine.js chainTimeline): a step keeps its full window; every "∥ same time"
+     step right below it takes its own length out of that window. The editor shows what gets logged:
+     the step above = its window minus its ∥ steps. So changing a ∥ step changes the step above (window stays);
+     changing the step above changes nothing else (the window grows / shrinks). */
+  const chHead = (steps, si) => { let j = si - 1; while (j > 0 && steps[j].par) j--; return j; };
+  const chPars = (steps, j) => { const o = []; for (let i = j + 1; i < steps.length && steps[i].par; i++) o.push(i); return o; };
+  function chainRows(chain) {
+    const st = (chain && chain.steps) || [];
+    const rows = st.map((s, i) => ({ i, k: s.k || s.c, sub: s.sub || null, d: s.d || null, dur: s.dur || 0, stored: s.dur || 0, par: !!(s.par && i > 0), group: [] }));
+    rows.forEach((r, i) => {
+      if (r.par) return;
+      const ps = chPars(st, i); let left = r.stored;
+      ps.forEach(j => { const d = Math.min(rows[j].stored, left); rows[j].dur = d; left -= d; });
+      r.dur = left; r.group = ps; if (ps.length) r.together = r.stored;
+    });
+    return { rows, window: rows.reduce((a, r) => a + r.dur, 0) };
+  }
+  const chStep = (k, sub, d, dur, par) => Object.assign({ k, c: k, sub: sub || null, d: d || null, dur }, par ? { par: true } : {});
+  const chNorm = s => chStep(s.k || s.c, s.sub, s.d, Math.max(STEP, Math.round((s.dur || 0) / STEP) * STEP), s.par);
+  // length shown in the editor typed / stepped → returns { chain, ok, msg? }
+  function chainSetLen(chain, si, v) {
+    const c = cp(chain), st = c.steps, R = chainRows(c).rows; v = Math.max(STEP, Math.round(v / STEP) * STEP);
+    if (!st[si]) return { chain: c, ok: false };
+    if (R[si].par) {
+      const h = chHead(st, si), others = R[h].group.filter(j => j !== si).reduce((a, j) => a + R[j].dur, 0), max = R[h].stored - others - STEP;
+      if (max < STEP) return { chain: c, ok: false, msg: 'The step above is too short to share its time.' };
+      st[si].dur = Math.min(v, max);
+      return { chain: c, ok: true, msg: v > max ? 'Same time can be at most ' + max + ' min here (the step above keeps 5 min).' : '' };
+    }
+    st[si].dur = v + R[si].group.reduce((a, j) => a + R[j].dur, 0);
+    return { chain: c, ok: true };
+  }
+  // "› then" ↔ "∥ same time" (not for the first step) → { chain, ok, msg? }
+  function chainTogglePar(chain, si) {
+    const c = cp(chain), st = c.steps, R = chainRows(c).rows;
+    if (si < 1 || !st[si]) return { chain: c, ok: false };
+    if (R[si].par) {   // back to "then": its own length after the step above; ∥ steps below it now share its time
+      st[si].dur = R[si].dur + chPars(st, si).reduce((a, j) => a + R[j].dur, 0); delete st[si].par;
+      return { chain: c, ok: true };
+    }
+    const h = chHead(st, si), mine = R[si].group.reduce((a, j) => a + R[j].dur, 0);
+    const room = R[h].stored - R[h].group.reduce((a, j) => a + R[j].dur, 0) - mine - STEP;   // what the step above can give
+    if (room < STEP) return { chain: c, ok: false, msg: 'The step above is too short to share its time.' };
+    st[si].dur = Math.min(R[si].dur, room); st[si].par = true;
+    return { chain: c, ok: true, msg: R[si].dur > room ? 'Shortened to fit into the step above.' : '' };
+  }
+  // remove a step; its ∥ steps become normal steps (their logged length stays) → { chain, ok, msg? }
+  function chainRemoveStep(chain, si) {
+    const c = cp(chain), st = c.steps, R = chainRows(c).rows;
+    if (!st[si]) return { chain: c, ok: false };
+    if (st.length < 2) return { chain: c, ok: false, msg: 'A chain needs at least one step. Delete the chain instead.' };
+    if (!R[si].par) R[si].group.forEach(j => { st[j].dur = R[j].dur; delete st[j].par; });
+    st.splice(si, 1); if (st[0]) delete st[0].par;
+    return { chain: c, ok: true };
+  }
+
+  // ---------- 04q4: day types (Templates tab, rule 14) ----------
+  // a template block i was removed: day records pointing at part indexes (`at`, `skip`) follow the shift. Returns a new record or null (unchanged).
+  function dropPartIndex(rec, i) {
+    if (!rec || (!rec.at && !rec.skip)) return null;
+    const o = cp(rec); let ch = false;
+    if (o.at) { const n = {}; Object.keys(o.at).forEach(k => { const j = +k; if (j === i) { ch = true; return; } if (j > i) ch = true; n[j > i ? j - 1 : j] = o.at[k]; }); o.at = n; if (!Object.keys(n).length) delete o.at; }
+    if (o.skip) { const n = o.skip.filter(j => j !== i).map(j => j > i ? j - 1 : j); if (n.length !== o.skip.length || o.skip.some(j => j > i)) ch = true; o.skip = n; if (!n.length) delete o.skip; }
+    return ch ? o : null;
+  }
+  // range check for a locked part: '' = OK, else the reason
+  function rangeProblem(from, to, dur) {
+    if (from != null && to != null && to <= from) return 'The range ends before it starts.';
+    if (from != null && to != null && to - from < dur) return 'The range is shorter than the minimum length.';
+    return '';
+  }
+  // a day type explicitly given to a date (Calendar shows only these; empty = the default type is used)
+  const explicitType = (rec, types) => (rec && !rec.deleted && rec.base && types && types[rec.base] ? rec.base : null);
+  // "Default days": every date of the list without its own day type gets Workday (Mon–Fri) / Weekend (Sat, Sun)
+  function defaultDays(dates, recOf, types) {
+    return (dates || []).filter(d => !explicitType(recOf(d), types)).map(d => [d, typeIdFor(d, null, types)]).filter(x => x[1]);
+  }
+
+  const api = { STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, cleanDay, DAY_FIELDS, addDays,
+    chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, defaultDays,
+    entryDiff, goalDiff, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, expireActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
+    repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,
+    layoutDay, perTile, isFlex,
     goalMinutes, goalTargets, goalStatus, doneMinutes, cleanBlock, toDayRecord, toTemplateRecord, undoRecord, DRAFT_ONLY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBPlansLogic = api;

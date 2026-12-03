@@ -102,7 +102,7 @@ var CATS = [
   { id:'a01', n:'Family', c:'#C77FA3' }, { id:'a02', n:'Friends', c:'#D88A72' }, { id:'a04', n:'Hobby', c:'#9C88CC' }, { id:'a03', n:'Self Care', c:'#E0B45F' } ];
 var COL = {}, TITLE = {}; CATS.forEach(function (c) { COL[c.id] = c.c; TITLE[c.id] = c.n; });
 var AWAKE_WEEK = 112;
-var QN = ['Work', 'Getting around', 'Family & friends', 'Free time', 'Stuck time', 'Chores & admin'];
+var QN = ['Work', 'Getting around', 'Family & friends', 'Hobby & Self Care', 'Stuck time', 'Chores & admin'];
 var EXISTING = ['Client work','Production','Emails & calls','Problem solving','Picking up kids','Drive to friends','Drive to family','Appointments','Cleaning, dishes','Laundry','Admin & paperwork','Shopping','Repairs','Coffee / breakfast','Lunch break','Dinner','Cooking','Watching TV','Kids','Partner','Outing','Meeting','Call','Helping out','Party','Making music','Synths','TV','Games','Sofa','Walk'];
 var PRE = {
   fam: ['Partner','Kids','Parents','Siblings','Pets'], frd: ['Meeting','Call','Party'],
@@ -139,7 +139,7 @@ function A(g, k) { return S.ans[g][k]; }
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
 function enc(s) { return encodeURIComponent(s); }
 function fmt(m) { var h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min'; }
-function hm(m) { return Math.floor(m / 60) + ':' + ('0' + m % 60).slice(-2); }
+function hm(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }   // 04r: 24 h with leading zero (09:05)
 function nh(h) { return (Math.round(h * 2) / 2) + ' h'; }
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function allTags(list, group) { return list.concat(S.extra[group] || []); }
@@ -250,7 +250,7 @@ function home() {
   var qd = S.qDone.filter(Boolean).length;
   var h = top('Journey', null) + '<div><div class="row"><b>Day ' + d + ' of about 30</b><span class="grow"></span><button class="btn sm" data-go="intro">What is Journey?</button></div><div class="dots" style="margin-top:6px">' + dots + '</div><p class="small muted" style="margin-top:6px">A few days of tapping first, then a few short steps. You can open any step early.</p></div>';
   if (d <= 3 && !S.early.quest) h += '<div class="card info"><b>Days 1–3: just tap.</b><p class="small">Nothing else is needed yet.</p></div>';
-  h += stageCard('quest','Step 1','Six questions','Work · Getting around · Family & friends · Free time · Stuck time · Chores. About 5 minutes, any time you like. ' + (qd ? qd + ' of 6 answered.' : ''), qd === 6, qd ? 'Continue (' + qd + ' of 5)' : 'Start the questions', 'q');
+  h += stageCard('quest','Step 1','Six questions','Work · Getting around · Family & friends · Hobby & Self Care · Stuck time · Chores. About 5 minutes, any time you like. ' + (qd ? qd + ' of 6 answered.' : ''), qd === 6, qd ? 'Continue (' + qd + ' of 5)' : 'Start the questions', 'q');
   h += stageCard('week','Step 2','Your week','Journey fills in your week from the answers. You only correct what looks off.', S.weekDone, 'See my week', 'week', 'Unlocks after your first answers or on day ' + GATE.week + '.');
   h += stageCard('tpl','Step 3','Your template','A typical Workday and Weekend that Plans uses to fill your days. Built from your answers now, from your real taps too when you run it again later.', !!S.applied, 'See my template', 'preview');
   if (S.applied) h += '<div class="card"><div class="row"><b class="grow">Journey result ' + (S.planDone ? 'is in your plan' : 'waits in Plans as a draft') + '</b><span class="pill ' + (S.planDone ? 'done' : '') + '">' + (S.planDone ? 'Saved' : 'Draft') + '</span></div><button class="btn warn" data-undo="1">Undo Journey</button></div>';
@@ -280,9 +280,9 @@ function questions() {
     '<div class="q"><span class="lab">Regular trips each week?</span><p class="small muted">Tap an idea or add your own. Pick the days and the travel time. A start time is optional. Skip if there is none.</p>' + tripList() + '</div>';
   if (n === 2) h += '<div class="q"><span class="lab">Time with family, per week?</span>' + valChips('people','fam',FAM_H) + (A('people','fam') ? '<span class="small muted">Who? (optional, pick any)</span>' + tagBox('people','famTags',PRE.fam,'fam') : '') + '</div>' +
     '<div class="q"><span class="lab">Time with friends, per week?</span>' + valChips('people','frd',FRD_H) + (A('people','frd') ? '<span class="small muted">How? (optional, pick any)</span>' + tagBox('people','frdTags',PRE.frd,'frd') : '') + '</div>';
-  if (n === 3) h += '<p class="small muted">Free time has two kinds: <b>Hobby</b> (things you work on, learn or practise) and <b>Chill</b> (switching off). Pick only what is true for you, or add your own.</p>' +
+  if (n === 3) h += '<p class="small muted">This time has two kinds: <b>Hobby</b> (things you work on, learn or practise) and <b>Self Care</b> (switching off: sofa, TV, a walk). Pick only what is true for you, or add your own.</p>' +
     '<div class="q"><span class="lab">Hobby time, per week?</span>' + valChips('fun','hob',HOB_H) + (A('fun','hob') ? '<span class="small muted">What kind? (pick any)</span>' + tagBox('fun','hobbyTags',PRE.hobby,'hobby') : '') + '</div>' +
-    '<div class="q"><span class="lab">How do you chill?</span><span class="small muted">The rest of your free time is Chill. Pick any, or none.</span>' + tagBox('fun','chillTags',PRE.chill,'chill') + '</div>';
+    '<div class="q"><span class="lab">How do you switch off?</span><span class="small muted">The rest of this time is Self Care. Pick any, or none.</span>' + tagBox('fun','chillTags',PRE.chill,'chill') + '</div>';
   if (n === 4) h += '<p class="small" style="background:var(--under-soft);padding:8px 12px;border-radius:12px">Stuck or low time is a real part of a week, not a failure. Journey plans a buffer so it stops being a surprise.</p>' +
     '<div class="q"><span class="lab">How often are you stuck or low?</span>' + valChips('stuck','freq',STUCK_F) + '</div>' +
     '<div class="q"><span class="lab">How long does it usually last?</span>' + valChips('stuck','mins',STUCK_M) + '</div>' +
@@ -299,7 +299,7 @@ function week() {
     h += '<div class="cat"><span class="sw" style="background:' + COL[l.id] + '"></span><b>' + TITLE[l.id] + (l.id === 'a03' ? ' <span class="small muted">(incl. stuck buffer)</span>' : '') + '</b><span class="step"><button data-w="' + l.id + '|-1" aria-label="less ' + TITLE[l.id] + '">−</button><output style="min-width:64px">' + nh(l.h) + '</output><button data-w="' + l.id + '|1" aria-label="more ' + TITLE[l.id] + '">+</button></span><span class="src">' + l.src + '</span></div>';
   });
   h += '<div class="daybar">' + L.map(function (l) { return '<span title="' + TITLE[l.id] + '" style="flex:' + Math.max(l.h, .2) + ';background:' + COL[l.id] + '"></span>'; }).join('') + '</div>';
-  h += '<p class="small muted">' + nh(tot) + ' of ' + AWAKE_WEEK + ' h awake. Chill takes what is left unless you set it yourself.</p>';
+  h += '<p class="small muted">' + nh(tot) + ' of ' + AWAKE_WEEK + ' h awake. Self Care takes what is left unless you set it yourself.</p>';
   h += '<div class="row"><button class="btn" data-weekreset="1">Reset to my answers</button><span class="grow"></span><button class="btn primary" data-weekok="1">Looks about right</button></div>';
   return h;
 }
