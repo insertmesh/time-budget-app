@@ -196,10 +196,10 @@
       .map(e => ({ k: e.k, sub: e.sub || null, d: e.d || null, start: e.start, dur: Math.max(STEP, r5(e.dur || 0)), src: 'cal', calId: e.id }));
     const items = placeParts(t.blocks, { wake, bed, fixed, at: rec && rec.at, settings: set })
       .map(p => ({ k: p.b.k, sub: p.b.sub || null, d: p.b.d || null, start: p.start, dur: p.dur, src: 'lock', part: p.i, work: !!p.b.work, late: p.late || 0 }));
-    ((rec && rec.chains) || []).forEach(pick => {
+    ((rec && rec.chains) || []).forEach((pick, j) => {
       const ch = (ctx.chains || []).find(c => c.id === pick.id); if (!ch) return;
-      // 04s (C10b): a chain planned before wake-up is not lost: it starts at wake-up instead
-      chainTimeline(ch, Math.max(pick.start, wake)).steps.forEach(st => items.push(Object.assign({ src: 'chain', chain: ch.id }, st)));
+      // 04s (C10b): a chain planned before wake-up is not lost: it starts at wake-up instead · 04u: pick = which pick of the day (remove only that one)
+      chainTimeline(ch, Math.max(pick.start, wake)).steps.forEach(st => items.push(Object.assign({ src: 'chain', chain: ch.id, pick: j }, st)));
     });
     fixed.forEach(f => items.push(f));
     // 5-minute slots from wake to bed; later marks win (lock < chain < cal)
@@ -218,17 +218,21 @@
     }
     const usable = sum(freeRuns.filter(r => r.e - r.s >= MINGAP), r => r.e - r.s), small = sum(freeRuns.filter(r => r.e - r.s < MINGAP), r => r.e - r.s);
     // 04s: every normal block has a stable id (t<index> of the day type, x<id> of a day's own extra) so the day's own order (rec.ord) can name it
-    const pre = (t.blocks || []).map((b, i) => ({ b, i })).filter(({ b }) => !isLocked(b) && !b.skipped).map(({ b, i }) => ({ id: 't' + i, k: b.k, sub: b.sub || null, d: b.d || null, dur: b.dur }))
-      .concat(((rec && rec.extra) || []).map((b, i) => ({ id: 'x' + (b.id || '#' + i), k: b.k, sub: b.sub || null, d: b.d || null, dur: b.dur, extra: true })));
+    // 04u: a normal day-type block's length can change for one day (adj['t<i>']) · xl = an entry of the day locked in Days (02r v4)
+    const adj0 = (rec && rec.adj) || {};
+    const pre = (t.blocks || []).map((b, i) => ({ b, i })).filter(({ b }) => !isLocked(b) && !b.skipped).map(({ b, i }) => ({ id: 't' + i, k: b.k, sub: b.sub || null, d: b.d || null, dur: Math.max(0, (b.dur || 0) + (adj0['t' + i] || 0)) }))
+      .concat(((rec && rec.extra) || []).map((b, i) => Object.assign({ id: 'x' + (b.id || '#' + i), k: b.k, sub: b.sub || null, d: b.d || null, dur: b.dur, extra: true }, b.xl ? { xl: true } : {})));
     // 04q3: a locked part left out for this day (plans.logic withSkips: skipped + was) lowers its entry's week goal instead of coming back as goal time
     const skipped = (t.blocks || []).filter(b => b.skipped).map(b => ({ k: b.k, sub: b.sub || null, d: b.d || null, dur: b.wasWork ? set.workmin : (b.was || 0) }));
-    return { iso, type, wake, bed, frame, freeRuns, usable, small, pre, skipped, fill: !!(rec && rec.fill), adj: (rec && rec.adj) || {}, ord: (rec && rec.ord) || null };
+    return { iso, type, wake, bed, frame, freeRuns, usable, small, pre, skipped, fill: !!(rec && rec.fill), adj: adj0, ord: (rec && rec.ord) || null, gapAt: (rec && rec.gapAt) || {} };
   }
 
-  // goal time into the free runs, in priority order; what doesn't fit runs past bedtime (late)
+  /* goal time into the free runs, in priority order; what doesn't fit runs past bedtime (late)
+     04u (02r v3 resize rule): f.gapAt = { chunkId: minutes } = unplanned time that stays right after that entry (shortening leaves it
+     there, nothing below moves; lengthening eats it first, then pushes the next entries, around fixed ones). Gap rows carry gkey. */
   function layDay(f, per, order, entries) {
     const chunks = [];
-    f.pre.forEach(b => { const o = owner(entries, b.k, b.sub); chunks.push({ id: b.id, k: b.k, sub: b.sub, d: b.d, m: b.dur, src: 'block', eid: o && o.id }); });
+    f.pre.forEach(b => { const o = owner(entries, b.k, b.sub); chunks.push({ id: b.id, k: b.k, sub: b.sub, d: b.d, m: b.dur, src: 'block', eid: o && o.id, xl: !!b.xl }); });
     order.forEach(e => {
       const m = Math.max(0, (per[e.id] || 0) + (f.adj[e.id] || 0)); if (!m) return;
       const ms = mainSub(e); chunks.push({ id: 'g' + e.id, k: e.cat, sub: ms.sub, d: ms.d, m, src: 'goal', eid: e.id, kind: e.kind });
@@ -239,14 +243,21 @@
       chunks.splice(0, chunks.length, ...known, ...rest);
     }
     const out = f.frame.map(b => Object.assign({}, b, { kind: 'frame', eid: (owner(entries, b.k, b.sub) || {}).id || null }));
-    let ci = 0;
+    let ci = 0, carry = 0, carryKey = null;
+    const gp = f.gapAt || {}, xl = c => (c.xl ? { xl: true } : {});
     f.freeRuns.forEach(run => {
       let t = run.s;
       if (run.e - run.s < MINGAP) { out.push({ start: run.s, dur: run.e - run.s, kind: 'gap' }); return; }
+      if (carry > 0) { const g = Math.min(carry, run.e - t); out.push({ start: t, dur: g, kind: 'gap', gkey: carryKey }); t += g; carry -= g; }
       while (t < run.e && ci < chunks.length) {
         const c = chunks[ci]; let take = Math.min(c.m, run.e - t);
         if (take < c.m && (take < MINCHUNK || c.m - take < MINCHUNK)) { if (c.m - MINCHUNK >= MINCHUNK && run.e - t >= c.m - MINCHUNK) take = c.m - MINCHUNK; else break; }
-        out.push({ k: c.k, sub: c.sub, d: c.d, start: t, dur: take, kind: c.src, eid: c.eid, need: c.kind, cid: c.id }); c.m -= take; t += take; if (c.m <= 0) ci++;
+        out.push(Object.assign({ k: c.k, sub: c.sub, d: c.d, start: t, dur: take, kind: c.src, eid: c.eid, need: c.kind, cid: c.id }, xl(c))); c.m -= take; t += take;
+        if (c.m <= 0) {
+          ci++;
+          const g0 = Math.max(0, gp[c.id] || 0);
+          if (g0 > 0) { const g = Math.min(g0, run.e - t); if (g > 0) { out.push({ start: t, dur: g, kind: 'gap', gkey: c.id }); t += g; } if (g0 > g) { carry += g0 - g; carryKey = c.id; } }
+        }
       }
       if (t < run.e) out.push({ start: t, dur: run.e - t, kind: 'gap' });
     });
@@ -254,11 +265,11 @@
     for (; ci < chunks.length; ci++) {
       const c = chunks[ci]; if (c.m <= 0) continue;
       if (c.src === 'goal' && c.k === 'a06') continue;   // 04s (C10a): goal time that does not fit never becomes extra Food blocks past bedtime (meals are locked parts)
-      out.push({ k: c.k, sub: c.sub, d: c.d, start: t, dur: c.m, kind: c.src, eid: c.eid, need: c.kind, late: true, cid: c.id }); t += c.m;
+      out.push(Object.assign({ k: c.k, sub: c.sub, d: c.d, start: t, dur: c.m, kind: c.src, eid: c.eid, need: c.kind, late: true, cid: c.id }, xl(c))); t += c.m;
     }
     out.sort((a, b) => a.start - b.start);
     const merged = [];
-    out.forEach(b => { const p = merged[merged.length - 1]; if (p && p.kind === b.kind && b.kind !== 'frame' && b.kind !== 'gap' && p.eid === b.eid && p.cid === b.cid && p.start + p.dur === b.start && !p.late === !b.late) p.dur += b.dur; else merged.push(Object.assign({}, b)); });
+    out.forEach(b => { const p = merged[merged.length - 1]; if (p && p.kind === 'gap' && b.kind === 'gap' && p.start + p.dur === b.start) { p.dur += b.dur; if (!p.gkey && b.gkey) p.gkey = b.gkey; return; } if (p && p.kind === b.kind && b.kind !== 'frame' && b.kind !== 'gap' && p.eid === b.eid && p.cid === b.cid && p.start + p.dur === b.start && !p.late === !b.late) p.dur += b.dur; else merged.push(Object.assign({}, b)); });
     return merged;
   }
 
@@ -273,11 +284,14 @@
     const days = weekOf(input.date), set = settingsOf(input.settings), entries = weekEntries(input.entries, days[0]);   // 04t: goal types
     const ctx = { types: input.types, dayRecords: input.dayRecords, calendar: input.calendar, chains: input.chains, settings: set };
     const fr = {}; days.forEach(d => { fr[d] = frameDay(d, ctx); });
-    const fixedE = {}, preE = {}, skipE = {}; let frameAll = 0;
+    const fixedE = {}, preE = {}, skipE = {}, chainD = {}; let frameAll = 0;
     const addTo = (o, b) => { const e = owner(entries, b.k, b.sub); if (e) o[e.id] = (o[e.id] || 0) + b.dur; };
+    // 04u (Food-chain bug): a chain picked on one day replaces that day's goal time of the same activity; it no longer lowers
+    // the activity's goal blocks on every other day of the week · the day's own entries (extra: Tap to add, Split) are added on top, like the 02r mockup
     days.forEach(d => {
-      fr[d].frame.forEach(b => { frameAll += b.dur; addTo(b.src === 'chain' ? preE : fixedE, b); });
-      fr[d].pre.forEach(b => addTo(preE, b));
+      chainD[d] = {};
+      fr[d].frame.forEach(b => { frameAll += b.dur; if (b.src === 'chain') addTo(chainD[d], b); else addTo(fixedE, b); });
+      fr[d].pre.forEach(b => { if (!b.extra) addTo(preE, b); });
       (fr[d].skipped || []).forEach(b => addTo(skipE, b));
     });
     const F = sum(days, d => fr[d].usable), small = sum(days, d => fr[d].small), C = F + frameAll;
@@ -296,10 +310,11 @@
       sh.forEach(x => { perDay[x.d][e.id] = x.m; });
     });
     if (!set.autofill) days.forEach(d => { if (!fr[d].fill) perDay[d] = {}; });   // 04t: Days Suggest writes fill at once (no preview any more)
+    days.forEach(d => { Object.keys(chainD[d]).forEach(id => { if (perDay[d][id]) perDay[d][id] = Math.max(0, perDay[d][id] - chainD[d][id]); }); });
     const blocks = {}; days.forEach(d => { blocks[d] = layDay(fr[d], perDay[d], order, entries); });
     const room = Math.max(0, left);
     const buffer = input.buffer != null ? Math.min(room, Math.max(0, r5(input.buffer))) : r5(room / 2);
-    return { days, fr, F, C, G, left, over: Math.max(0, -left), buffer, unplanned: room - buffer, small, fixedE, preE, skipE, want, perDay, blocks, target, settings: set };
+    return { days, fr, F, C, G, left, over: Math.max(0, -left), buffer, unplanned: room - buffer, small, fixedE, preE, skipE, chainD, want, perDay, blocks, target, settings: set };
   }
   const floorOf = (week, eid) => (week && week.fixedE[eid]) || 0;
   // Rewards rule 8: nothing over, nothing unplanned, buffer ≤ 8 h

@@ -361,7 +361,7 @@
     return Math.min(1440, snap5(v));
   }
   // a day record as saved by the Days tab: only the fields that carry something (so "no change" compares equal)
-  const DAY_FIELDS = ['base', 'wake', 'bed', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord'];   // 04s: ord = the day's own block order (▲ / ▼)
+  const DAY_FIELDS = ['base', 'wake', 'bed', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord', 'gapAt'];   // 04s: ord = the day's own block order (▲ / ▼) · 04u: gapAt = unplanned time kept right after an entry
   function cleanDay(rec) {
     const out = { id: rec.id };
     DAY_FIELDS.forEach(f => {
@@ -557,11 +557,83 @@
     return (dates || []).filter(d => !explicitType(recOf(d), types)).map(d => [d, typeIdFor(d, null, types)]).filter(x => x[1]);
   }
 
+
+  /* ---------- 04u (02r v3–v5): Days entries ----------
+     blk = an engine row { kind: 'goal' | 'block', cid, eid, k, sub, d } · rec = the day record (copies are returned)
+     gapAt[cid] = unplanned minutes kept right after that entry. */
+  const gapOf = (rec, cid) => ((rec && rec.gapAt) || {})[cid] || 0;
+  function setGap(o, cid, m) {
+    o.gapAt = Object.assign({}, o.gapAt); if (m > 0) o.gapAt[cid] = m; else delete o.gapAt[cid];
+    if (!Object.keys(o.gapAt).length) delete o.gapAt;
+  }
+  const extraIx = (rec, cid) => ((rec && rec.extra) || []).findIndex((y, n) => cid === 'x' + (y.id || '#' + n));
+  function addLen(o, blk, delta) {   // goal time: adj[entry] · own entry: its length · day-type block: adj['t<i>']
+    if (blk.kind === 'goal') { o.adj = Object.assign({}, o.adj); o.adj[blk.eid] = (o.adj[blk.eid] || 0) + delta; if (!o.adj[blk.eid]) delete o.adj[blk.eid]; return true; }
+    const i = extraIx(o, blk.cid);
+    if (i >= 0) { o.extra = o.extra.slice(); o.extra[i] = Object.assign({}, o.extra[i], { dur: Math.max(0, (o.extra[i].dur || 0) + delta) }); return true; }
+    if (/^t\d+$/.test(blk.cid || '')) { o.adj = Object.assign({}, o.adj); o.adj[blk.cid] = (o.adj[blk.cid] || 0) + delta; if (!o.adj[blk.cid]) delete o.adj[blk.cid]; return true; }
+    return false;
+  }
+  // resize rule: shorter → the freed time stays right after it (nothing below moves) · longer → eats that time first, then the engine
+  // pushes the next entries later (around fixed ones); past bedtime = "overtime / less sleep"
+  function resizeEntry(rec, blk, delta) {
+    const o = cp(rec || {}); if (!delta || !addLen(o, blk, delta)) return o;
+    setGap(o, blk.cid, gapOf(o, blk.cid) - delta);
+    return o;
+  }
+  // new entry from "Tap to add": x = { id, k, sub, d, dur, xl? } · prev = the flexible entry right before the gap (null = first)
+  // seq = the day's flexible entries in the order shown · gkey = the entry whose kept gap this was
+  function addInGap(rec, x, prev, seq, gkey) {
+    const o = cp(rec || {}), cid = 'x' + x.id;
+    o.extra = (o.extra || []).concat(Object.assign({ id: x.id, k: x.k, sub: x.sub || null, d: x.d || null, dur: x.dur }, x.xl ? { xl: true } : {}));
+    if (gkey && gapOf(o, gkey)) { const rest = Math.max(0, gapOf(o, gkey) - x.dur); setGap(o, gkey, 0); if (rest) setGap(o, cid, rest); }
+    const s = (seq || []).filter(c => c !== cid), i = prev ? s.indexOf(prev) : -1; s.splice(i + 1, 0, cid); o.ord = s;
+    return o;
+  }
+  // a fixed date put into a kept gap: the gap gets shorter by its length
+  function cutGap(rec, gkey, dur) { const o = cp(rec || {}); if (gkey && gapOf(o, gkey)) setGap(o, gkey, gapOf(o, gkey) - dur); return o; }
+  // locked entry shortened → Split: this entry keeps `keep`, a second locked entry (same activity) gets the rest, right after it
+  function splitEntry(rec, blk, total, keep, id, seq) {
+    const rest = total - keep, o = cp(rec || {}); if (rest < 15 || keep < 15) return o;   // each part at least 15 min
+    addLen(o, blk, -rest);
+    o.extra = (o.extra || []).concat({ id, k: blk.k, sub: blk.sub || null, d: blk.d || null, dur: rest, xl: true });
+    const cid = 'x' + id, s = (seq || []).filter(c => c !== cid), i = s.indexOf(blk.cid); s.splice(i < 0 ? s.length : i + 1, 0, cid); o.ord = s;
+    return o;
+  }
+
+  /* ---------- 04u (02r A12): "Can I say yes?" ----------
+     week = engine planWeek (buffer / unplanned from the Unplanned slider) · target = the buffer target (Settings, 4 h)
+     → { st: 'sure', from: 'unplanned' | 'buffer', left } or { st: 'notyet', short } */
+  function yesCheck(week, dur, target) {
+    const u = Math.max(0, week.unplanned || 0), b = Math.max(0, week.buffer || 0), canBuf = Math.max(0, b - (target || 0)), over = Math.max(0, week.over || 0);
+    if (!over && dur <= u) return { st: 'sure', from: 'unplanned', left: u - dur };
+    if (!over && dur - u <= canBuf) return { st: 'sure', from: 'buffer', left: b - (dur - u) };
+    return { st: 'notyet', short: dur - u - canBuf + over };
+  }
+  /* "Not yet…": take `short` (15 min steps) from the lowest Wants first; never below fixed time, never tapped time, never a 🔒 activity.
+     optsOf(eid) = the engine options (mode, tapped, floor). → { ok, entries, who: [{ eid, sub, min }] }; ok false = Needs would be needed */
+  function yesTake(entries, short, optsOf) {
+    const E = engine(); short = Math.ceil(Math.max(0, short) / 15) * 15;
+    const wants = E.ordered(entries).filter(e => e.kind === 'want').reverse();
+    const cap = e => -E.setGoal(entries, e.id, 0, Object.assign({}, optsOf(e.id), { mode: 'low', step: 15 })).change;
+    if (wants.reduce((a, e) => a + cap(e), 0) < short) return { ok: false, entries, who: [] };
+    let es = cp(entries), need = short; const who = [];
+    wants.forEach(e => {
+      if (need <= 0) return;
+      const cur = es.find(x => x.id === e.id), before = (cur.acts || []).map(a => ({ sub: a.sub, min: a.min }));
+      const r = E.setGoal(es, e.id, E.goalOf(cur) - need, Object.assign({}, optsOf(e.id), { mode: 'low', step: 15 }));
+      need += r.change; es = r.entries;
+      const now = es.find(x => x.id === e.id);
+      before.forEach(b0 => { const a = (now.acts || []).find(x => x.sub === b0.sub); const d = b0.min - (a ? a.min : 0); if (d > 0) who.push({ eid: e.id, sub: b0.sub, min: d }); });
+    });
+    return { ok: need <= 0, entries: es, who };
+  }
+
   const api = { STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, cleanDay, DAY_FIELDS, addDays,
     chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, defaultDays,
     entryDiff, goalDiff, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,
-    layoutDay, perTile, isFlex,
+    layoutDay, perTile, isFlex, resizeEntry, addInGap, cutGap, splitEntry, yesCheck, yesTake, gapOf, extraIx,
     goalMinutes, goalTargets, goalStatus, doneMinutes, cleanBlock, toDayRecord, toTemplateRecord, DRAFT_ONLY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBPlansLogic = api;
