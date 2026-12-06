@@ -8,6 +8,7 @@
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
 <script src="journey.logic.js"></script>
+<script src="abar.js"></script>
 <!--
   v3 (2026-11-24, Samuel's 2nd feedback): new question 'Getting around' (commute is general: work, pick-ups, therapy, visits), trips = name + weekdays + typeable travel minutes + OPTIONAL typeable start time (12:40), six questions, Step 3 explains what a template is and that taps are mixed in later.
   Journey mockup v2 (step 07_journey_design, 2026-11-24, after Samuel's v1 feedback).
@@ -80,7 +81,6 @@ p { margin:0; }
 .check input { width:20px; height:20px; margin-top:2px; accent-color:var(--accent); flex:none; }
 .fx { border:1px solid var(--line); border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
 .toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:10px 16px; border-radius:12px; font-size:14px; max-width:92vw; z-index:9; display:flex; gap:12px; align-items:center; }
-.toast button { background:none; border:0; color:inherit; text-decoration:underline; font-weight:700; }
 .ol { margin:0; padding-left:0; list-style:none; display:flex; flex-direction:column; gap:10px; }
 .ol li { display:grid; grid-template-columns:30px 1fr; gap:10px; align-items:start; }
 .ol li > b { width:30px; height:30px; border-radius:50%; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; }
@@ -325,18 +325,18 @@ function preview() {
     (F.length ? '<label class="check"><input type="checkbox" data-tick="fixed" ' + (S.ticks.fixed ? 'checked' : '') + '><span>Trips with a start time as calendar dates (next 4 weeks)<br><span class="small muted">' + F.map(function (f) { return esc(f.name) + ' ' + f.days.map(function (d) { return DAYS[d]; }).join('/') + ' ' + hm(f.start) + ' · ' + f.len + ' min'; }).join(' · ') + '</span></span></label>' : '') + '</div>';
   if (subs.length) h += '<div class="card"><b>New subcategories (tiles)</b><p class="small muted">Only ticked ones are added. You can delete any later in Categories.</p>' + subs.map(function (s) { return '<label class="check"><input type="checkbox" data-subtick="' + enc(s[1]) + '" ' + (S.subOff[s[1]] ? '' : 'checked') + '><span>' + esc(s[1]) + ' <span class="small muted">in ' + TITLE[s[0]] + '</span></span></label>'; }).join('') + '</div>';
   h += '<div class="card"><b>How</b><div class="seg"><button data-mode="add" aria-pressed="' + (S.mode === 'add') + '">Add as new</button><button data-mode="replace" aria-pressed="' + (S.mode === 'replace') + '">Replace mine</button></div><p class="small muted">' + (S.mode === 'add' ? 'Creates "Journey Workday" and "Journey Weekend". Your own templates stay untouched.' : 'Overwrites the blocks of your Workday and Weekend. "Undo Journey" brings them back.') + '</p></div>';
-  h += '<button class="btn primary" data-apply="1">Put it into my plan</button><p class="small muted">Saved at once, like "Plan done". "Undo Journey" brings back everything it changed, any time.</p>';
+  h += '<button class="btn primary" data-apply="1">Put it into my plan</button><p class="small muted">Saved at once. "Undo Journey" brings back everything it changed, any time.</p>';
   return h;
 }
 function applied() {
   var n = (S.ticks.work ? 1 : 0) + (S.ticks.weekend ? 1 : 0), subs = newSubs().filter(function (s) { return !S.subOff[s[1]]; }).length, F = fixedDates();
   var h = top('Journey', null) + '<div class="card open"><h2>' + (S.planDone ? 'Saved in your plan' : 'Waiting in Plans as a draft') + '</h2><ul style="margin:0;padding-left:20px"><li>' + n + ' template' + (n === 1 ? '' : 's') + ' (' + (S.mode === 'add' ? 'added as new' : 'replaced') + ')</li>' + (S.ticks.goals ? '<li>Weekly goals for 8 categories</li>' : '') + (S.ticks.fixed && F.length ? '<li>' + F.reduce(function (s, f) { return s + f.days.length * 4; }, 0) + ' fixed dates in the calendar</li>' : '') + (subs ? '<li>' + subs + ' new subcategor' + (subs === 1 ? 'y' : 'ies') + '</li>' : '') + '</ul>' +
-    '<p class="small">' + (S.planDone ? 'It is part of your plan now. "Undo Journey" restores what it replaced and removes what it added.' : 'Nothing is saved yet. Open Plans and press "Plan done" to keep it, or "Undo Journey" to discard it.') + '</p></div>';
+    '<p class="small">' + (S.planDone ? 'It is part of your plan now. "Undo Journey" restores what it replaced and removes what it added.' : 'Nothing is saved yet. Open Plans and press "Accept changes" to keep it, or "Undo Journey" to discard it.') + '</p></div>';
   return h + '<div class="row">' + '<button class="btn primary" data-openplans="1">Open Plans</button>' + '<button class="btn warn" data-undo="1">Undo Journey</button><button class="btn" data-go="home">Back to Journey</button></div>';
 }
 function render() {
   var v = S.view, html = v === 'intro' ? intro() : v === 'home' ? home() : v === 'q' ? questions() : v === 'week' ? week() : v === 'preview' ? preview() : applied();
-  $('#phone').innerHTML = html;
+  $('#phone').innerHTML = html + '<div class="abarwrap" id="abar">' + BAR.html() + '</div>';   // 04t (02r A8): the bar, after "Put it into my plan"
   save();
 }
 
@@ -388,15 +388,19 @@ function undoNow() {
 
 // ---------- events ----------
 var toastT;
-function toast(msg, undoFn) {
+function toast(msg) {   // 04t (02r A8): plain information, no Undo inside (Undo is the bar)
   var old = document.querySelector('.toast'); if (old) old.remove();
   var t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
-  if (undoFn) { var b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = function () { undoFn(); t.remove(); }; t.appendChild(b); }
-  document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(function () { t.remove(); }, 7000);
+  if (BAR.used) t.style.bottom = '150px';
+  document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(function () { t.remove(); }, 4000);
 }
+// the one Undo / Accept bar: "Put it into my plan" is saved at once, so Accept only marks it accepted
+var BAR = TBBar.create({ render: function () { render(); } });
+TBBar.css();
 function toggle(arr, v) { var i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); }
 document.addEventListener('click', function (e) {
   var el;
+  if (e.target.closest('.abar')) { BAR.click(e.target); return; }
   if ((el = e.target.closest('[data-delown]'))) { var p = el.dataset.delown.split('|'), nm = decodeURIComponent(p[3]); S.extra[p[2]] = (S.extra[p[2]] || []).filter(function (x) { return x !== nm; }); var a = S.ans[p[0]][p[1]], ix = a.indexOf(nm); if (ix >= 0) a.splice(ix, 1); render(); return; }
   if ((el = e.target.closest('[data-tag]'))) { var q = el.dataset.tag.split('|'); toggle(S.ans[q[0]][q[1]], decodeURIComponent(q[2])); render(); return; }
   if ((el = e.target.closest('[data-addown]'))) {
@@ -425,8 +429,8 @@ document.addEventListener('click', function (e) {
   if ((el = e.target.closest('[data-pday]'))) { S.pickDay = el.dataset.pday; render(); return; }
   if ((el = e.target.closest('[data-mode]'))) { S.mode = el.dataset.mode; render(); return; }
   if ((el = e.target.closest('[data-dec]'))) { S.decision = el.dataset.dec; render(); return; }
-  if (e.target.closest('[data-apply]')) { applyNow(); S.view = 'applied'; render(); toast('Saved in your plan.', function () { undoNow(); S.view = 'preview'; render(); }); return; }
-  if (e.target.closest('[data-undo]')) { undoNow(); S.view = 'home'; render(); toast('Journey undone: templates, goals, dates and subcategories are back as before.'); return; }
+  if (e.target.closest('[data-apply]')) { applyNow(); BAR.add('Journey put into your plan', function () { if (S.undo) undoNow(); S.view = 'preview'; }); S.view = 'applied'; render(); toast('Saved in your plan.'); return; }
+  if (e.target.closest('[data-undo]')) { undoNow(); BAR.reset(); S.view = 'home'; render(); toast('Journey undone: templates, goals, dates and activities are back as before.'); return; }
   if (e.target.closest('[data-openplans]')) { TBDefaults.go('plans'); return; }
   if (e.target.closest('[data-notnow]')) { S.introSeen = true; S.view = 'home'; render(); TBDefaults.go('tap'); return; }
 });

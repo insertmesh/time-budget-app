@@ -263,7 +263,7 @@
     return out;
   }
 
-  // ---------- saving ("Plan done") ----------
+  // ---------- saving ("Accept changes", 04t) ----------
   function cleanBlock(x) {
     const o = Object.assign({}, x);
     DRAFT_ONLY.forEach(f => delete o[f]);
@@ -281,13 +281,6 @@
   }
   function toTemplateRecord(id, t) {
     const o = cp(t); o.id = id; delete o.u; o.blocks = (t.blocks || []).map(cleanBlock); o.blocks.forEach(x => delete x.repeat); return o;
-  }
-  // one level: what the records looked like before this Plan done (null = did not exist)
-  function undoRecord(beforeDays, beforeTpls, at) {
-    const strip = r => { if (!r) return null; const o = cp(r); delete o.u; return o; };
-    const days = {}; Object.keys(beforeDays).forEach(d => days[d] = strip(beforeDays[d]));
-    const templates = {}; Object.keys(beforeTpls || {}).forEach(id => templates[id] = strip(beforeTpls[id]));
-    return { id: 'last', days, templates, at };
   }
 
   // ---- 04m (rows 10, 12): typed times, 5-minute steps, insert before / after a block ----
@@ -368,7 +361,7 @@
     return Math.min(1440, snap5(v));
   }
   // a day record as saved by the Days tab: only the fields that carry something (so "no change" compares equal)
-  const DAY_FIELDS = ['base', 'wake', 'bed', 'at', 'chains', 'extra', 'adj', 'fill', 'skip'];
+  const DAY_FIELDS = ['base', 'wake', 'bed', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord'];   // 04s: ord = the day's own block order (▲ / ▼)
   function cleanDay(rec) {
     const out = { id: rec.id };
     DAY_FIELDS.forEach(f => {
@@ -450,10 +443,18 @@
     const es = cp(entries || []), e = es.find(x => x.id === eid), a = e && (e.acts || []).find(x => x.sub === sub); if (!a) return es;
     if (a.lock) delete a.lock; else a.lock = true; return es;
   }
-  // "this week only" activities (Can I say yes? → Keep it) leave after their week: until < today → removed
-  function expireActs(entries, today) {
-    const gone = [], es = cp(entries || []);
-    es.forEach(e => { const keep = (e.acts || []).filter(a => !(a.until && a.until < today)); if (keep.length !== (e.acts || []).length) { (e.acts || []).filter(a => !keep.includes(a)).forEach(a => gone.push({ eid: e.id, sub: a.sub, d: a.d })); e.acts = keep; fixGoal(e); } });
+  // 04t (02r v3): finished goals move to the entry's Archived list by themselves: one-time goals after their week / date,
+  // Regular / Custom after their "until" date (engine actEnd). They leave the goal list, Overviews still count their taps.
+  // entry.archived = [{ sub, d, min, gt?, until?, endedOn }] (additive field)
+  function archiveActs(entries, today) {
+    const E = engine(), gone = [], es = cp(entries || []);
+    es.forEach(e => {
+      const keep = [], done = [];
+      (e.acts || []).forEach(a => { const end = E ? E.actEnd(a) : a.until || null; (end && end < today ? done : keep).push(a); });
+      if (!done.length) return;
+      done.forEach(a => { const x = Object.assign({}, a, { endedOn: E ? E.actEnd(a) : a.until }); delete x.lock; gone.push({ eid: e.id, sub: a.sub, d: a.d }); e.archived = (e.archived || []).concat(x); });
+      e.acts = keep; fixGoal(e);
+    });
     return { entries: es, gone };
   }
   // "Can I say yes?" preview: the Unplanned-time slider with tried items (minutes) taken out first
@@ -466,12 +467,12 @@
   // a week accepted in Goals stays accepted while goals and plannable time are the same ("any change after Accept reopens it")
   const weekSig = w => (w ? Math.round(w.G) + '|' + Math.round(w.C) : '');
   // traffic-light text line (rule 5: colour + text carry ahead / behind; no "plan so far" tick)
-  function tlLine(st, fmt) {
-    const f = fmt || (m => Math.round(m) + ' min');
+  function tlLine(st, fmt, numbers) {   // 04s (A7): numbers === false → only "ahead / behind / on target", no minutes
+    const f = fmt || (m => Math.round(m) + ' min'), nums = numbers !== false;
     if (!st || !st.target) return { word: 'no goal this week', cls: 'none' };
-    if (st.tl === 'blue') return { word: 'reached' + (st.tap > st.target ? ' · ' + f(st.tap - st.target) + ' more' : ''), cls: 'blue' };
-    const d = Math.round(st.diff), ahead = d >= 0;
-    const tail = Math.abs(d) >= 5 ? (ahead ? f(d) + ' ahead' : f(-d) + ' behind') : 'on time';
+    if (st.tl === 'blue') return { word: 'reached' + (nums && st.tap > st.target ? ' · ' + f(st.tap - st.target) + ' more' : ''), cls: 'blue' };
+    const d = Math.round(st.diff), ahead = d >= 0, small = Math.abs(d) < 5;
+    const tail = small ? (nums ? 'on time' : 'on target') : nums ? (ahead ? f(d) + ' ahead' : f(-d) + ' behind') : (ahead ? 'ahead' : 'behind');
     if (st.tl === 'green') return { word: 'on your plan · ' + tail, cls: 'green' };
     if (st.tl === 'yellow') return { word: 'off your plan, still OK · ' + tail, cls: 'yellow' };
     return { word: (ahead ? 'far ahead · ' : "won't reach it at this rate · ") + tail, cls: 'red' };
@@ -558,10 +559,10 @@
 
   const api = { STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, cleanDay, DAY_FIELDS, addDays,
     chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, defaultDays,
-    entryDiff, goalDiff, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, expireActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
+    entryDiff, goalDiff, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,
     layoutDay, perTile, isFlex,
-    goalMinutes, goalTargets, goalStatus, doneMinutes, cleanBlock, toDayRecord, toTemplateRecord, undoRecord, DRAFT_ONLY };
+    goalMinutes, goalTargets, goalStatus, doneMinutes, cleanBlock, toDayRecord, toTemplateRecord, DRAFT_ONLY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBPlansLogic = api;
 })(typeof self !== 'undefined' ? self : this);

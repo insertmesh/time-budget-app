@@ -58,6 +58,34 @@
   const settingsOf = s => Object.assign({}, SETTINGS, s || {});
 
   // ---------- entries ----------
+  // 04t (02r v2–v5): goal type per activity, act.gt = { type, n, unit, until, at, fx, on, week } (no gt = Regular).
+  //   regular = the same amount every week · once = one week only (gt.week = its Monday; gt.on = an attached calendar date)
+  //   custom = the amount per round of every n days / weeks / months (planned as its share of a week) · fixed = like regular
+  //   (its times: gt.at each gt.fx) · open = no planned time, taps still count. until = last date (Regular / Custom).
+  //   Finished goals (end before today) move to entry.archived (PL.archiveActs); they still count in Overviews.
+  const GT_DAYS = { days: 1, weeks: 7, months: 30.4 };
+  function actEnd(a) {   // last date of an activity's goal, or null (never ends)
+    const g = a.gt || {};
+    if (g.type === 'once') return g.on || (g.week ? addDays(g.week, 6) : a.until || null);
+    if (g.type === 'regular' || g.type === 'custom' || !g.type) return g.until || a.until || null;
+    return null;
+  }
+  function actWeekMin(a, mon) {   // minutes this activity plans in the week that starts on Monday `mon`
+    const g = a.gt || {}, m = a.min || 0, end = actEnd(a);
+    if (end && end < mon) return 0;
+    if (g.type === 'open') return 0;
+    if (g.type === 'once') { const w = g.on ? mondayOf(g.on) : g.week || null; return !w || w === mon ? m : 0; }
+    if (g.type === 'custom') return r5(m * 7 / (Math.max(1, +g.n || 1) * (GT_DAYS[g.unit] || 7)));
+    return m;
+  }
+  // the entries as one week sees them (acts at their minutes for that week); same ids and order
+  function weekEntries(entries, mon) {
+    return (entries || []).map(e => {
+      if (!e.acts || !e.acts.some(a => a.gt || a.until)) return e;
+      const acts = e.acts.map(a => { const w = actWeekMin(a, mon); return w === a.min ? a : Object.assign({}, a, { min: w }); });
+      return Object.assign({}, e, { acts, goal: sum(acts, a => a.min || 0) });
+    });
+  }
   const goalOf = e => (e.acts && e.acts.length ? sum(e.acts, a => a.min || 0) : (e.goal || 0));
   const byOrder = (a, b) => (a.order ?? 1e9) - (b.order ?? 1e9);
   const ordered = entries => KINDS.flatMap(kd => (entries || []).filter(e => e.kind === kd).sort(byOrder));
@@ -170,7 +198,8 @@
       .map(p => ({ k: p.b.k, sub: p.b.sub || null, d: p.b.d || null, start: p.start, dur: p.dur, src: 'lock', part: p.i, work: !!p.b.work, late: p.late || 0 }));
     ((rec && rec.chains) || []).forEach(pick => {
       const ch = (ctx.chains || []).find(c => c.id === pick.id); if (!ch) return;
-      chainTimeline(ch, pick.start).steps.forEach(st => items.push(Object.assign({ src: 'chain', chain: ch.id }, st)));
+      // 04s (C10b): a chain planned before wake-up is not lost: it starts at wake-up instead
+      chainTimeline(ch, Math.max(pick.start, wake)).steps.forEach(st => items.push(Object.assign({ src: 'chain', chain: ch.id }, st)));
     });
     fixed.forEach(f => items.push(f));
     // 5-minute slots from wake to bed; later marks win (lock < chain < cal)
@@ -188,21 +217,27 @@
       i = j;
     }
     const usable = sum(freeRuns.filter(r => r.e - r.s >= MINGAP), r => r.e - r.s), small = sum(freeRuns.filter(r => r.e - r.s < MINGAP), r => r.e - r.s);
-    const pre = (t.blocks || []).filter(b => !isLocked(b) && !b.skipped).map(b => ({ k: b.k, sub: b.sub || null, d: b.d || null, dur: b.dur }))
-      .concat(((rec && rec.extra) || []).map(b => ({ k: b.k, sub: b.sub || null, d: b.d || null, dur: b.dur, extra: true })));
+    // 04s: every normal block has a stable id (t<index> of the day type, x<id> of a day's own extra) so the day's own order (rec.ord) can name it
+    const pre = (t.blocks || []).map((b, i) => ({ b, i })).filter(({ b }) => !isLocked(b) && !b.skipped).map(({ b, i }) => ({ id: 't' + i, k: b.k, sub: b.sub || null, d: b.d || null, dur: b.dur }))
+      .concat(((rec && rec.extra) || []).map((b, i) => ({ id: 'x' + (b.id || '#' + i), k: b.k, sub: b.sub || null, d: b.d || null, dur: b.dur, extra: true })));
     // 04q3: a locked part left out for this day (plans.logic withSkips: skipped + was) lowers its entry's week goal instead of coming back as goal time
     const skipped = (t.blocks || []).filter(b => b.skipped).map(b => ({ k: b.k, sub: b.sub || null, d: b.d || null, dur: b.wasWork ? set.workmin : (b.was || 0) }));
-    return { iso, type, wake, bed, frame, freeRuns, usable, small, pre, skipped, fill: !!(rec && rec.fill), adj: (rec && rec.adj) || {} };
+    return { iso, type, wake, bed, frame, freeRuns, usable, small, pre, skipped, fill: !!(rec && rec.fill), adj: (rec && rec.adj) || {}, ord: (rec && rec.ord) || null };
   }
 
   // goal time into the free runs, in priority order; what doesn't fit runs past bedtime (late)
   function layDay(f, per, order, entries) {
     const chunks = [];
-    f.pre.forEach(b => { const o = owner(entries, b.k, b.sub); chunks.push({ k: b.k, sub: b.sub, d: b.d, m: b.dur, src: 'block', eid: o && o.id }); });
+    f.pre.forEach(b => { const o = owner(entries, b.k, b.sub); chunks.push({ id: b.id, k: b.k, sub: b.sub, d: b.d, m: b.dur, src: 'block', eid: o && o.id }); });
     order.forEach(e => {
       const m = Math.max(0, (per[e.id] || 0) + (f.adj[e.id] || 0)); if (!m) return;
-      const ms = mainSub(e); chunks.push({ k: e.cat, sub: ms.sub, d: ms.d, m, src: 'goal', eid: e.id, kind: e.kind });
+      const ms = mainSub(e); chunks.push({ id: 'g' + e.id, k: e.cat, sub: ms.sub, d: ms.d, m, src: 'goal', eid: e.id, kind: e.kind });
     });
+    // 04s: after Samuel set an order for this day (▲ / ▼) the engine keeps it: named blocks first in his order, new ones after them
+    if (f.ord && f.ord.length) {
+      const ix = id => f.ord.indexOf(id), known = chunks.filter(c => ix(c.id) >= 0).sort((a, b) => ix(a.id) - ix(b.id)), rest = chunks.filter(c => ix(c.id) < 0);
+      chunks.splice(0, chunks.length, ...known, ...rest);
+    }
     const out = f.frame.map(b => Object.assign({}, b, { kind: 'frame', eid: (owner(entries, b.k, b.sub) || {}).id || null }));
     let ci = 0;
     f.freeRuns.forEach(run => {
@@ -211,28 +246,31 @@
       while (t < run.e && ci < chunks.length) {
         const c = chunks[ci]; let take = Math.min(c.m, run.e - t);
         if (take < c.m && (take < MINCHUNK || c.m - take < MINCHUNK)) { if (c.m - MINCHUNK >= MINCHUNK && run.e - t >= c.m - MINCHUNK) take = c.m - MINCHUNK; else break; }
-        out.push({ k: c.k, sub: c.sub, d: c.d, start: t, dur: take, kind: c.src, eid: c.eid, need: c.kind }); c.m -= take; t += take; if (c.m <= 0) ci++;
+        out.push({ k: c.k, sub: c.sub, d: c.d, start: t, dur: take, kind: c.src, eid: c.eid, need: c.kind, cid: c.id }); c.m -= take; t += take; if (c.m <= 0) ci++;
       }
       if (t < run.e) out.push({ start: t, dur: run.e - t, kind: 'gap' });
     });
     let t = f.bed;
-    for (; ci < chunks.length; ci++) { const c = chunks[ci]; if (c.m <= 0) continue; out.push({ k: c.k, sub: c.sub, d: c.d, start: t, dur: c.m, kind: c.src, eid: c.eid, need: c.kind, late: true }); t += c.m; }
+    for (; ci < chunks.length; ci++) {
+      const c = chunks[ci]; if (c.m <= 0) continue;
+      if (c.src === 'goal' && c.k === 'a06') continue;   // 04s (C10a): goal time that does not fit never becomes extra Food blocks past bedtime (meals are locked parts)
+      out.push({ k: c.k, sub: c.sub, d: c.d, start: t, dur: c.m, kind: c.src, eid: c.eid, need: c.kind, late: true, cid: c.id }); t += c.m;
+    }
     out.sort((a, b) => a.start - b.start);
     const merged = [];
-    out.forEach(b => { const p = merged[merged.length - 1]; if (p && p.kind === b.kind && b.kind !== 'frame' && b.kind !== 'gap' && p.eid === b.eid && p.start + p.dur === b.start && !p.late === !b.late) p.dur += b.dur; else merged.push(Object.assign({}, b)); });
+    out.forEach(b => { const p = merged[merged.length - 1]; if (p && p.kind === b.kind && b.kind !== 'frame' && b.kind !== 'gap' && p.eid === b.eid && p.cid === b.cid && p.start + p.dur === b.start && !p.late === !b.late) p.dur += b.dur; else merged.push(Object.assign({}, b)); });
     return merged;
   }
 
   /* ---------- the week ----------
-     input = { date, types, dayRecords, calendar, chains, entries, settings, buffer?, preview? }
+     input = { date, types, dayRecords, calendar, chains, entries, settings, buffer? }
        buffer  = the Unplanned-time slider's buffer minutes (null = half of what is left)
-       preview = a date whose day Suggest is being previewed (autofill off)
      → { days, fr, F, C, G, left, over, buffer, unplanned, small, fixedE, preE, want, perDay, blocks, target, settings }
        C = plannable time (free runs ≥ 20 min + frame) · G = Σ goals (never below their fixed time)
        left = C − G: > 0 → buffer + unplanned, < 0 → overtime (over) */
   function planWeek(input) {
     input = input || {};
-    const set = settingsOf(input.settings), entries = input.entries || [], days = weekOf(input.date);
+    const days = weekOf(input.date), set = settingsOf(input.settings), entries = weekEntries(input.entries, days[0]);   // 04t: goal types
     const ctx = { types: input.types, dayRecords: input.dayRecords, calendar: input.calendar, chains: input.chains, settings: set };
     const fr = {}; days.forEach(d => { fr[d] = frameDay(d, ctx); });
     const fixedE = {}, preE = {}, skipE = {}; let frameAll = 0;
@@ -257,7 +295,7 @@
       while (rest >= STEP && i < 500) { const x = sh.find(y => y.d === by[i % by.length]); const add = Math.min(rest, MINCHUNK); x.m += add; rest -= add; i++; }
       sh.forEach(x => { perDay[x.d][e.id] = x.m; });
     });
-    if (!set.autofill) days.forEach(d => { if (!(fr[d].fill || input.preview === d)) perDay[d] = {}; });
+    if (!set.autofill) days.forEach(d => { if (!fr[d].fill) perDay[d] = {}; });   // 04t: Days Suggest writes fill at once (no preview any more)
     const blocks = {}; days.forEach(d => { blocks[d] = layDay(fr[d], perDay[d], order, entries); });
     const room = Math.max(0, left);
     const buffer = input.buffer != null ? Math.min(room, Math.max(0, r5(input.buffer))) : r5(room / 2);
@@ -269,7 +307,7 @@
   // a day as the tap screen needs it (old planFor shape): every planned block with its start in pin
   function dayBlocks(week, iso) {
     const f = week.fr[iso], bl = week.blocks[iso]; if (!f || !bl) return null;
-    return { wake: f.wake, bed: f.bed, blocks: bl.filter(b => b.kind !== 'gap').map(b => ({ k: b.k, d: b.d || null, sub: b.sub || null, dur: b.dur, pin: b.start, src: b.src || b.kind, eid: b.eid || null, late: !!b.late, chain: b.chain || null })) };
+    return { wake: f.wake, bed: f.bed, blocks: bl.filter(b => b.kind !== 'gap').map(b => ({ k: b.k, d: b.d || null, sub: b.sub || null, dur: b.dur, pin: b.start, src: b.src || b.kind, eid: b.eid || null, late: !!b.late, chain: b.chain || null, cid: b.cid || null })) };
   }
 
   // ---------- taps ----------
@@ -294,11 +332,18 @@
 
   // ---------- sliders (rule 4 + 5). Internal ones change e in place; the public ones work on a copy ----------
   const tapOf = (tapped, e, a) => (((tapped || {})[e.id] || {})[a.sub]) || 0;
-  function takeFrom(e, need, skip, mode, tapped) {   // → what could not be taken
+  // 04s: with opts.step (the Goals screen: 15 min) tapped time counts rounded UP to a step, so a slider never ends on an odd minute (1 h 27)
+  const stepOf = o => Math.max(STEP, (o && o.step) || STEP);
+  function snapTapped(o) {
+    const S = stepOf(o); if (!o.tapped || S <= STEP) return o.tapped;
+    const out = {}; Object.keys(o.tapped).forEach(id => { out[id] = {}; Object.keys(o.tapped[id]).forEach(k => { out[id][k] = Math.ceil(o.tapped[id][k] / S) * S; }); }); return out;
+  }
+  function takeFrom(e, need, skip, mode, tapped, S) {   // → what could not be taken
+    S = S || STEP;
     const room = a => Math.max(0, a.min - tapOf(tapped, e, a));                    // tapped time can't be given away
     const pool = (e.acts || []).filter(a => !a.lock && a !== skip && room(a) > 0);
     if (mode !== 'equal') { for (let j = pool.length - 1; j >= 0 && need > 0; j--) { const t = Math.min(room(pool[j]), need); pool[j].min -= t; need -= t; } }
-    else { let p = pool.slice(), g = 0; while (need > 0 && p.length && g++ < 100) { const share = Math.max(STEP, Math.ceil(need / p.length / STEP) * STEP); p.forEach(a => { if (need <= 0) return; const t = Math.min(room(a), share, need); a.min -= t; need -= t; }); p = p.filter(a => room(a) > 0); } }
+    else { let p = pool.slice(), g = 0; while (need > 0 && p.length && g++ < 100) { const share = Math.max(S, Math.ceil(need / p.length / S) * S); p.forEach(a => { if (need <= 0) return; const t = Math.min(room(a), share, need); a.min -= t; need -= t; }); p = p.filter(a => room(a) > 0); } }
     return need;
   }
   function giveTo(e, m, skip, mode) {                   // freed time: the top activity ('low') or all the same
@@ -309,12 +354,12 @@
   }
   function _setAct(e, sub, v, o) {
     const a = (e.acts || []).find(x => x.sub === sub); if (!a || a.lock) return { goal: 0, toUnplanned: 0 };
-    const mode = o.mode || SETTINGS.slider;
-    v = Math.max(tapOf(o.tapped, e, a), r5(v));
-    if (mode !== 'off') { const others = sum((e.acts || []).filter(x => x !== a && !x.lock), x => Math.max(0, x.min - tapOf(o.tapped, e, x))); v = Math.min(v, Math.max(a.min, a.min + others)); }
+    const mode = o.mode || SETTINGS.slider, S = stepOf(o); o = Object.assign({}, o, { tapped: snapTapped(o) });
+    v = Math.max(tapOf(o.tapped, e, a), Math.round(v / S) * S);
+    if (mode !== 'off') { const others = sum((e.acts || []).filter(x => x !== a && !x.lock), x => Math.max(0, x.min - tapOf(o.tapped, e, x))); v = Math.min(v, Math.max(a.min, a.min + Math.floor(others / S) * S)); }
     const d = v - a.min; if (!d) return { goal: 0, toUnplanned: 0 };
     if (d > 0 && mode === 'off') { a.min += d; e.goal = goalOf(e); return { goal: d, toUnplanned: 0 }; }   // goal goes up (Unplanned or red overtime)
-    if (d > 0) { const no = takeFrom(e, d, a, mode, o.tapped); a.min += d - no; e.goal = goalOf(e); return { goal: 0, toUnplanned: 0 }; }
+    if (d > 0) { const no = takeFrom(e, d, a, mode, o.tapped, S); a.min += d - no; e.goal = goalOf(e); return { goal: 0, toUnplanned: 0 }; }
     // lowering: to Unplanned (the goal goes down); only below the tile's fixed / locked floor it goes to the top activity
     const toU = Math.min(-d, Math.max(0, goalOf(e) - (o.floor || 0))), rest = -d - toU;
     if (rest > 0 && !giveTo(e, rest, a, mode)) return { goal: 0, toUnplanned: 0 };
@@ -322,11 +367,11 @@
     return { goal: -toU, toUnplanned: toU };
   }
   function _setGoal(e, v, o) {                          // → real change in minutes
-    const mode = o.mode || SETTINGS.slider, old = goalOf(e);
+    const mode = o.mode || SETTINGS.slider, old = goalOf(e), S = stepOf(o); o = Object.assign({}, o, { tapped: snapTapped(o) });
     v = Math.max(o.floor || 0, r5(v)); let d = v - old; if (!d) return 0;
     if (!e.acts || !e.acts.length) { e.goal = v; return d; }
     if (d > 0) { if (!giveTo(e, d, null, mode)) e.acts[0].min += d; }
-    else { takeFrom(e, -d, null, mode, o.tapped); }
+    else { takeFrom(e, -d, null, mode, o.tapped, S); }
     e.goal = goalOf(e); return e.goal - old;
   }
   /* setActivity(entries, entryId, subId, minutes, { mode, tapped, floor }) → { entries, goal: change, toUnplanned }
@@ -364,7 +409,7 @@
   function suggest(input, opts) {
     opts = opts || {};
     const P = planWeek(input), set = P.settings, es = cp(input.entries || []), delta = {};
-    const o = e => ({ mode: opts.mode || set.slider, tapped: opts.tapped, floor: floorOf(P, e.id) });
+    const o = e => ({ mode: opts.mode || set.slider, tapped: opts.tapped, floor: floorOf(P, e.id), step: opts.step });
     let rest = P.left - set.buffer;
     const ord = ordered(es), needs = ord.filter(e => e.kind === 'need'), wants = ord.filter(e => e.kind === 'want');
     const add = (e, m) => { m = Math.floor(m / MINCHUNK) * MINCHUNK; if (m <= 0) return; const r = _setGoal(e, goalOf(e) + m, o(e)); rest -= r; delta[e.id] = (delta[e.id] || 0) + r; };
@@ -382,9 +427,22 @@
         const r = _setGoal(e, goalOf(e) - take, o(e)); need += r; delta[e.id] = (delta[e.id] || 0) + r;
       });
     }
-    const P2 = planWeek(Object.assign({}, input, { entries: es, buffer: null }));
+    let P2 = planWeek(Object.assign({}, input, { entries: es, buffer: null }));
+    // 04s: still over after the Wants and Needs gave what they can (e.g. a slider raised a Must) → last resort: Musts above their locked / fixed time give too
+    let mustCut = false;
+    if (P2.over > 0) {
+      let need = P2.over;
+      ord.filter(e => e.kind === 'must').reverse().forEach(e => {
+        if (need <= 0) return;
+        const take = Math.min(Math.max(0, goalOf(e) - floorOf(P, e.id)), Math.ceil(need / MINCHUNK) * MINCHUNK); if (take <= 0) return;
+        const r = _setGoal(e, goalOf(e) - take, o(e)); if (r) { need += r; delta[e.id] = (delta[e.id] || 0) + r; mustCut = true; }
+      });
+      P2 = planWeek(Object.assign({}, input, { entries: es, buffer: null }));
+    }
     const room = Math.max(0, P2.left), buffer = room - set.buffer < MINCHUNK ? room : set.buffer;   // a rest under 15 min stays buffer
-    return { entries: es, delta, buffer, week: planWeek(Object.assign({}, input, { entries: es, buffer })) };
+    const week = planWeek(Object.assign({}, input, { entries: es, buffer }));
+    // over > 0 = Suggest could not fix it: what is left is locked parts, calendar dates and time already tapped
+    return { entries: es, delta, buffer, week, over: week.over, mustCut };
   }
 
   // ---------- Need rules ("not longer than") ----------
@@ -412,7 +470,7 @@
   const api = {
     STEP, MINGAP, MINCHUNK, GOAL_STEP, NAME_MAX, KINDS, SLIDER_MODES, SETTINGS,
     settingsOf, addDays, weekdayOf, mondayOf, weekOf,
-    goalOf, ordered, owner, mainSub, entryProblems, tileList, missingSubs, typeName,
+    goalOf, actEnd, actWeekMin, weekEntries, ordered, owner, mainSub, entryProblems, tileList, missingSubs, typeName,
     isLocked, lockedUnits, placeParts, chainTimeline, chainHome, chainsByTile, defaultType, frameDay, layDay,
     planWeek, floorOf, plannedWeek, dayBlocks,
     tappedByEntry, tapSum, setActivity, setGoal, stepGoal, plannedSoFar, status, suggest, overdueNeeds

@@ -428,15 +428,10 @@ body { padding: 0; }
     <div class="card">
       <div class="row" data-key="selfcare">
         <div class="top"><span class="name">Body care: log it?<span class="dot"></span></span></div>
-        <div class="hint">Hygiene, toilet, getting dressed = <b>Chores → Body care</b>. This is not the Self Care tile (Sofa, TV, Walk …): that tile always stays on the tap screen.</div>
+        <div class="hint">Body care and hygiene can be counted automatically in untapped times under 15 minutes if you don't care. If you do care about logging them, add each as its own activity under Chores or Self Care in <a href="#" data-goals-link="1">Goals</a>. (Body care is not the Self Care tile: that tile always stays on the tap screen.)</div>
         <div class="opts" data-opts="selfcare">
           <button class="opt" type="button" data-v="log"><span class="t"><span class="radio"></span>Log it</span><span class="d">Tap Chores → Body care like any activity.</span></button>
           <button class="opt" type="button" data-v="dontcare"><span class="t"><span class="radio"></span>Don't care</span><span class="d">Not tapped. Short gaps between activities count as Chores → Body care.</span></button>
-        </div>
-        <div class="sub" id="selfcareSub">
-          <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="small"><b>Toilet time as its own line</b><br><span class="muted">"an hour a day, a chore you HAVE to do"</span></span><button class="sw" type="button" role="switch" data-sw="toilet" aria-label="Toilet time as its own line"></button></div>
-          <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="small"><b>Long baths count as</b></span>
-            <span class="seg" data-seg="bath"><button type="button" data-v="chores">Chores</button><button type="button" data-v="chill">Self Care</button></span></div>
         </div>
       </div>
     </div>
@@ -485,8 +480,8 @@ body { padding: 0; }
         <div class="ctl"><span class="seg" data-seg="calsync"><button type="button" data-v="off">Off</button><button type="button" data-v="daily">Daily</button><button type="button" data-v="monthly">1st of the month</button></span></div>
         <div class="hint" id="calHint"></div>
         <div class="sub" id="calSub">
-          <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="small"><b>Also add my plans to the calendar</b><br><span class="muted">sent once with "Plan done"</span></span><button class="sw" type="button" role="switch" data-sw="twoway" aria-label="Two-way calendar sync"></button></div>
-          <div class="hint">Goes into its own calendar "Time Budget plans" (no reminders). "Undo last Plan done" takes it back.</div>
+          <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="small"><b>Also add my plans to the calendar</b><br><span class="muted">sent once with "Accept changes"</span></span><button class="sw" type="button" role="switch" data-sw="twoway" aria-label="Two-way calendar sync"></button></div>
+          <div class="hint">Goes into its own calendar "Time Budget plans" (no reminders).</div>
         </div>
         <div class="hint" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="calStatus">Last import: never</span><button class="textlink small" type="button" id="calNow">Sync now</button></div>
       </div>
@@ -664,12 +659,12 @@ function render() {
   document.querySelectorAll('[data-mtime]').forEach(i => { i.value = SL.clock(S[i.dataset.mtime]); });
   document.querySelectorAll('[data-len]').forEach(i => { if (document.activeElement !== i) { const p = SL.lenParts(S[i.dataset.len]); i.value = i.dataset.part === 'h' ? p.h : p.m; } });
   { const w = SL.workCheck(S); $('workWarn').hidden = !w.msg; $('workWarn').textContent = w.msg; }
-  $('autofillHint').textContent = S.autofill ? 'On: goal time fills the days by itself.' : 'Off: each day in Plans → Days shows Suggest → Accept → Undo.';
+  $('autofillHint').textContent = S.autofill ? 'On: goal time fills the days by itself.' : 'Off: each day in Plans → Days shows Suggest; keep it with Accept changes.';
 
   // sub panels
   $('untapB').hidden = S.untap !== 'B';
   $('chainsSub').hidden = !S.chains;
-  $('selfcareSub').hidden = S.selfcare !== 'log';
+  document.querySelectorAll('[data-goals-link]').forEach(a => { a.onclick = ev => { ev.preventDefault(); TBDefaults.go('plans', 'goals'); }; });   // 04s (A10): link to Plans → Goals
   $('soundsSub').hidden = !S.sounds;
   $('calSub').hidden = S.calsync === 'off';           // 05b: calendar sync built (04m had hidden it)
   $('calHint').textContent = { off: 'Off: only "Sync now" brings dates in.', daily: 'Checks for new dates once a day (today + 30 days).', monthly: 'Imports the rest of the month once, at the start of each month. "Sync now" in Plans gets new dates any time.' }[S.calsync] || '';

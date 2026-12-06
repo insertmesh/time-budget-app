@@ -13,16 +13,16 @@
                                 Resolves { added, changed, removed, skipped, from, to }.
      TBCal.auto()             → the Daily / 1st-of-month import, when due. Never opens a window: without a valid token it
                                 waits for the next tap in the app (message { tbUserTap }) and tries quietly then.
-     TBCal.pushDone(days, at) → "Plan done" with twoway on: days = [{ date, items }] (items from TBCalLogic.planItems).
-                                Replaces what an earlier Plan done sent for those dates. at = the plan_undo.at of this Plan done.
-     TBCal.undoDone(at)       → "Undo last Plan done": takes the calendar back too (only if cal_undo.at === at).
+     TBCal.pushDone(days)     → "Accept changes" in Plans with twoway on: days = [{ date, items }] (items from TBCalLogic.planItems).
+                                Replaces what an earlier Accept sent for those dates (04t: no separate calendar undo any more;
+                                an Undo after Accept + Accept again sends the day again).
      TBCal.status()           → { mode, twoway, lastRun, lastError, pending, connected }
      TBCal.connect(write)     → ask Google for the calendar permission now (from a tap).
      TBCal.addDates(recs)     → 04q4: app-made calendar_date records ("Sync" in Plans' add row) → events in "Time Budget plans";
                                 writes gid (event id) on each record. TBCal.removeDates(gids) takes them out again (Undo / delete).
 
    Data (synced through TBData records, additive): calendar_date (imported dates, source 'google', id 'gc_<event id>'),
-   cal_push (id = date: { items, ids } = what this app put in its calendar for that day), cal_undo (id 'last'),
+   cal_push (id = date: { items, ids } = what this app put in its calendar for that day),
    cal_state (id 'main': { pushCal } = id of the "Time Budget plans" calendar).
    Device only: localStorage 'sam10.timeBudget.local.calendar' = { token, tokenExp, scope, lastRun, lastError, pending }. */
 (function (root) {
@@ -143,27 +143,10 @@
         }
       },
 
-      async pushDone(days, at) {
+      async pushDone(days) {
         if (!twoway() || !days || !days.length) return null;
-        try { return await guarded(() => doPush(days, at, 'tap')); }
-        catch (e) { patchSt({ pending: { days, at } }); throw e; }
-      },
-
-      async undoDone(at) {
-        const st = readSt();
-        if (st.pending && st.pending.at === at) { patchSt({ pending: null }); }
-        const u = data.get('cal_undo', 'last');
-        if (!u || u.at !== at) return null;
-        return guarded(async () => {
-          const tok = await token(true, 'tap'), calId = await ownCal(tok);
-          const plan = L.undoPlan(u);
-          for (const id of plan.del) await delEvent(tok, calId, id);
-          const back = {};
-          for (const a of plan.add) back[a.date] = { items: a.items, ids: await addItems(tok, calId, a.items) };
-          Object.keys(u.days || {}).forEach(date => { if (back[date]) data.put('cal_push', { id: date, items: back[date].items, ids: back[date].ids }); else data.remove('cal_push', date); });
-          data.remove('cal_undo', 'last');
-          return { deleted: plan.del.length, restored: plan.add.length };
-        });
+        try { return await guarded(() => doPush(days, 'tap')); }
+        catch (e) { patchSt({ pending: { days } }); throw e; }
       },
 
       /* 04q4: a date added in Plans with "Sync" (calendar sync on) → also into the app's own "Time Budget plans" calendar.
@@ -207,7 +190,7 @@
     async function ownCal(tok) {
       const s = data.get('cal_state', 'main');
       if (s && s.pushCal) return s.pushCal;
-      const c = await call(tok, API + '/calendars', { method: 'POST', body: JSON.stringify({ summary: CAL_NAME, description: 'Plans sent from the Time Budget app ("Plan done"). Safe to hide or delete.', timeZone: tz() }) });
+      const c = await call(tok, API + '/calendars', { method: 'POST', body: JSON.stringify({ summary: CAL_NAME, description: 'Plans sent from the Time Budget app. Safe to hide or delete.', timeZone: tz() }) });
       data.put('cal_state', Object.assign({}, s || { id: 'main' }, { id: 'main', pushCal: c.id }));
       return c.id;
     }
@@ -220,10 +203,10 @@
       for (const it of items) { const ev = await call(tok, API + '/calendars/' + encodeURIComponent(calId) + '/events', { method: 'POST', body: JSON.stringify(L.eventBody(it, tz())) }); ids.push(ev.id); }
       return ids;
     }
-    async function doPush(days, at, how) {
+    async function doPush(days, how) {
       const tok = await token(true, how);
       let calId = await ownCal(tok);
-      const undo = { id: 'last', at, days: {} };
+      let events = 0;
       for (const day of days) {
         const old = data.get('cal_push', day.date);
         for (const id of (old && old.ids) || []) await delEvent(tok, calId, id);
@@ -234,15 +217,14 @@
           data.patch('cal_state', 'main', { pushCal: null }); calId = await ownCal(tok); ids = await addItems(tok, calId, day.items);
         }
         data.put('cal_push', { id: day.date, items: day.items, ids });
-        undo.days[day.date] = { made: ids, before: (old && old.items) || [] };
+        events += ids.length;
       }
-      data.put('cal_undo', undo);
       patchSt({ pending: null });
-      return { days: days.length, events: Object.values(undo.days).reduce((a, d) => a + d.made.length, 0) };
+      return { days: days.length, events };
     }
     async function retryPending(how) {
       const st = readSt();
-      if (st.pending && twoway()) await doPush(st.pending.days, st.pending.at, how);
+      if (st.pending && twoway()) await doPush(st.pending.days, how);
     }
 
     api._onUserTap = () => { if (waitingTap && !triedQuiet) { triedQuiet = true; waitingTap = false; api.auto('quiet'); } };   // one quiet try per app start: no window flashing on every tap

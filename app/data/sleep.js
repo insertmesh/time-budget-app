@@ -59,7 +59,7 @@
     const at = up + c.after * HOUR;
     return { at, line: t >= at - HOUR && t < at, over: Math.max(0, t - at), card: t >= at && !(snooze != null && t < snooze) };
   }
-  function dur(min) { min = Math.round(min); const h = Math.floor(min / 60), m = min % 60; return h ? h + ' h' + (m ? ' ' + String(m).padStart(2, '0') : '') : m + ' min'; }
+  function dur(min) { min = Math.round(min); const h = Math.floor(min / 60), m = min % 60; return h ? h + ' h' + (m ? ' ' + String(m).padStart(2, '0') + ' min' : '') : m + ' min'; }   // 04s (C4)
   const hrs = h => (h % 1 ? String(h).replace('.5', '½') : String(h)) + ' h';
   const api = { DEF, MIN, HOUR, cfg, usualLen, nightLen, rangeCheck, expect, gotUp, cue, dur, hrs };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

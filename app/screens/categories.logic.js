@@ -1,0 +1,99 @@
+/* Time Budget – Categories page logic (step 04t_bar_categories, design 02r C7: mockup\02r_goals_categories\plans.html → vCats,
+   renameAct / delAct / moveAct; rules in 02r_NOTES.md "Categories (C7)"). Tests: tests\categories_04t.test.js.
+
+   Activities (subcategory records) are added, renamed, moved and deleted only on the Categories page. ONE list per category:
+   goal entries (entry.acts), day-type parts (template.blocks), chain steps (chain.steps) and taps point at an activity by its id
+   (sub) and, for old data, by its name (d / detail).
+     data = { subs, entries, templates, chains, taps }   (taps = TBData.entries(): { id, cat|tile, sub, detail, start, end })
+     rename(data, subId, name)  → name changes everywhere
+     remove(data, subId)        → taps → that category's "Other" (no activity), goal time → Unplanned, parts / steps → "Other"
+     move(data, subId, to)      → taps, parts and steps follow; its goal time goes back to Unplanned (it leaves its goal entry)
+   Each returns { ok, msg?, put: { type: [records] }, del: { type: [ids] }, taps: [{ id, patch }] } (nothing written here). */
+(function (root) {
+  'use strict';
+  const cp = o => JSON.parse(JSON.stringify(o));
+  const catOf = t => t.cat || t.tile;
+  const sum = acts => (acts || []).reduce((m, a) => m + (a.min || 0), 0);
+  const clean = v => String(v || '').replace(/["<>]/g, '').trim().slice(0, 30);
+  const empty = () => ({ ok: true, put: {}, del: {}, taps: [] });
+  const add = (r, type, rec) => { (r.put[type] = r.put[type] || []).push(rec); };
+  const tapIs = (t, s) => !t.deleted && catOf(t) === s.cat && (t.sub ? t.sub === s.id : t.detail === s.name);
+  const partIs = (b, s) => (b.k || b.c) === s.cat && (b.sub ? b.sub === s.id : (b.d && b.d === s.name));
+
+  function find(data, subId) { return (data.subs || []).find(s => s.id === subId && !s.deleted) || null; }
+  function listOf(data, cat) {
+    return (data.subs || []).filter(s => s.cat === cat && !s.deleted).sort((a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || String(a.name).localeCompare(b.name));
+  }
+  // where an activity is used: its goal (entry + minutes), day-type parts, chain steps, tapped minutes (all / since `from` ms)
+  function usage(data, subId, from, now) {
+    const s = find(data, subId); if (!s) return null;
+    const e = (data.entries || []).find(x => x.cat === s.cat && (x.acts || []).some(a => a.sub === s.id));
+    let parts = 0, steps = 0, tap = 0, week = 0;
+    (data.templates || []).forEach(t => (t.blocks || []).forEach(b => { if (partIs(b, s)) parts++; }));
+    (data.chains || []).forEach(c => (c.steps || []).forEach(x => { if (partIs(x, s)) steps++; }));
+    now = now || Date.now();
+    (data.taps || []).forEach(t => { if (!tapIs(t, s)) return; const m = Math.max(0, ((t.end || now) - t.start) / 60000); tap += m; if (from != null && t.start >= from) week += m; });
+    return { entry: e || null, min: e ? (e.acts.find(a => a.sub === s.id).min || 0) : 0, parts, steps, tap: Math.round(tap), week: Math.round(week) };
+  }
+  function nameTaken(data, cat, name, exceptId) {
+    const n = name.toLowerCase(); return listOf(data, cat).some(s => s.id !== exceptId && String(s.name).toLowerCase() === n);
+  }
+  // a part / step list with every use of the activity changed by fn (→ null when nothing changed)
+  function mapList(list, s, fn) { let n = 0; const out = (list || []).map(b => { if (!partIs(b, s)) return b; n++; return fn(cp(b)); }); return n ? out : null; }
+  function eachHolder(data, s, fn, r) {
+    (data.templates || []).forEach(t => { const bl = mapList(t.blocks, s, fn); if (bl) add(r, 'template', Object.assign(cp(t), { blocks: bl })); });
+    (data.chains || []).forEach(c => { const st = mapList(c.steps, s, fn); if (st) add(r, 'chain', Object.assign(cp(c), { steps: st })); });
+  }
+  // the activity leaves its goal entry (its minutes → Unplanned)
+  function leaveGoals(data, s, r) {
+    (data.entries || []).forEach(e => {
+      if (!(e.acts || []).some(a => a.sub === s.id)) return;
+      const o = cp(e); o.acts = o.acts.filter(a => a.sub !== s.id); o.goal = sum(o.acts); add(r, 'entry', o);
+    });
+  }
+
+  function add_(data, cat, name, id) {
+    const n = clean(name); if (!n) return { ok: false, msg: '' };
+    if (nameTaken(data, cat, n)) return { ok: false, msg: n + ' is there already.' };
+    const r = empty(), order = listOf(data, cat).reduce((m, s) => Math.max(m, (s.order ?? -1) + 1), 0);
+    add(r, 'subcategory', { id, cat, name: n, order }); return r;
+  }
+  function rename(data, subId, name) {
+    const s = find(data, subId), n = clean(name); if (!s || !n || n === s.name) return { ok: false, msg: '' };
+    if (nameTaken(data, s.cat, n, s.id)) return { ok: false, msg: 'This category has an activity called ' + n + ' already.' };
+    const r = empty();
+    add(r, 'subcategory', Object.assign(cp(s), { name: n }));
+    (data.entries || []).forEach(e => {
+      const hit = a => a.sub === s.id;
+      if (!(e.acts || []).some(hit) && !(e.archived || []).some(hit)) return;
+      const o = cp(e); (o.acts || []).concat(o.archived || []).forEach(a => { if (a.sub === s.id) a.d = n; }); add(r, 'entry', o);
+    });
+    eachHolder(data, s, b => Object.assign(b, { d: n, sub: b.sub || s.id }), r);
+    (data.taps || []).forEach(t => { if (tapIs(t, s) && !t.sub && t.detail === s.name) r.taps.push({ id: t.id, patch: { detail: n } }); });
+    return r;
+  }
+  function remove(data, subId) {
+    const s = find(data, subId); if (!s) return { ok: false, msg: '' };
+    const r = empty();
+    (r.del.subcategory = r.del.subcategory || []).push(s.id);
+    leaveGoals(data, s, r);
+    eachHolder(data, s, b => Object.assign(b, { sub: null, d: null }), r);   // "Other" = no activity
+    (data.taps || []).forEach(t => { if (tapIs(t, s)) r.taps.push({ id: t.id, patch: { sub: null, detail: null } }); });
+    return r;
+  }
+  function move(data, subId, to) {
+    const s = find(data, subId); if (!s || !to || to === s.cat) return { ok: false, msg: '' };
+    if (nameTaken(data, to, s.name)) return { ok: false, msg: 'exists' };
+    const r = empty();
+    const order = listOf(data, to).reduce((m, x) => Math.max(m, (x.order ?? -1) + 1), 0);
+    add(r, 'subcategory', Object.assign(cp(s), { cat: to, order }));
+    leaveGoals(data, s, r);
+    eachHolder(data, s, b => { b.k = to; if (b.c) b.c = to; b.sub = s.id; b.d = s.name; return b; }, r);
+    (data.taps || []).forEach(t => { if (!tapIs(t, s)) return; const p = { cat: to, sub: s.id }; if (t.tile) p.tile = to; r.taps.push({ id: t.id, patch: p }); });
+    return r;
+  }
+
+  const api = { usage, listOf, find, add: add_, rename, remove, move, nameTaken };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.TBCatsLogic = api;
+})(typeof self !== 'undefined' ? self : this);

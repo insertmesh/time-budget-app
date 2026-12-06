@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Time Budget · Plans</title>
 <!-- Real Plans screen (04h2_plans, 2026-11-26), ported from mockup\02a_plans\plans.html v9 (signed off).
-     Data: app\data\store.js (TBData records day / template / plan_undo / goal / category / subcategory / calendar_date),
-     logic: plans.logic.js (tests in tests\plans.test.js). Edits are a draft (device only) until "Plan done". -->
+     Data: app\data\store.js (TBData records day / template / goal / category / subcategory / calendar_date),
+     logic: plans.logic.js (tests in tests\plans.test.js). Days / Calendar / Templates edits are a draft (device only) until
+     "Accept changes" on the page's bar (04t, 02r A8: abar.js). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
 <style>
 :root {
@@ -251,12 +252,28 @@ h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
 .budget .weeknav { display: flex; align-items: center; justify-content: center; gap: 4px; line-height: 1.3; }
 .budget .details { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 .budget .details .cap { font-size: 13px; }
-/* plan changes (undo / reset / Plan done): normal flow, at the end of the page */
-.draftbar { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
-.draftbar.dirty { border-color: var(--warn); background: var(--warn-soft); box-shadow: 0 4px 10px rgba(0,0,0,.08); }
-.draftbar .btn:disabled { opacity: .4; cursor: default; }
-.draftbar .q { font-size: 12px; color: var(--muted); }
-.toast button { margin-left: 12px; border: 1px solid currentColor; background: none; color: inherit; border-radius: 999px; padding: 2px 12px; font-weight: 700; }
+/* 04t (02r): goal types under each activity, Archived section, Categories link, ⋯ menu (the Undo / Accept bar itself: abar.js) */
+.gl .gset { grid-column: 2 / 5; display: flex; justify-content: space-between; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); border-radius: 8px; padding: 2px 8px; font-size: 12px; font-weight: 700; text-align: left; margin-top: 2px; }
+.gl .gset i { font-style: normal; }
+.gl .gpanel { grid-column: 2 / 5; border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin: 4px 0 6px; background: var(--surface); font-size: 13px; }
+.gl .gpanel .lbl { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 800; margin: 0 0 3px; }
+.gl .gpanel .info { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.gl .iq { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; font-size: 12.5px; align-items: center; }
+.gl .iq select, .gl .iq input { font: inherit; font-size: 12.5px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.gl .archbtn { width: 100%; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 6px 10px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.gl .archbtn i { font-style: normal; }
+.gl .archrow { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid var(--line); opacity: .8; }
+.gl .archrow .nm { flex: 1; display: flex; flex-direction: column; font-size: 14px; }
+.gl .archinfo { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.gl .pagelink { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 12px; padding: 8px 12px; font-weight: 800; margin: 2px 0 6px; text-align: left; }
+.gl .pagelink small { font-weight: 500; color: var(--muted); display: block; font-size: 12px; }
+.gl details.mini { position: relative; margin-left: auto; }
+.gl details.mini > summary { list-style: none; cursor: pointer; width: 28px; height: 24px; border: 1px solid var(--line); border-radius: 8px; text-align: center; font-weight: 800; line-height: 22px; background: var(--surface); }
+.gl details.mini > summary::-webkit-details-marker { display: none; }
+.gl details.mini .pop { position: absolute; right: 0; top: 28px; z-index: 5; width: 210px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px; box-shadow: 0 6px 16px rgba(0,0,0,.18); font-size: 13px; }
+.gl details.mini .lbl { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 800; margin: 0 0 3px; }
+.gl details.mini .info { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.gl .catedit { display: flex; align-items: center; gap: 8px; }
 .stepchips .chip { padding: 2px 9px; font-size: 12px; }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: calc(100vw - 32px); z-index: 50; }
 @media (max-width: 440px) { .phone { border-radius: 18px; padding: 12px 10px 76px; } .grid8 .art { width: 64px; height: 64px; } .cal button { min-height: 58px; } .art.cal { width: 24px; height: 24px; } }
@@ -340,14 +357,14 @@ body { padding: 0; }
 .gl .gcat { border-top: 1px solid var(--line); }
 .gl .gcat.dropbefore { box-shadow: inset 0 3px 0 var(--accent); }
 .gl .gcat.dragging { opacity: .4; }
-.gl .gcat > .gsum { display: grid; grid-template-columns: 26px 32px 1fr auto 14px; gap: 2px 8px; align-items: center; padding: 8px 0 6px; cursor: pointer; }
+.gl .gcat > .gsum { display: grid; grid-template-columns: 30px 32px 1fr auto 14px; gap: 2px 8px; align-items: center; padding: 8px 0 6px; cursor: pointer; }
 .gl .gsum .nm { font-weight: 800; min-width: 0; }
 .gl .gsum .amt { font-size: 13px; font-weight: 700; text-align: right; white-space: nowrap; }
 .gl .gsum .chev { color: var(--muted); font-size: 12px; transition: transform .2s; }
 .gl .gcat.open > .gsum .chev { transform: rotate(90deg); }
 .gl .gsum .gbw, .gl .gsum .pl { grid-column: 3 / 6; }
 .gl .gsum .pl { font-size: 12px; color: var(--muted); }
-.gl .gdrag { width: 26px; height: 30px; border: 0; background: none; padding: 0; font-size: 18px; color: var(--muted); cursor: grab; touch-action: none; line-height: 1; }
+/* 04s: ▲ / ▼ instead of dragging (.arrows) */
 .gl .gb { position: relative; height: 10px; border-radius: 5px; overflow: hidden; background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--neutral) 45%, transparent) 0 3px, transparent 3px 6px), var(--line); }
 .gl .gb .f { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; max-width: 100%; }
 .gl .tl-red { background: var(--tl-red); } .gl .tl-yellow { background: var(--tl-yellow); } .gl .tl-green { background: var(--tl-green); } .gl .tl-blue { background: var(--tl-blue); } .gl .tl-none { background: var(--neutral); }
@@ -358,13 +375,22 @@ body { padding: 0; }
 .gl .catedit .lbl0 { font-weight: 700; }
 .gl .fxnote { font-size: 12px; color: var(--muted); }
 .gl .givesw { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12.5px; padding: 4px 0 6px; }
-.gl .gsub { display: grid; grid-template-columns: 22px 1fr auto 26px; gap: 0 6px; align-items: center; padding: 4px 0; font-size: 13.5px; border-top: 1px dashed var(--line); }
+.gl .gsub { display: grid; grid-template-columns: 28px 1fr auto 32px; gap: 0 6px; align-items: center; padding: 4px 0; font-size: 13.5px; border-top: 1px dashed var(--line); }
 .gl .gsub.dropbefore { box-shadow: inset 0 3px 0 var(--accent); }
 .gl .gsub.dragging { opacity: .4; }
-.gl .gsub .sdrag { width: 22px; height: 26px; border: 0; background: none; padding: 0; font-size: 15px; color: var(--muted); cursor: grab; touch-action: none; }
+
 .gl .gsub .sn { font-weight: 600; min-width: 0; }
 .gl .gsub .sv { font-weight: 700; font-size: 13px; white-space: nowrap; }
-.gl .gsub .lk { border: 0; background: none; padding: 0; font-size: 14px; width: 26px; height: 26px; }
+.gl .gsub .lk { border: 1.5px solid #D99A00; background: color-mix(in srgb, #F2B705 22%, transparent); border-radius: 8px; padding: 0; width: 32px; height: 30px; display: inline-flex; align-items: center; justify-content: center; }
+.gl .gsub .lk.on { border-color: #C8372D; background: color-mix(in srgb, #C8372D 16%, transparent); }
+.lki { display: block; } .lgl { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; } .lgl .lki { width: 16px; height: 16px; }
+.arrows { display: inline-flex; flex-direction: column; gap: 2px; flex: none; }
+.arrows button { width: 30px; height: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 0; font-size: 11px; line-height: 1; touch-action: manipulation; }
+.arrows button:disabled { opacity: .3; }
+.chip .lki { display: inline; vertical-align: middle; width: 16px; height: 16px; }
+.blk .row .arrows button { width: 26px; height: 22px; }
+.inspanel .grid8 { margin: 6px 0; }
+.gl .gsub .arrows button { width: 28px; height: 16px; font-size: 9px; }
 .gl .gsub .info { grid-column: 2 / 5; font-size: 12px; color: var(--muted); }
 .gl .ssl { grid-column: 2 / 5; position: relative; height: 14px; border-radius: 7px; background: var(--line); touch-action: none; cursor: ew-resize; margin: 6px 0 4px; }
 .gl .ssl .f { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: repeating-linear-gradient(45deg, var(--accent) 0 4px, color-mix(in srgb, var(--accent) 35%, transparent) 4px 8px); }
@@ -433,7 +459,7 @@ body { padding: 0; }
 .tl .ctot { margin: 0 0 4px 14px; padding: 2px 8px; font-size: 12px; border-left: 3px solid var(--accent); color: var(--muted); }
 .tl .tnewrow { margin-top: 4px; } .tl .tnewrow .gin { flex: 1 1 140px; font-size: 14px; }
 </style>
-<script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="../data/plan_engine.js"></script><script src="../data/time24.js"></script><script src="../data/sleep.js"></script><script src="yes_check.logic.js"></script>
+<script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="../data/plan_engine.js"></script><script src="../data/time24.js"></script><script src="../data/sleep.js"></script><script src="yes_check.logic.js"></script><script src="abar.js"></script>
 <script src="../sync/google.js"></script><script src="../calendar/calendar.logic.js"></script><script src="../calendar/calendar.js"></script>   <!-- 05b: calendar sync -->
 </head>
 <body class="idle-2 shadow-drop">
@@ -590,8 +616,8 @@ function tileArt(tid) {
 }
 
 // ================= Plans (real screen, 04h2_plans) =================
-// Data: TBData records day / template / plan_undo / goal / category / subcategory / calendar_date (read only).
-// Edits are a draft (device only, localStorage DKEY) until "Plan done" writes the records.
+// Data: TBData records day / template / goal / category / subcategory / calendar_date (read only).
+// Edits are a draft (device only, localStorage DKEY) until "Accept changes" on the bar (04t) writes the records.
 const PL = window.TBPlansLogic;
 const DKEY = 'sam10.timeBudget.local.plansDraft';
 const TEXT_TILES = {};
@@ -637,7 +663,7 @@ function reloadAll() {
   base = { tpls: tplsFromRecords() };
   draft = { tpls: cp(base.tpls) };
   bindDraft();
-  loadEngineData(); nd = {}; pv = null;   // 04q2: Days draft (new day records)
+  loadEngineData(); nd = {};   // 04q2: Days draft (new day records)
 }
 
 // ---------- draft / dirty / save ----------
@@ -662,42 +688,36 @@ function restoreDraft() {
   calRefresh();
   return isDirty();
 }
-let prevDone = null, stickyExtra = '', afterSafe = null;
-function readUndo() { prevDone = TBData.get('plan_undo', 'last'); }
-// "Plan done": writes every changed day + template; keeps the records' old state as one-level undo
-function planDone(alsoDays) {
-  (alsoDays || []).forEach(d => editRec(d));   // "Plan ready" saves that day even when unchanged
-  const nch = [...new Set(ndChanged().concat(alsoDays || []))];   // 04q2: days changed in Days (new records)
-  const ch = [...new Set(changedDays().concat(nch))].sort(), tc = changedTpls();
-  if (!ch.length && !tc.length) return 0;
-  const at = Date.now(), beforeD = {}, beforeT = {};
-  ch.forEach(d => beforeD[d] = TBData.get('day', d));
-  tc.forEach(id => beforeT[id] = TBData.get('template', id));
+let stickyExtra = '', afterSafe = null;
+// 04t (02r A8): "Accept changes" writes what one page changed. Days owns every day-record field except the day type (base),
+// Calendar owns the day type, Templates the day types (TPLS). scopes = ['days', 'cal', 'tpl'] (all = the safety sheet's "Save").
+// alsoDays = dates saved even when unchanged ("Plan ready").
+const CAL_F = ['base'];
+const pickF = (r, keys) => { const o = {}; keys.forEach(k => { if (r[k] !== undefined) o[k] = r[k]; }); return o; };
+function planDone(scopes, alsoDays) {
+  scopes = scopes || ['days', 'cal', 'tpl'];
+  (alsoDays || []).forEach(d => editRec(d));
+  const doD = scopes.includes('days'), doC = scopes.includes('cal');
+  const ch = doD || doC ? [...new Set(ndChanged().concat(alsoDays || []))].sort() : [], tc = scopes.includes('tpl') ? changedTpls() : [];
+  const at = Date.now(), wrote = [];
   writing = true;
   try {
-    TBData.put('plan_undo', PL.undoRecord(beforeD, beforeT, at));
     tc.forEach(id => { if (TPLS[id]) TBData.put('template', PL.toTemplateRecord(id, TPLS[id])); else TBData.remove('template', id); });   // 04q4: deleted day type
-    ch.forEach(d => TBData.put('day', Object.assign(normDay(nd[d] || editRec(d)), { doneAt: at })));
+    ch.forEach(d => {
+      const sv = normDay(Object.assign(cp(savedRec(d) || {}), { id: d })), dr = normDay(nd[d] || editRec(d));
+      let out = doD && doC ? dr : doD ? Object.assign({}, dr, pickF(sv, CAL_F)) : Object.assign({}, sv, pickF(dr, CAL_F));
+      if (doC && !doD && dr.base !== sv.base) { delete out.at; delete out.skip; Object.assign(out, pickF(dr, ['at', 'skip'])); }   // a new day type drops the old type's moved / left-out parts
+      if (same(out, sv) && !(doC && nd[d] && nd[d]._cal && !savedRec(d)) && !(alsoDays || []).includes(d)) return;
+      TBData.put('day', Object.assign(out, { doneAt: at })); wrote.push(d);
+    });
   } finally { writing = false; }
-  savedDays = TBData.list('day');
-  calPush(ch, at);   // 05b: "Also add my plans to the calendar" (before reloadAll: uses the days just saved)
-  try { localStorage.removeItem(DKEY); } catch (e) { /* ignore */ }
-  reloadAll(); readUndo();
-  return ch.length;
+  loadStatic(); base.tpls = tplsFromRecords(); if (tc.length) { tc.forEach(id => { if (base.tpls[id]) draft.tpls[id] = cp(base.tpls[id]); }); bindDraft(); }
+  Object.keys(nd).forEach(d => { if (same(normDay(nd[d]), normDay(savedRec(d) || { id: d })) && !(nd[d]._cal && !savedRec(d))) delete nd[d]; });
+  if (wrote.length) calPush(wrote);   // 05b: "Also add my plans to the calendar"
+  saveDraft();
+  return wrote.length + tc.length;
 }
-function undoLastDone() {
-  const u = TBData.get('plan_undo', 'last'); if (!u) return false;
-  if (window.TBCal) TBCal.undoDone(u.at).then(r => { if (r) toast('Calendar taken back too.'); }).catch(e => toast('Calendar: ' + TBCalLogic.errorText(e)));   // 05b
-  writing = true;
-  try {
-    Object.keys(u.days || {}).forEach(d => { const r = u.days[d]; if (r) TBData.put('day', r); else TBData.remove('day', d); });
-    Object.keys(u.templates || {}).forEach(id => { const r = u.templates[id]; if (r) TBData.put('template', r); else TBData.remove('template', id); });
-    TBData.remove('plan_undo', 'last');
-  } finally { writing = false; }
-  try { localStorage.removeItem(DKEY); } catch (e) { /* ignore */ }
-  reloadAll(); readUndo(); return true;
-}
-function revert() { draft = cp(base); bindDraft(); nd = {}; pv = null; try { localStorage.removeItem(DKEY); } catch (e) { /* ignore */ } }
+function revert() { draft = cp(base); bindDraft(); nd = {}; sugNew = {}; try { localStorage.removeItem(DKEY); } catch (e) { /* ignore */ } }
 
 // ---------- 05b: Google Calendar ----------
 // calendar dates are calendar_date records, not part of the plan (the engine reads them directly)
@@ -707,11 +727,11 @@ function calLine() {
   const st = TBCal.status();
   return (st.mode === 'off' ? 'Calendar: only "Sync now" (Settings → Data & calendar). ' : '') + TBCalLogic.statusText(st);
 }
-function calPush(ch, at) {
+function calPush(ch) {
   if (!window.TBCal || !TBCal.status().twoway) return;
   const list = ch.filter(d => d >= TODAY).map(d => { const p = engineDay(d); return { date: d, items: TBCalLogic.planItems(d, layoutDay(p).segs, p.blocks, x => (TITLE[x.k] || x.k) + (x.d ? ' · ' + x.d : '')) }; });   // 04q2: the engine's day
   if (!list.length) return;
-  TBCal.pushDone(list, at).then(r => { if (r) toast(`Sent to your calendar: ${r.events} block${r.events === 1 ? '' : 's'}.`); })
+  TBCal.pushDone(list).then(r => { if (r) toast(`Sent to your calendar: ${r.events} block${r.events === 1 ? '' : 's'}.`); })
     .catch(e => toast('Calendar not updated (tries again with the next sync): ' + TBCalLogic.errorText(e)));
 }
 async function calNow(btn) {
@@ -734,7 +754,7 @@ function sheetSafety(kind, after) {   // safety check: never leave a half-edited
   afterSafe = after;
   const ch = changedDays();
   const head = kind === 'leave' ? 'Save your plan?' : 'Unsaved plan changes from last time';
-  const sub = kind === 'leave' ? 'You are leaving Plans with changes that are not saved. A half-saved plan can leave a broken day.' : 'The app was closed before you pressed Plan done. Sort this out first, then plan.';
+  const sub = kind === 'leave' ? 'You are leaving Plans with changes that are not saved. A half-saved plan can leave a broken day.' : 'The app was closed before you pressed Accept changes. Sort this out first, then plan.';
   $('sheet').innerHTML = `<h2>${head}</h2><p class="small muted">${sub}</p>
     <div class="card" style="border-color:var(--warn);background:var(--warn-soft)"><b>Changed: ${ch.length ? ch.map(dname).join(' · ') : 'templates only'}</b></div>
     <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
@@ -746,20 +766,18 @@ function sheetSafety(kind, after) {   // safety check: never leave a half-edited
 let cur, tab, flow, selTpl, selDay;
 
 const $$ = s => document.querySelector(s);
-function toast(msg) {
+function toast(msg) {   // 04t (02r A8): plain information, no Undo inside (Undo is the bar at the bottom)
   const t = $('toast');
-  // 04r: a plain message never wipes an Undo toast that is still showing (e.g. "Also in Google Calendar" after "added … Undo"): it adds a line
-  if (!t.hidden && t.querySelector('button')) { const d = document.createElement('div'); d.textContent = msg; t.append(d); return; }
   t.textContent = msg; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => t.hidden = true, 3000);
 }
-function toastUndo(msg, key = 'undo') {   // delete (v8): one tap undoes it
-  const t = $('toast'); t.innerHTML = ''; t.append(msg); const u = document.createElement('button'); u.type = 'button'; u.textContent = 'Undo'; u.dataset[key] = '1'; t.append(u);
-  t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => t.hidden = true, 7000);
-}
 const fmtT = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-const fmtD = m => { m = Math.round(m); if (m < 60) return m + ' min'; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`; };
+const fmtD = m => { m = Math.round(m); if (m < 60) return m + ' min'; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} h ${String(r).padStart(2, '0')} min` : `${h} h`; };   // 04s (C4): "1 h 30 min" everywhere
 const fmtH = m => (Math.round(m / 6) / 10).toString().replace(/\.0$/, '') + ' h';
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// 04s: lock icons drawn here (the phone's emoji font made 🔒 and 🔓 look the same): locked = red closed lock, unlocked = yellow open lock
+const LOCKI = on => on
+  ? '<svg class="lki" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#C8372D" stroke-width="2.6" stroke-linecap="round"/><rect x="5" y="11" width="14" height="10" rx="2.5" fill="#C8372D"/><circle cx="12" cy="16" r="1.6" fill="#fff"/></svg>'
+  : '<svg class="lki" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 7.6-1.7" fill="none" stroke="#D99A00" stroke-width="2.6" stroke-linecap="round"/><rect x="5" y="11" width="14" height="10" rx="2.5" fill="#F2B705"/><circle cx="12" cy="16" r="1.6" fill="#7A5600"/></svg>';
 const btitle = x => esc((TITLE[x.k] || x.k) + (x.d ? ' · ' + x.d : ''));
 function art(tid, cls = '') { if (!TILES[tid] && !TEXT_TILES[tid]) TEXT_TILES[tid] = TITLE[tid] || tid; return `<span class="art ${cls}" data-art="${tid}"><span class="press">${tileArt(tid)}</span></span>`; }
 const layoutDay = PL.layoutDay;
@@ -791,28 +809,25 @@ function renderPlan() {
   const T = [['day', 'Days'], ['goals', 'Goals'], ['month', 'Calendar'], ['templates', 'Templates']];
   stickyExtra = '';
   const body = tab === 'day' ? renderDay() : tab === 'goals' ? renderGoals() : tab === 'month' ? renderCal() : renderTpl();   // 04q4: Calendar + Templates
-  const dirty = isDirty(), ch = changedDays();
-  const bar = tab === 'goals' && !dirty ? `<p class="small muted" style="margin:14px 4px 0">Goals save right away. Changes to days wait for Plan done in the Days tab.</p>` : `<div class="draftbar${dirty ? ' dirty' : ''}">${dirty ? `<b>● Unsaved plan changes</b>
-      ${ch.length ? `<span class="q">Changed days: ${ch.map(d => `<button type="button" class="textlink" style="font-size:12px;padding:0 4px" data-openday="${d}">${dname(d)}</button>`).join('')}</span>` : ''}
-      <span class="q">Nothing is saved until you press Plan done.</span>`
-      : `<span class="small muted">✓ All saved. Edits stay a draft until you press Plan done.</span>`}
-    <div class="chips">${!dirty && prevDone ? `<button type="button" class="btn" data-undodone="1">↶ Undo last Plan done</button>` : `<button type="button" class="btn" data-undoall="1"${dirty ? '' : ' disabled'}>Undo changes</button>`}<button type="button" class="btn" data-resetdef="1">Reset defaults</button><button type="button" class="btn primary" data-plandone="1"${dirty ? '' : ' disabled'}>Plan done ✓</button></div></div>`;
-  return `<h2 class="page">Plan</h2><div class="stickyhead"><div class="tabs">${T.map(([t, n]) => `<button type="button" data-tab="${t}" aria-pressed="${tab === t}">${n}</button>`).join('')}</div>${stickyExtra}</div>` + body + bar;
+  return `<h2 class="page">Plan</h2><div class="stickyhead"><div class="tabs">${T.map(([t, n]) => `<button type="button" data-tab="${t}" aria-pressed="${tab === t}">${n}</button>`).join('')}</div>${stickyExtra}</div>` + body
+    + `<div class="abarwrap" id="abar">${BARS[tab].html()}</div>`;
 }
 // ---------- 04q2: DAYS tab on the new engine (app\data\plan_engine.js, rules in mockup\02q_plan_rethink\PLAN_RETHINK_NOTES.md) ----------
 // A day = its day type's locked parts (in their range) + calendar dates + picked chains + goal time from the week's goals.
 // Day records (new model): { id, base, wake?, bed?, at?: { part: start }, chains?: [{ id, start }], extra?, adj?: { entryId: ± min }, fill?, skip?: [part] }
-// Edits stay a draft (nd) until Plan done, like the rest of Plans.
+// Edits stay a draft (nd) until Accept changes on the Days bar (04t).
 const PE = window.TBPlanEngine;
 const TMRW = () => PL.addDays(TODAY, 1);
 let nd = {};          // draft day records by date (only days touched in Days)
-let pv = null;        // date whose Suggest is being previewed (Settings autofill off)
+let sugNew = {};      // 04t: dates whose Suggest is not accepted yet (dashed until Accept changes; Undo takes it back)
 let openK = null;     // open block (detail) key
 let insK = null;      // block key whose ＋ add row is open
 let unl = {};         // 'date|part' = locked part unlocked for this visit (needed before Delete)
 let askK = null;      // block key showing the delete question
 let addF = null;      // add row values { what, k, start, dur }
 let EN = [], CH = [], SET = null;
+let dayFlex = [], dayFlexB = [];   // 04s: the shown day's flexible blocks in order (ids = the engine's chunk ids) → ▲ / ▼ and ＋
+let insCtx = null, insPos = 'after';   // 04s: the ＋ that is open: which block, before / after
 function loadEngineData() {
   EN = TBData.list('entry'); CH = TBData.list('chain');
   const ex = PL.engineCtx(TBData);   // 04r: same coerced settings as the tap screen / Overviews ("false" / "480" from sync → false / 480)
@@ -833,7 +848,7 @@ function engIn(d, more) {
   const x = PL.withSkips(TPLS, dayRecs());
   return Object.assign({ date: d, types: x.types, dayRecords: x.dayRecords, calendar: calDates, chains: CH, entries: EN, settings: SET }, more || {});
 }
-const weekFor = d => PE.planWeek(engIn(d, pv && PL.weekOf(d).includes(pv) ? { preview: pv } : null));
+const weekFor = d => PE.planWeek(engIn(d));
 const frameOf = d => PE.frameDay(d, engIn(d));
 // the day as the tap screen / calendar push see it ({ wake, bed, blocks with pin }), from the draft
 function engineDay(d) { const p = PE.dayBlocks(PE.planWeek(engIn(d)), d); p.blocks = p.blocks.filter(b => b.dur > 0).map(b => Object.assign(b, { cal: b.src === 'cal' })); return p; }
@@ -855,7 +870,7 @@ function dayBarN(B, f, st) {
   B.forEach(b => {
     const w = b.dur / span * 100;
     h += b.kind === 'gap' ? `<span class="gap" style="width:${w}%" title="unplanned"></span>`
-      : `<span class="${b.late === true ? 'ovr' : ''}${b.kind === 'goal' && pv === cur ? ' hatch' : ''}" style="width:${w}%;background:${TINT[b.k] || '#999'}" title="${btitle(b)}"></span>`;
+      : `<span class="${b.late === true ? 'ovr' : ''}${b.kind === 'goal' && sugNew[cur] ? ' hatch' : ''}" style="width:${w}%;background:${TINT[b.k] || '#999'}" title="${btitle(b)}"></span>`;
   });
   return h + '</div>';
 }
@@ -877,25 +892,24 @@ function renderDay() {
   const big = !SET.numbers ? (st.over ? `<span class="big over">Past bedtime</span>` : st.left ? `<span class="big left">Time left</span><span class="cap">to plan</span>` : `<span class="big zero">Day is full</span>`)   // 04r: numbers off
     : st.over ? `<span class="big over">+${fmtD(st.over)}</span><span class="cap">past bedtime</span>`
     : st.left ? `<span class="big left">${fmtD(st.left)}</span><span class="cap">left to plan</span>` : `<span class="big zero">0 min</span><span class="cap">left to plan</span>`;
-  const sug = SET.autofill ? '' : pv === cur ? `<button type="button" class="btn small primary" data-dsug="ok">Accept</button><button type="button" class="btn small" data-dsug="no">Cancel</button>`
-    : rec.fill ? `<button type="button" class="btn small" data-dsug="undo">Undo</button>` : st.left >= 15 ? `<button type="button" class="btn small" data-dsug="go">Suggest</button>` : '';
+  const sug = SET.autofill || rec.fill ? '' : st.left >= 15 ? `<button type="button" class="btn small" data-dsug="go">Suggest</button>` : '';   // 04t: Accept / Undo of a Suggest = the bar
   const evN = B.filter(b => b.src === 'cal').length;
   stickyExtra = chips + `<div class="budget"><div class="sumrow2">${big}${sug ? `<span class="sugb">${sug}</span>` : ''}</div>
     <div class="barline"><span title="wake up">☀ ${fmtT(f.wake)}</span>${dayBarN(B, f, st)}<span title="bedtime">☾ ${fmtT(f.bed)}</span></div>
-    <div class="daytype"><span class="pill" style="background:${t.color}">${esc(t.name)}</span><span class="muted">${evN ? `${evN} calendar date${evN > 1 ? 's' : ''} · ` : ''}${pv === cur ? 'suggested, not accepted yet' : rec.fill ? 'filled from your goals (accepted)' : SET.autofill ? 'goal time comes from your goals' : 'auto-fill is off'}</span>
+    <div class="daytype"><span class="pill" style="background:${t.color}">${esc(t.name)}</span><span class="muted">${evN ? `${evN} calendar date${evN > 1 ? 's' : ''} · ` : ''}${sugNew[cur] ? 'suggested, not accepted yet' : rec.fill ? 'filled from your goals (accepted)' : SET.autofill ? 'goal time comes from your goals' : 'auto-fill is off'}</span>
     <button type="button" class="textlink" style="font-size:13px;padding:0" data-tomonth="${cur}">change day type</button></div></div>`;
-  if (pv === cur) h += `<div class="small muted" style="margin:6px 0">Suggested goal time has a dashed outline. Accept keeps it, Cancel drops it.</div>`;
   h += nightBox('last', cur, f);
   h += `<div class="edge"><span class="ico" aria-hidden="true">☀</span><span class="txt"><b>Wake up</b><span class="small muted">from ${esc(t.name)}${rec.wake != null ? ' · moved for this day' : ''}</span></span>
     <span class="stepper"><button type="button" data-dwake="-5" aria-label="5 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="5" data-dset="wake" data-t24 value="${fmtT(f.wake)}" aria-label="Wake-up time, type it"><button type="button" data-dwake="5" aria-label="5 min later">+</button></span></div>`;
   h += awakeLine(f);
+  dayFlexB = B.filter(b => b.cid && (b.kind === 'goal' || b.kind === 'block')); dayFlex = dayFlexB.map(b => b.cid).filter((c, i, a) => a.indexOf(c) === i);
   B.forEach(b => { h += dayRow(b, f, rec); });
   h += `<div class="edge"><span class="ico" aria-hidden="true">☾</span><span class="txt"><b>Planned bedtime</b><span class="small muted">from ${esc(t.name)}${rec.bed != null ? ' · moved for this day' : ''}</span></span>
     <span class="stepper"><button type="button" data-dbed="-5" aria-label="5 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="5" data-dset="bed" data-t24 value="${fmtT(f.bed)}" aria-label="Bedtime, type it"><button type="button" data-dbed="5" aria-label="5 min later">+</button></span></div>`;
   const tb = (TPLS[tid] && TPLS[tid].blocks) || [], sk = (rec.skip || []).filter(i => tb[i]);
   if (sk.length) h += `<div class="small muted" style="margin:8px 4px">Left out ${dayW()}: ${sk.map(i => `<b>${btitle(tb[i])}</b> <button type="button" class="textlink" style="font-size:13px;padding:0 4px" data-unskip="${i}">put back</button>`).join(' · ')}</div>`;
   h += nightBox('tonight', cur, f);
-  h += `<p class="small muted" style="margin:8px 4px 0">Week row: time left to plan per day (+ = past bedtime), line = day type colour. ● regular (Needs) · ○ optional (Wants) · 🔒 locked part (minimum length, kept in its time range) · 📌 calendar date · ⛓ chain. Tap a block for its activity, lock and chains; ＋ adds a dated thing after it.</p>`;
+  h += `<p class="small muted" style="margin:8px 4px 0">Week row: time left to plan per day (+ = past bedtime), line = day type colour. ● regular (Needs) · ○ optional (Wants) · 🔒 locked part (minimum length, kept in its time range) · 📌 calendar date · ⛓ chain. ▲ ▼ move a block earlier or later: the order stays as you set it. Tap a block for its activity, lock and chains; ＋ adds a new activity before or after it.</p>`;
   if (cur === TODAY) h += `<div class="nextrow" style="justify-content:flex-start"><button type="button" class="textlink" data-gotap="1">see it in the Tap tab →</button></div>`;
   if (flow) h += `<div class="nextrow" style="margin-top:14px"><button type="button" class="btn primary" data-ready="1">Plan ready ✓</button></div>`;
   return h;
@@ -908,23 +922,54 @@ function dayRow(b, f, rec) {
   const mk = goal && e && e.kind !== 'must' ? `<span class="mk" title="${e.kind === 'need' ? 'regular (Need)' : 'optional (Want)'}">${e.kind === 'need' ? '●' : '○'}</span>` : '';
   const tags = (isNew ? '<span class="tag new">new</span>' : '') + (cal ? '<span class="tag cal">calendar</span>' : '') + (chain ? `<span class="tag chain">⛓ ${esc(chainName(b.chain))}${b.par ? ' · ∥ same time' : ''}</span>` : '')
     + (locked && rec.at && rec.at[b.part] != null ? `<span class="tag chg">moved ${dayW()}</span>` : '');
-  const handle = cal ? `<span class="drag fixed" title="calendar date: fixed time" aria-label="fixed">📌</span>` : `<span class="drag fixed" title="flexible: the order comes from your day type and goals" aria-hidden="true">⠿</span>`;
+  // 04s: flexible blocks (goal time, normal blocks) get ▲ / ▼ (no drag); the order stays as set. Fixed things show their mark.
+  const fi = b.cid ? dayFlex.indexOf(b.cid) : -1;
+  const handle = cal ? `<span class="drag fixed" title="calendar date: fixed time" aria-label="fixed">📌</span>`
+    : fi >= 0 ? `<span class="arrows"><button type="button" data-dup="${b.cid}" aria-label="${btitle(b)}: earlier"${fi === 0 ? ' disabled' : ''}>▲</button><button type="button" data-ddn="${b.cid}" aria-label="${btitle(b)}: later"${fi === dayFlex.length - 1 ? ' disabled' : ''}>▼</button></span>`
+    : locked ? `<span class="drag fixed" title="locked part: kept in its time range" aria-hidden="true">${LOCKI(true).replace('width="22" height="22"', 'width="16" height="16"')}</span>` : `<span class="drag fixed" title="chain step" aria-hidden="true">⛓</span>`;
   const late = b.late === true ? ' · past bedtime' : '';
   let len;
   if (goal) len = `<span class="stepper"><button type="button" data-glen="${b.eid}:-15" data-key="${key}" aria-label="15 min shorter">−</button>${lenField(b.dur, `data-glenf="${b.eid}" data-cur="${b.dur}"`)}<button type="button" data-glen="${b.eid}:15" data-key="${key}" aria-label="15 min longer">+</button></span>`;
   else if (x >= 0) len = `<span class="stepper"><button type="button" data-xlen="${x}:-15" data-key="${key}" aria-label="15 min shorter">−</button>${lenField(b.dur, `data-xlenf="${x}"`)}<button type="button" data-xlen="${x}:15" data-key="${key}" aria-label="15 min longer">+</button></span>`;
   else len = `<span class="lock">${locked ? '🔒 ' : ''}${fmtD(b.dur)}</span>`;
-  let h = `<div class="blk${cal ? ' calb' : ''}${chain ? ' chainb' : ''}${b.late === true ? ' late' : ''}${open ? ' sel' : ''}${goal && pv === cur ? ' sug' : ''}"><div class="row">${handle}<button type="button" class="ins${insK === key ? ' on' : ''}" data-dins="${key}" data-at="${b.start + b.dur}" data-k="${b.k}" aria-label="add something after ${btitle(b)}" title="add something after this">＋</button>
+  let h = `<div class="blk${cal ? ' calb' : ''}${chain ? ' chainb' : ''}${b.late === true ? ' late' : ''}${open ? ' sel' : ''}${goal && sugNew[cur] ? ' sug' : ''}"><div class="row">${handle}<button type="button" class="ins${insK === key ? ' on' : ''}" data-dins="${key}" data-at="${b.start + b.dur}" data-k="${b.k}" data-cid="${b.cid || ''}" data-st="${b.start}" data-en="${b.start + b.dur}" aria-label="add something after ${btitle(b)}" title="add something after this">＋</button>
     <button class="main" type="button" data-bopen="${key}">${art(b.k, 'sm')}<span class="txt"><b>${btitle(b)}</b><span class="small muted">${fmtT(b.start)}–${fmtT(b.start + b.dur)}${mk}${late}</span>${tags}</span></button>${len}
     ${askK === key ? delQuestion(b, x) : ''}</div>`;
   if (locked && b.late > 0) h += `<div class="warnline">${fmtD(b.late)} past its time range. Shown, not blocked.</div>`;
-  if (insK === key) h += addRow();
+  if (insK === key) h += addF ? addRow() : insPanel();
   if (open) h += blockDetail(b, rec, x, calRec);
   return h + '</div>';
 }
 function extraOf(b, rec) {   // index of the day's own extra block this row comes from (-1 = none)
   if (b.kind !== 'block' || !rec || !rec.extra) return -1;
-  return rec.extra.findIndex(y => y.k === b.k && (y.sub || null) === (b.sub || null));
+  const i = rec.extra.findIndex((y, n) => b.cid === 'x' + (y.id || '#' + n));
+  return i >= 0 ? i : rec.extra.findIndex(y => y.k === b.k && (y.sub || null) === (b.sub || null));
+}
+// 04s (feedback row 10, lost in 04q2, back): ＋ on a block adds a new activity before / after it: the 8 tiles, 1 h, opens for editing.
+// The block order is kept in the day record (ord); the engine does not re-sort it afterwards.
+function insPanel() {
+  return `<div class="inspanel"><div class="sec" style="margin-top:0">Add a new activity</div>
+    <div class="chips"><button type="button" class="chip${insPos === 'before' ? ' on' : ''}" data-inspos="before" aria-pressed="${insPos === 'before'}">Before this</button><button type="button" class="chip${insPos === 'after' ? ' on' : ''}" data-inspos="after" aria-pressed="${insPos === 'after'}">After this</button></div>
+    <div class="grid8">${ALL8.map(k => `<button type="button" data-insk="${k}">${art(k, 'xs')}<span>${esc(TITLE[k])}</span></button>`).join('')}</div>
+    <div class="small muted">1 h to start with; change its length and activity when it opens. A fixed date instead? <button type="button" class="textlink" style="font-size:13px;padding:0" data-insdate="1">Add it to the calendar…</button> <button type="button" class="textlink" style="font-size:13px;padding:0" data-afcancel="1">cancel</button></div></div>`;
+}
+function moveFlex(cid, dir) {
+  const ids = dayFlex.slice(), i = ids.indexOf(cid), j = i + dir; if (i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]]; editRec(cur).ord = ids; openK = null; render();
+  const b = document.querySelector(`[data-${dir < 0 ? 'dup' : 'ddn'}="${cid}"]`); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' });
+}
+function insertExtra(k) {
+  const c = insCtx; if (!c) return;
+  const r = editRec(cur), id = 'u' + TBData.uid(), cid = 'x' + id, ids = dayFlex.slice();
+  r.extra = (r.extra || []).concat({ id, k, d: null, sub: null, dur: 60 });
+  let at = ids.length;
+  if (c.cid && ids.includes(c.cid)) at = ids.indexOf(c.cid) + (insPos === 'after' ? 1 : 0);
+  else if (insPos === 'after') { const n = dayFlexB.find(b => b.start >= c.en); at = n ? ids.indexOf(n.cid) : ids.length; }
+  else { const p = dayFlexB.filter(b => b.start < c.st).pop(); at = p ? ids.indexOf(p.cid) + 1 : 0; }
+  ids.splice(at, 0, cid); r.ord = ids; insK = null; insCtx = null; addF = null; render();
+  const nb = (weekFor(cur).blocks[cur] || []).find(b => b.cid === cid);
+  if (nb) { openK = bKey(nb); render(); const el = document.querySelector('.blk.sel'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  toast(`${TITLE[k]} added ${insPos === 'before' ? 'before' : 'after'}. Change its length or activity below.`);
 }
 const chainName = id => { const c = CH.find(x => x.id === id); return c ? c.name : 'Chain'; };
 // the delete question: locked part → red "Stay hungry?" (food) / green "Keep"; goal time or own block → Delete / Keep
@@ -949,7 +994,7 @@ function blockDetail(b, rec, x, calRec) {
   else h += `<div class="chips">${subs.length ? subs.map(s => `<span class="chip${s.id === b.sub ? ' on' : ''}">${esc(s.name)}</span>`).join('') : `<span class="small muted">No activities for ${esc(TITLE[b.k])} yet.</span>`}</div>
     <div class="small muted">${b.kind === 'goal' ? 'How goal time splits into activities comes from Goals.' : b.src === 'cal' ? 'From your calendar.' : 'Set in Templates (day types).'}</div>`;
   if (b.src === 'cal' && calRec) {
-    if (calRec.approved === false) h += `<div class="sec">New calendar date: which tile?</div><div class="chips">${ALL8.map(k => `<button type="button" class="chip${k === calRec.k ? ' on' : ''}" data-calid="${calRec.id}" data-calk="${k}">${esc(TITLE[k])}</button>`).join('')}</div>`;
+    if (calRec.approved === false) h += `<div class="sec">New calendar date: which category?</div><div class="chips">${ALL8.map(k => `<button type="button" class="chip${k === calRec.k ? ' on' : ''}" data-calid="${calRec.id}" data-calk="${k}">${esc(TITLE[k])}</button>`).join('')}</div>`;
     if (calRec.source === 'app') h += `<div class="nextrow" style="justify-content:flex-start"><button type="button" class="btn" data-caldel="${calRec.id}">Delete this date</button></div>`;
   }
   // lock: only locked parts have one (rule 9); unlocking is needed before Delete
@@ -957,7 +1002,7 @@ function blockDetail(b, rec, x, calRec) {
     const tb = (TPLS[typeOf(cur)] || {}).blocks || [], part = tb[b.part] || {}, L = part.lock || {};
     const min = part.work ? SET.workmin : part.dur, from = part.work ? SET.workfrom : L.from, to = part.work ? SET.workto : L.to;
     const isU = !!unl[cur + '|' + b.part], moved = rec.at && rec.at[b.part] != null;
-    h += `<div class="sec">Lock</div><div class="chips"><button type="button" class="chip${isU ? '' : ' on'}" data-unlock="${b.part}" aria-pressed="${!isU}">${isU ? '🔓 Unlocked' : '🔒 Locked'}</button>
+    h += `<div class="sec">Lock</div><div class="chips"><button type="button" class="chip${isU ? '' : ' on'}" data-unlock="${b.part}" aria-pressed="${!isU}">${LOCKI(!isU)} ${isU ? 'Unlocked' : 'Locked'}</button>
       <span class="small muted">at least ${fmtD(min)}${from != null || to != null ? ` · ${from != null ? fmtT(from) : '…'}–${to != null ? fmtT(to) : '…'}` : ''}${part.work ? ' (Settings)' : ''}</span></div>
       <div class="chips" style="margin-top:6px"><span class="small"><b>Start ${dayW()}</b></span><span class="stepper"><button type="button" data-pmv="${b.part}:-15" aria-label="15 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="5" data-dset="at:${b.part}" data-t24 value="${fmtT(b.start)}" aria-label="Start time, type it"><button type="button" data-pmv="${b.part}:15" aria-label="15 min later">+</button></span>${moved ? `<button type="button" class="textlink" style="font-size:13px" data-pauto="${b.part}">back to its range</button>` : ''}</div>
       ${isU ? `<div class="nextrow" style="justify-content:flex-start"><button type="button" class="btn danger" data-askdel="${bKey(b)}">Delete for ${dayW(true)}</button></div>` : `<div class="small muted">Unlock it to delete it for ${dayW(true)}.</div>`}`;
@@ -986,14 +1031,14 @@ function addRow(inGoals) {
     : `Add to ${dname(cur)}: it goes into your calendar as a fixed date.`;
   return `<div class="addrow addfix"><div class="small muted" style="margin-bottom:6px">${intro}</div>
     <div class="afrow"><input type="text" id="afWhat" placeholder="What (e.g. Dentist)" maxlength="40" value="${esc(F.what)}" aria-label="What">
-      <select id="afK" aria-label="Tile">${ALL8.map(k => `<option value="${k}"${k === F.k ? ' selected' : ''}>${esc(TITLE[k])}</option>`).join('')}</select></div>
+      <select id="afK" aria-label="Category">${ALL8.map(k => `<option value="${k}"${k === F.k ? ' selected' : ''}>${esc(TITLE[k])}</option>`).join('')}</select></div>
     <div class="afrow"><select id="afHow" aria-label="How often">${hows.map(([v, l]) => `<option value="${v}"${v === how ? ' selected' : ''}>${l}</option>`).join('')}</select>${inGoals && timed ? `<input type="date" id="afDate" value="${F.date || cur}" aria-label="Date">` : ''}${how === 'week' ? `<span class="small muted">${SERIES_WEEKS} weeks from ${dname(inGoals ? (F.date || cur) : cur)}</span>` : ''}</div>
     ${timed ? `<div class="afrow"><label>Start <input class="tin" type="text" inputmode="numeric" maxlength="5" id="afStart" data-t24 value="${fmtT(F.start)}"></label>
       <label>${lenField(F.dur, 'id="afLen"', 'Length')}</label>
       <label>until <input class="tin" type="text" inputmode="numeric" maxlength="5" id="afUntil" data-t24 value="${fmtT(F.start + F.dur)}"></label></div>`
     : `<div class="afrow"><label>${lenField(F.dur, 'id="afLen"', 'Length')} ${how === 'regular' ? 'a week' : 'this week'}</label></div>`}
     <div class="nextrow"><button type="button" class="textlink" data-afcancel="1">cancel</button><button type="button" class="btn primary" data-afadd="1">${btn}</button></div>
-    ${inGoals ? '' : `<div class="small muted">No fixed time? <button type="button" class="textlink" style="font-size:13px;padding:0" data-afgoal="1">+30 min goal time for this tile ${cur === TODAY ? 'today' : 'on ' + dname(cur)}</button></div>`}</div>`;
+    ${inGoals ? '' : `<div class="small muted">No fixed time? <button type="button" class="textlink" style="font-size:13px;padding:0" data-afgoal="1">+30 min goal time for this category ${cur === TODAY ? 'today' : 'on ' + dname(cur)}</button></div>`}</div>`;
 }
 function readAdd() {   // the add row's fields → addF (no re-render while typing)
   const w = $('afWhat'); if (!w || !addF) return;
@@ -1010,7 +1055,6 @@ function addSyncFields(src) {   // start · length · until stay in step
   const lf = $('afLen'); if (lf) { lf.querySelector('.lh').value = Math.floor(addF.dur / 60); lf.querySelector('.lm').value = String(addF.dur % 60).padStart(2, '0'); }
   const un = $('afUntil'); if (un && document.activeElement !== un) un.value = fmtT(addF.start + addF.dur);
 }
-let calUndo = null;   // ids of the calendar dates the last add wrote (one, or a weekly series)
 function addDated(date, inGoals) {
   readAdd(); const F = addF; if (!F) return;
   const day0 = date || cur, subHit = (SUBS[F.k] || []).find(s => s.name.toLowerCase() === F.what.toLowerCase());
@@ -1022,18 +1066,11 @@ function addDated(date, inGoals) {
     // rule 11: a repeating date added in Days also lands in Goals → "Something came up" (OK / Delete)
     if (series && !inGoals) TBData.put('came', { id: 'came_' + series, name: F.what || TITLE[F.k], k: F.k, how: 'week', date: day0, start: F.start, dur: F.dur, series, at: Date.now() });
   } finally { writing = false; }
-  calDates = TBData.list('calendar_date'); calUndo = recs.map(r => r.id).concat(series && !inGoals ? ['came:came_' + series] : []);
+  calDates = TBData.list('calendar_date');
   insK = null; addF = null; render();
   const r0 = recs[0];
-  toastUndo(`${(r0.d || TITLE[r0.k])} added to your calendar (${series ? 'every week, ' : ''}${fmtT(r0.start)}–${fmtT(r0.start + r0.dur)}).`, 'undocal');
+  toast(`${(r0.d || TITLE[r0.k])} added to your calendar (${series ? 'every week, ' : ''}${fmtT(r0.start)}–${fmtT(r0.start + r0.dur)}).`);
   if (syncOn()) calSendDates(recs).then(r => { if (r) calNow(null); });   // 04r: a failed send (e.g. not signed in) keeps its "Saved in the app…" toast; the import would only fail the same way   // 04q4: "Sync" = into Google too (own calendar "Time Budget plans"), then import
-}
-function undoCal() {
-  if (!calUndo) return;
-  const gids = [].concat(calUndo).map(id => (TBData.get('calendar_date', id) || {}).gid).filter(Boolean);   // 04q4: sent to Google with "Sync"
-  writing = true; try { [].concat(calUndo).forEach(id => { if (String(id).startsWith('came:')) TBData.remove('came', id.slice(5)); else TBData.remove('calendar_date', id); }); } finally { writing = false; }
-  if (gids.length && window.TBCal && TBCal.removeDates) TBCal.removeDates(gids).catch(e => toast('Removed here; Google Calendar: ' + TBCalLogic.errorText(e)));
-  const many = [].concat(calUndo).length > 1; calUndo = null; calDates = TBData.list('calendar_date'); render(); toast(many ? 'Calendar dates removed.' : 'Calendar date removed.');
 }
 function nudgeAdj(d, eid, delta) {
   if (!eid) return;
@@ -1050,48 +1087,47 @@ function setTypedDay(key, val, el) {
   render();
 }
 function daysClick(ev) {
-  if (tab === 'goals' && ev.target.closest && ev.target.closest('[data-undocal]')) { $('toast').hidden = true; undoCal(); return true; }
   if (tab !== 'day') return false;
   const q = s => ev.target.closest(s); let e;
-  if (q('[data-day]') || q('[data-shift]')) { openK = insK = askK = null; addF = null; pv = null; return false; }   // other day: Suggest preview ends
+  if (q('[data-day]') || q('[data-shift]')) { openK = insK = askK = null; addF = null; return false; }
   const hadAsk = askK; if (askK && !q('.delover')) askK = null;
   if ((e = q('[data-delkeep2]'))) { askK = null; render(); return true; }
   if ((e = q('[data-skipok]'))) {
     const r = editRec(cur), i = +e.dataset.skipok; r.skip = [...new Set((r.skip || []).concat(i))];
-    askK = null; openK = null; delete unl[cur + '|' + i]; render(); toastUndo(`Left out for ${dayW(true)} (not saved yet).`, 'undoskip'); return true;
+    askK = null; openK = null; delete unl[cur + '|' + i]; render(); toast(`Left out for ${dayW(true)}.`); return true;
   }
-  if ((e = q('[data-undoskip]'))) { $('toast').hidden = true; const r = editRec(cur); if (r.skip) r.skip.pop(); render(); return true; }
   if ((e = q('[data-unskip]'))) { const r = editRec(cur), i = +e.dataset.unskip; r.skip = (r.skip || []).filter(x => x !== i); render(); return true; }
   if ((e = q('[data-gdel]'))) {
     const x = +e.dataset.x;
     if (x >= 0) { const r = editRec(cur); r.extra = r.extra.filter((_, i) => i !== x); }
     else nudgeAdj(cur, e.dataset.gdel, -(+e.dataset.dur));
-    askK = null; openK = null; render(); toast(`Taken out of ${dayW(true)} (not saved yet). Undo changes in the bar brings it back.`); return true;
+    askK = null; openK = null; render(); toast(`Taken out of ${dayW(true)}.`); return true;
   }
   if ((e = q('[data-askdel]'))) { askK = e.dataset.askdel; render(); const o = document.querySelector('.delover'); if (o) o.scrollIntoView({ block: 'center', behavior: 'smooth' }); return true; }
   if ((e = q('[data-dsug]'))) {
     const v = e.dataset.dsug;
-    if (v === 'go') { pv = cur; render(); toast('Suggested from your goals. Accept or Cancel.'); }
-    else if (v === 'no') { pv = null; render(); }
-    else if (v === 'ok') { pv = null; editRec(cur).fill = true; render(); toast('Accepted (not saved yet): press Plan done.'); }
-    else if (v === 'undo') { const r = editRec(cur); delete r.fill; render(); toast('Suggestion taken back (not saved yet).'); }
+    if (v === 'go') { editRec(cur).fill = true; sugNew[cur] = true; render(); }   // 04t: applies at once (dashed until Accept changes)
     return true;
   }
   if ((e = q('[data-bopen]'))) { const k = e.dataset.bopen; openK = openK === k ? null : k; insK = null; render(); return true; }
+  if ((e = q('[data-dup]'))) { moveFlex(e.dataset.dup, -1); return true; }
+  if ((e = q('[data-ddn]'))) { moveFlex(e.dataset.ddn, 1); return true; }
   if ((e = q('[data-dins]'))) {
     const k = e.dataset.dins;
-    if (insK === k) { insK = null; addF = null; } else { insK = k; openK = null; addF = { what: '', k: e.dataset.k || 'a03', start: +e.dataset.at % 1440, dur: 60 }; }
-    render(); if (insK) { const w = $('afWhat'); if (w) w.focus(); } return true;
+    if (insK === k) { insK = null; addF = null; insCtx = null; } else { insK = k; openK = null; addF = null; insPos = 'after'; insCtx = { cid: e.dataset.cid || '', st: +e.dataset.st, en: +e.dataset.en, k: e.dataset.k || 'a03' }; }
+    render(); return true;
   }
-  if ((e = q('[data-afcancel]'))) { insK = null; addF = null; render(); return true; }
+  if ((e = q('[data-inspos]'))) { insPos = e.dataset.inspos; render(); return true; }
+  if ((e = q('[data-insk]'))) { insertExtra(e.dataset.insk); return true; }
+  if ((e = q('[data-insdate]'))) { const c = insCtx || {}; addF = { what: '', k: c.k || 'a03', start: (insPos === 'before' ? c.st : c.en) % 1440, dur: 60 }; render(); const w = $('afWhat'); if (w) w.focus(); return true; }
+  if ((e = q('[data-afcancel]'))) { insK = null; addF = null; insCtx = null; render(); return true; }
   if ((e = q('[data-afadd]'))) { addDated(); return true; }
   if ((e = q('[data-afgoal]'))) {
     readAdd(); const o = PE.owner(EN, addF.k, null);
     if (!o) { toast(`No goal for ${TITLE[addF.k]} yet (Goals).`); return true; }
-    nudgeAdj(cur, o.id, 30); insK = null; addF = null; render(); toast(`+30 min ${TITLE[o.cat] || ''} goal time ${cur === TODAY ? 'today' : 'on ' + dname(cur)} (not saved yet).`); return true;
+    nudgeAdj(cur, o.id, 30); insK = null; addF = null; render(); toast(`+30 min ${TITLE[o.cat] || ''} goal time ${cur === TODAY ? 'today' : 'on ' + dname(cur)}.`); return true;
   }
-  if ((e = q('[data-undocal]'))) { $('toast').hidden = true; undoCal(); return true; }
-  if ((e = q('[data-caldel]'))) { openK = null; calDelete(e.dataset.caldel); return true; }   // 04q4: with Undo (+ out of Google when it was synced)
+  if ((e = q('[data-caldel]'))) { openK = null; calDelete(e.dataset.caldel); return true; }   // 04q4: out of Google too when it was synced (bar Undo puts it back)
   if ((e = q('[data-calk]')) && e.dataset.calid) { calSetK(e.dataset.calid, e.dataset.calk); render(); toast('Calendar date approved.'); return true; }
   if ((e = q('[data-glen]'))) {
     const [eid, n] = e.dataset.glen.split(':'), w = e.closest('.stepper').querySelector('.lenf'), cur0 = +w.dataset.cur;
@@ -1117,7 +1153,7 @@ function daysClick(ev) {
   if ((e = q('[data-pauto]'))) { const r = editRec(cur); r.at = Object.assign({}, r.at); delete r.at[e.dataset.pauto]; openK = null; render(); return true; }
   if ((e = q('[data-chainpick]'))) {
     const r = editRec(cur); r.chains = (r.chains || []).concat({ id: e.dataset.chainpick, start: +e.dataset.s }); openK = null; render();
-    toast(`Chain ${chainName(e.dataset.chainpick)} added to ${dayW(true)} (not saved yet).`); return true;
+    toast(`Chain ${chainName(e.dataset.chainpick)} added to ${dayW(true)}.`); return true;
   }
   if ((e = q('[data-chainrm]'))) { const r = editRec(cur), id = e.dataset.chainrm; r.chains = (r.chains || []).filter(c => c.id !== id); openK = null; render(); return true; }
   if ((e = q('[data-dwake]'))) { const r = editRec(cur); r.wake = frameOf(cur).wake + +e.dataset.dwake; render(); return true; }
@@ -1148,14 +1184,14 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target
 let gOpen = {};        // open tiles (entry id → true)
 let cameOpen = null;   // null = automatic (open until accepted)
 let gDelta = {};       // last Suggest's changes per entry (+/− chips until Accept)
-let gPre = null;       // entries before the last Suggest (its Undo)
-let gUndo = null;      // entries before the last other change (toast Undo)
-let gAddSec = null;    // section whose tile picker is open
-let gNewAct = null;    // entry id whose "new activity" field is open
+let gSug = false;      // 04t: Suggest used since the last Accept changes (Accept then folds "Something came up" when nothing is over)
+let gAddSec = null;    // section whose category picker is open
+let gSet = {};         // 04t: open goal settings ("⚙ <type>") per 'entryId|sub'
+let gArch = false;     // 04t: Archived section open
 let gTry = {};         // came ids previewed in the Unplanned slider (Can I say yes?)
 let gDone = [];        // finished "Something came up" rows of this visit { k, text }
 let gSl = null;        // activity slider drag { eid, sub, tot, base, tapped, floor }
-let gDrag = null, gSDrag = null, gMDrag = null, gBufLive = null, gRaf = 0;
+let gMDrag = null, gBufLive = null, gRaf = 0, gX = 0;
 const N = m => (SET.numbers ? fmtD(m) : '');
 const SECN = { must: 'Musts', need: 'Needs', want: 'Wants' };
 const SECS = [['must', 'Musts', 'locked times'], ['need', 'Needs', 'regular'], ['want', 'Wants', 'optional']];
@@ -1184,9 +1220,9 @@ function gTapsOf(W, s) {
   });
   return Math.round(m);
 }
-// save entries (+ the old goal records) · prev = what to compare with (default: the stored list) · undoMsg = toast with Undo
-function gSave(next, undoMsg, prev) {
-  const before = prev || EN, d = PL.entryDiff(before, next);
+// save entries (+ the old goal records) right away · msg = plain toast. Undo / Accept = the Goals bar (04t, 02r A8)
+function gSave(next, msg) {
+  const d = PL.entryDiff(EN, next);
   const gd = PL.goalDiff(TBData.list('goal'), TBDefaults.legacyGoals(next));
   writing = true;
   try {
@@ -1194,13 +1230,13 @@ function gSave(next, undoMsg, prev) {
     gd.put.forEach(g => TBData.put('goal', g)); gd.remove.forEach(id => TBData.remove('goal', id));
   } finally { writing = false; }
   EN = TBData.list('entry'); GOALS = TBData.list('goal');
-  if (undoMsg) { gUndo = cp(before); toastUndo(undoMsg, 'gundo'); }
+  if (msg) toast(msg);
 }
 function gPutWeek(fields) {
   const mon = gMon(), wr = Object.assign({ id: mon }, gWeekRec() || {}, fields); delete wr.u;
   writing = true; try { TBData.put('week', wr); } finally { writing = false; }
 }
-const gOpts = (W, eid, tapped, mode) => ({ mode: mode || SET.slider, tapped, floor: PE.floorOf(W, eid) });
+const gOpts = (W, eid, tapped, mode) => ({ mode: mode || SET.slider, tapped, floor: PE.floorOf(W, eid), step: 15 });   // 04s: sliders and the − / + snap to 15 min
 // the entry a tile's new activity joins: the tile's Must, else its first entry; none → a new Want
 function gHome(k, es) {
   const o = PE.owner(es, k, null); if (o) return { es, id: o.id };
@@ -1212,33 +1248,36 @@ function gSubFor(k, name) {   // the tile's activity with this name, created whe
   writing = true; try { TBData.put('subcategory', rec); } finally { writing = false; }
   loadStatic(); return rec;
 }
-function gExpire() {   // "this week only" activities (Keep it after Can I say yes?) leave after their week
-  const x = PL.expireActs(EN, PE.mondayOf(TODAY)); if (!x.gone.length) return;
-  gSave(x.entries); toast(`Back to normal after last week: ${x.gone.map(g => g.d).join(', ')}.`);
+function gArchive() {   // 04t (02r v3): finished goals (one time after its week / date, Regular / Custom after "until") → Archived, by themselves
+  const x = PL.archiveActs(EN, TODAY); if (!x.gone.length) return;
+  gSave(x.entries); barRebase();   // automatic: not a change on the bar
 }
 
 function renderGoals() {
-  gExpire();
+  gArchive();
   const W = gWeek(gBufLive), tapped = gTapped(W), now = gNow(W);
   let h = '<div class="gl">' + gCameBox(W, tapped, now);
   h += `<div class="weekline"><button type="button" class="wknav" data-gshift="-7" aria-label="previous week">‹</button><span>Week ${PL.isoWeek ? PL.isoWeek(W.days[0]) + ' · ' : ''}${dname(W.days[0])} – ${dname(W.days[6])}${W.days.includes(TODAY) ? ' · this week' : ''}</span><button type="button" class="wknav" data-gshift="7" aria-label="next week">›</button></div>`;
+  // C7: activities are added, renamed, moved and deleted only in Categories
+  h += `<button type="button" class="pagelink" data-gcats="1"><span>📂 Categories &amp; activities<small>add, rename, move or delete activities</small></span><span>›</span></button>`;
   SECS.forEach(([kind, label, sub]) => {
     const es = PE.ordered(EN).filter(e => e.kind === kind);
     h += `<div class="gsec" data-gsec="${kind}"><div class="sechead"><span>${label} · ${sub}</span><span>${SET.numbers ? fmtD(es.reduce((a, e) => a + (W.target[e.id] || 0), 0)) + ' / week' : ''}</span></div>`;
     es.forEach(e => { h += gTile(W, e, tapped, now); });
     h += gAddSec === kind
-      ? `<div class="small muted" style="margin-top:6px">Which tile? (a tile can sit in several sections)</div><div class="grid8">${ALL8.map(k => `<button type="button" data-gaddent="${k}" data-kind="${kind}">${art(k, 'xs')}<span>${esc(TITLE[k])}</span></button>`).join('')}</div><button type="button" class="btn small" data-gaddsec="">cancel</button>`
-      : `<button type="button" class="addent" data-gaddsec="${kind}">＋ Add to ${label}</button>`;
+      ? `<div class="small muted" style="margin-top:6px">Which category? (it can be in other sections too)</div><div class="grid8">${ALL8.map(k => `<button type="button" data-gaddent="${k}" data-kind="${kind}">${art(k, 'xs')}<span>${esc(TITLE[k])}</span></button>`).join('')}</div><button type="button" class="btn small" data-gaddsec="">cancel</button>`
+      : `<button type="button" class="addent" data-gaddsec="${kind}">＋ Add</button>`;
     h += '</div>';
   });
-  h += `<div class="glegend"><span><i class="tl-red"></i>won't reach it at this rate</span><span><i class="tl-yellow"></i>off your plan, still OK</span><span><i class="tl-green"></i>on your plan</span><span><i class="tl-blue"></i>reached</span><span><i class="lg-tap"></i>tapped</span><span><i class="lg-plan"></i>planned, not tapped yet</span><span>Drag ⠿ to set priority: higher up = gives time last. Tapped time can't be slid away; 🔒 never gives time.</span></div>`;
+  h += gArchived();
+  h += `<div class="glegend"><span><i class="tl-red"></i>won't reach it at this rate</span><span><i class="tl-yellow"></i>off your plan, still OK</span><span><i class="tl-green"></i>on your plan</span><span><i class="tl-blue"></i>reached</span><span><i class="lg-tap"></i>tapped</span><span><i class="lg-plan"></i>planned, not tapped yet</span><span>▲ ▼ set priority: higher up = gives time last. Tapped time can't be slid away. Sliders move in 15 min steps. <span class="lgl">${LOCKI(true)} locked: never gives time</span> <span class="lgl">${LOCKI(false)} unlocked</span></span></div>`;
   return h + '</div>';
 }
 
 function gTile(W, e, tapped, now) {
-  const st = PE.status(W, e, tapped, now), tl = PL.tlLine(st, fmtD), open = !!gOpen[e.id], dl = gDelta[e.id];
+  const st = PE.status(W, e, tapped, now), tl = PL.tlLine(st, fmtD, SET.numbers), open = !!gOpen[e.id], dl = gDelta[e.id];
   const twin = EN.filter(x => x.cat === e.cat).length > 1, mode = SET.slider;
-  let h = `<div class="gcat${open ? ' open' : ''}" data-gcat="${e.id}"><div class="gsum" data-gtog="${e.id}"><button type="button" class="gdrag" data-gdrag="${e.id}" title="drag: priority, or to Musts / Needs / Wants" aria-label="drag ${esc(TITLE[e.cat])}">⠿</button>${art(e.cat, 'xs')}`;
+  let h = `<div class="gcat${open ? ' open' : ''}" data-gcat="${e.id}"><div class="gsum" data-gtog="${e.id}">${gArrows(e)}${art(e.cat, 'xs')}`;
   h += `<span class="nm">${esc(TITLE[e.cat] || e.cat)}${twin ? `<span class="muted small" style="font-weight:600"> · ${esc((e.acts || []).map(a => SUBNAME[a.sub] || a.d).slice(0, 2).join(', '))}</span>` : ''}${dl ? `<span class="delta ${dl > 0 ? 'up' : 'down'}">${dl > 0 ? '+' : '−'}${N(Math.abs(dl))}</span>` : ''}</span>`;
   h += `<span class="amt">${SET.numbers ? `${fmtD(st.tap)} <span class="muted">/ ${fmtD(st.target)}</span>` : ''}</span><span class="chev">▶</span>`;
   h += `<div class="gbw"><div class="gb" title="solid = tapped · hatched = planned"><span class="f tl-${tl.cls}" style="width:${Math.min(100, st.tap / Math.max(1, st.target) * 100)}%"></span></div></div>`;
@@ -1246,22 +1285,89 @@ function gTile(W, e, tapped, now) {
   if (!open) return h + '</div>';
   const fx = W.fixedE[e.id] || 0, sk = (W.skipE || {})[e.id] || 0, goal = PE.goalOf(e), tp = tapped[e.id] || {};
   h += '<div class="gbody">';
-  h += `<div class="catedit"><span class="lbl0">Goal per week</span><span class="stepper"><button type="button" data-ggoal="${e.id}" data-n="-1" aria-label="30 min less">−</button>${SET.numbers ? lenField(goal, `data-ggoalf="${e.id}" data-cur="${goal}"`, 'Goal per week') : ''}<button type="button" data-ggoal="${e.id}" data-n="1" aria-label="30 min more">+</button></span></div>`;
+  h += `<div class="catedit"><span class="lbl0">Goal per week</span><span class="stepper"><button type="button" data-ggoal="${e.id}" data-n="-1" aria-label="30 min less">−</button>${SET.numbers ? lenField(goal, `data-ggoalf="${e.id}" data-cur="${goal}"`, 'Goal per week') : ''}<button type="button" data-ggoal="${e.id}" data-n="1" aria-label="30 min more">+</button></span>`;
+  // C7: ⋯ menu at the top, far from the sliders: move the category to another section (it cannot be taken out)
+  h += `<details class="mini"><summary aria-label="more">⋯</summary><div class="pop"><div class="lbl">Move to</div><div class="seg">${SECS.map(([kd, lb]) => `<button type="button" data-gmoveto="${e.id}" data-v="${kd}" aria-pressed="${e.kind === kd}">${lb}</button>`).join('')}</div><div class="info">A category cannot be taken out: move it to another section.</div></div></details></div>`;
   if (fx || sk) h += `<div class="fxnote">${fx ? `🔒 ${N(fx)} locked parts / 📌 calendar dates this week: the goal can't go lower.` : ''}${sk ? ` ${N(sk)} left out this week (Days) · the week's goal is that much lower.` : ''}</div>`;
   h += `<div class="givesw"><span>More time for one activity comes from</span><span class="seg">${[['low', 'lowest first'], ['equal', 'all equally'], ['off', 'off']].map(([v, l]) => `<button type="button" data-gmode="${v}" aria-pressed="${mode === v}">${l}</button>`).join('')}</span><span class="small muted">${mode === 'off' ? 'Off: more raises the goal (from Unplanned, or red overtime).' : 'Less always goes to Unplanned.'}</span></div>`;
   const tot = Math.max(1, gSl && gSl.eid === e.id ? gSl.tot : gScale(e, mode));
   (e.acts || []).forEach((a, i) => {
     const t = tp[a.sub] || 0;
-    h += `<div class="gsub" data-gse="${e.id}" data-gsi="${i}"><button type="button" class="sdrag" data-gsdrag="${e.id}|${i}" aria-label="drag: activity priority">⠿</button><span class="sn">${esc(SUBNAME[a.sub] || a.d || '')}${a.until ? ' <span class="tag new">this week</span>' : ''}</span><span class="sv">${N(a.min)}</span><button type="button" class="lk" data-glock="${e.id}|${a.sub}" title="${a.lock ? 'locked: never gives time' : 'lock it'}" aria-label="${a.lock ? 'unlock' : 'lock'} ${esc(a.d || '')}">${a.lock ? '🔒' : '🔓'}</button>`;
+    h += `<div class="gsub" data-gse="${e.id}" data-gsi="${i}"><span class="arrows"><button type="button" data-gsup="${e.id}|${i}" aria-label="${esc(a.d || '')}: higher priority"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-gsdn="${e.id}|${i}" aria-label="${esc(a.d || '')}: lower priority"${i === (e.acts || []).length - 1 ? ' disabled' : ''}>▼</button></span><span class="sn">${esc(SUBNAME[a.sub] || a.d || '')}${a.until ? ' <span class="tag new">this week</span>' : ''}</span><span class="sv">${N(a.min)}</span><button type="button" class="lk${a.lock ? ' on' : ''}" data-glock="${e.id}|${a.sub}" title="${a.lock ? 'locked (red): never gives time. Tap to unlock' : 'unlocked (yellow). Tap to lock'}" aria-pressed="${!!a.lock}" aria-label="${a.lock ? 'unlock' : 'lock'} ${esc(a.d || '')}">${LOCKI(!!a.lock)}</button>`;
     h += `<div class="ssl${a.lock ? ' locked' : ''}" data-gssl="${e.id}|${a.sub}" role="slider" aria-label="${esc(a.d || '')} minutes a week" aria-valuenow="${a.min}"><span class="f" style="width:${Math.min(100, a.min / tot * 100)}%"></span><span class="tpd" style="width:${Math.min(100, t / tot * 100)}%"></span><span class="kn" style="left:${Math.min(100, a.min / tot * 100)}%"></span></div>`;
-    h += `<span class="info">${SET.numbers && t ? fmtD(t) + ' tapped so far · ' : ''}${a.lock ? '' : `<button type="button" class="textlink" style="font-size:12px;padding:0" data-gdelact="${e.id}|${a.sub}">take out</button>`}</span></div>`;
+    if (SET.numbers && t) h += `<span class="info">${fmtD(t)} tapped so far</span>`;
+    h += gSetHtml(e, a);
+    h += '</div>';
   });
   if (tp.other) h += `<div class="small muted" style="margin:4px 0">Other (no activity picked): ${N(tp.other)} tapped.</div>`;
-  const free = PL.freeSubs(EN, gSubs(), e.cat).filter(s => !s.fresh);
-  h += `<div class="acts">${free.map(s => `<button type="button" class="chip" data-gaddsub="${e.id}|${s.id}">＋ ${esc(s.name)}</button>`).join('')}`;
-  h += gNewAct === e.id ? `</div><div class="acts"><input type="text" class="gin" id="gNewName" maxlength="40" placeholder="New activity in ${esc(TITLE[e.cat])}" aria-label="New activity"><button type="button" class="btn small primary" data-gnewok="${e.id}">Add</button><button type="button" class="textlink" style="font-size:13px" data-gnew="">cancel</button></div>`
-    : `<button type="button" class="chip" style="border-style:dashed" data-gnew="${e.id}">＋ new activity</button><span style="flex:1"></span><button type="button" class="textlink" style="font-size:13px" data-gdelent="${e.id}">remove from ${SECN[e.kind]}</button></div>`;
+  // C7: no ＋ activity and no take-out next to the sliders (slider at 0 = its time goes to Unplanned)
+  h += `<div class="acts"><button type="button" class="textlink" style="font-size:13px;padding:0" data-gcats="${e.cat}">Add or change activities in Categories ›</button></div>`;
   return h + '</div></div>';
+}
+// ---------- 04t (02r v2–v5): goal settings under each activity ----------
+const GT = { once: 'One time', regular: 'Regular', custom: 'Custom', fixed: 'Fixed', open: 'Open ended' };
+const gtOf = a => Object.assign({ type: a.until ? 'once' : 'regular', n: 2, unit: 'weeks', until: '', at: '18:00', fx: 'week', on: '' }, a.gt || {});
+const niceD = iso => iso ? `${+iso.slice(8)} ${MON[+iso.slice(5, 7) - 1]}` : '';
+function gtLabel(a) {
+  const g = gtOf(a); let s = GT[g.type] || GT.regular;
+  if (g.type === 'custom') s += ' · every ' + g.n + ' ' + (+g.n === 1 ? g.unit.replace(/s$/, '') : g.unit);
+  if (g.type === 'fixed') s += ' · ' + g.at + ' each ' + g.fx;
+  if (g.type === 'once' && g.on) { const c = calDates.find(x => x.id === g.cal); s += ' · on ' + esc(c ? (c.d || TITLE[c.k] || '') : niceD(g.on)); }
+  if (g.until && (g.type === 'regular' || g.type === 'custom')) s += ' · until ' + niceD(g.until);
+  return s;
+}
+function gSetHtml(e, a) {
+  const key = e.id + '|' + a.sub, g = gtOf(a), open = !!gSet[key], at = ` data-gk="${key}"`;
+  let h = `<button type="button" class="gset" data-gset="${key}" aria-expanded="${open}"><span>⚙ ${gtLabel(a)}</span><i>${open ? '▾' : '›'}</i></button>`;
+  if (!open) return h;
+  h += `<div class="gpanel"><div class="lbl">Goal type</div><div class="seg">${Object.entries(GT).map(([v, l]) => `<button type="button" data-gtype="${v}"${at} aria-pressed="${g.type === v}">${l}</button>`).join('')}</div>`;
+  if (g.type === 'once') {
+    const evs = calDates.filter(c => !c.deleted && c.date >= TODAY).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : x.start - y.start);
+    h += `<div class="info">${g.on ? 'Only on that calendar date.' : 'Only this week (no calendar date attached).'}</div><div class="iq">Attach to a calendar date <select data-gattach="1"${at}><option value="">none</option>${evs.map(c => `<option value="${c.id}"${g.cal === c.id ? ' selected' : ''}>${esc(c.d || TITLE[c.k] || '')} · ${niceD(c.date)}</option>`).join('')}</select></div>`;
+  }
+  if (g.type === 'regular') h += '<div class="info">The same goal every week. The slider above is the amount.</div>';
+  if (g.type === 'custom') h += `<div class="iq">Every <input type="number" min="1" max="99" value="${g.n}" data-gevery="1"${at} style="width:52px"> <select data-gunit="1"${at}>${['days', 'weeks', 'months'].map(u => `<option${g.unit === u ? ' selected' : ''}>${u}</option>`).join('')}</select></div><div class="info">The amount is <b>per round</b>: e.g. every 2 weeks, 4 h. One week may be 0 and the next 4 h, the goal is still met. Needs an end: set "until" below.</div>`;
+  if (g.type === 'fixed') h += `<div class="iq">Same time each <select data-gfx="1"${at}>${['day', 'week', 'month'].map(u => `<option${g.fx === u ? ' selected' : ''}>${u}</option>`).join('')}</select> at <input data-gat="1"${at} value="${esc(g.at)}" style="width:58px" inputmode="numeric" maxlength="5"></div><div class="info">Fixed items become calendar dates (press Add to calendar when you accept). The slider is the length.</div>`;
+  if (g.type === 'open') h += '<div class="info">No goal amount and no times: your taps are counted, nothing is planned for it.</div>';
+  if (g.type === 'regular' || g.type === 'custom') h += `<label class="iq"><input type="checkbox" data-guntil="1"${at}${g.until ? ' checked' : ''}> Until a date: the goal must be met by <input type="date" data-guntild="1"${at} value="${g.until || ''}"${g.until ? '' : ' disabled'}></label>`;
+  return h + '</div>';
+}
+// change one activity's goal type fields (saved right away; Undo / Accept = the Goals bar)
+function gSetGt(key, fields) {
+  const [eid, sub] = key.split('|'), es = cp(EN), e = es.find(x => x.id === eid), a = e && (e.acts || []).find(x => x.sub === sub); if (!a) return;
+  const g = Object.assign(gtOf(a), fields);
+  if (g.type === 'once' && !g.on && !g.week) g.week = gMon();   // "this week" = the shown week
+  if (g.type !== 'once') { delete g.week; delete g.on; delete g.cal; }
+  if (g.type !== 'regular' && g.type !== 'custom') g.until = '';
+  delete a.until;   // the old "this week only" mark becomes a One time goal
+  a.gt = g; gSave(es); gReopen();
+}
+// Archived (02r v3): finished goals, collapsed, below Wants; still counted in Overviews
+function gArchived() {
+  const ar = []; PE.ordered(EN).forEach(e => (e.archived || []).forEach(a => ar.push(Object.assign({ k: e.cat }, a))));
+  ar.sort((x, y) => (y.endedOn || '').localeCompare(x.endedOn || ''));
+  let h = `<div class="gsec" data-gsec="arch"><div class="sechead"><span>Archived · finished goals</span><span>${ar.length}</span></div><button type="button" class="archbtn" data-garch="1" aria-expanded="${gArch}"><span>${gArch ? 'Hide' : 'Show'} ${ar.length} archived goals</span><i>${gArch ? '▾' : '›'}</i></button>`;
+  if (gArch) {
+    ar.forEach(a => { h += `<div class="archrow">${art(a.k, 'xs')}<span class="nm"><b>${esc(SUBNAME[a.sub] || a.d || '')}</b><span class="muted small">${gtLabel(a)} · ended ${niceD(a.endedOn)}</span></span><span class="muted">${N(a.min)}</span></div>`; });
+    h += '<div class="archinfo">Goals move here by themselves: one-time goals after their planned date, Regular / Custom goals after their "until" date. They stay out of the list above but still count in Overviews and your reflection.</div>';
+  }
+  return h + '</div>';
+}
+// ▲ / ▼ on a category: priority inside its section (another section: ⋯ menu → Move to)
+function gArrows(e) {
+  const ord = PE.ordered(EN), sec = ord.filter(y => y.kind === e.kind), i = sec.findIndex(y => y.id === e.id);
+  const first = i === 0, last = i === sec.length - 1;
+  return `<span class="arrows"><button type="button" data-gup="${e.id}" aria-label="${esc(TITLE[e.cat])}: higher priority"${first ? ' disabled' : ''}>▲</button><button type="button" data-gdn="${e.id}" aria-label="${esc(TITLE[e.cat])}: lower priority"${last ? ' disabled' : ''}>▼</button></span>`;
+}
+function gMoveEntry(id, dir) {
+  const ord = PE.ordered(EN), x = ord.find(y => y.id === id); if (!x) return;
+  const sec = ord.filter(y => y.kind === x.kind), i = sec.findIndex(y => y.id === id), j = i + dir; if (j < 0 || j >= sec.length) return;
+  gSave(PE.ordered(PL.moveEntry(EN, id, x.kind, dir < 0 ? sec[j].id : (sec[j + 1] ? sec[j + 1].id : null)))); gReopen();
+}
+function gMoveTo(id, to) {   // ⋯ menu: to the end of another section
+  const x = EN.find(y => y.id === id); if (!x || x.kind === to) return;
+  gSave(PE.ordered(PL.moveEntry(EN, id, to, null))); gReopen();
+  toast(`${TITLE[x.cat]} is in ${SECN[to]} now.${to === 'must' ? ' Give it locked parts in Templates.' : ''}`);
 }
 // slider scale: the goal (min 1 h); with "off" 2 h more so an activity can grow past the goal
 const gScale = (e, mode) => Math.max(60, PE.goalOf(e)) + (mode === 'off' ? 120 : 0);
@@ -1312,7 +1418,7 @@ function gSplit(W, wr, accepted) {
   let h = '';
   if (p.left < 0) {
     h += `<div class="msl over"><span class="part">${SET.numbers ? '+' + fmtD(p.over) + ' over' : 'over'}</span></div>`;
-    h += tryM ? `<div class="small"><b class="red">With ${tryN} your week is ${N(p.over)} over.</b> Keep it and lower goals (or Suggest), or drop it.</div>`
+    h += tryM ? `<div class="small"><b class="red">With ${tryN} your week is ${SET.numbers ? fmtD(p.over) + ' ' : ''}over.</b> Keep it and lower goals (or Suggest), or drop it.</div>`
       : `<div class="small"><b class="red">${SET.numbers ? fmtD(p.over) + ' more' : 'More'} goals than your week has.</b> Suggest takes it back, or lower goals below until this is zero.</div>`;
   } else {
     const tot = Math.max(p.left + tryM, 1), bOk = Math.min(p.buffer, SET.plannedmax), bX = p.buffer - bOk, u = p.unplanned;
@@ -1325,31 +1431,37 @@ function gSplit(W, wr, accepted) {
   }
   const ok = p.left >= 0 && p.unplanned === 0 && p.buffer <= SET.plannedmax;
   h += `<div class="rw${ok ? ' ok' : ''}">${ok ? '★ Counts as a planned week' : `☆ Planned week: nothing over, nothing unplanned, buffer up to ${fmtD(SET.plannedmax)}`}</div>`;
-  const sugd = Object.keys(gDelta).length > 0 || gPre;
   if (accepted && !tries.length) return h + `<div class="acts"><button type="button" class="btn small" data-gchange="1">Change</button><span class="small muted">accepted ✓</span></div>`;
-  if (!sugd) {
-    h += `<div class="acts"><button type="button" class="btn primary" data-gsug="1">Suggest</button>${p.left >= 0 && !tryM ? '<button type="button" class="btn small" data-gaccept="1">Accept as it is</button>' : ''}<span class="small muted">${p.left < 0 ? 'takes time back, lowest priority first' : `Needs behind first, then by priority; keeps ~${fmtD(SET.buffer)} buffer`}</span></div>`;
-  } else {
-    h += `<div class="acts"><button type="button" class="btn primary" data-gaccept="1"${p.left < 0 || tryM ? ' disabled' : ''}>Accept</button><button type="button" class="btn small" data-gsug="1">Suggest again</button>${gPre ? '<button type="button" class="btn small" data-gunsug="1">Undo</button>' : ''}<span class="small muted">${tryM ? 'Keep it or Not now first' : p.left < 0 ? 'still over: Suggest again or lower goals' : 'changed goals show +/− below'}</span></div>`;
-  }
+  // 04t (02r A8): Suggest applies at once; Undo and Accept changes are the bar at the bottom
+  if (!gSug) h += `<div class="acts"><button type="button" class="btn primary" data-gsug="1">Suggest</button><span class="small muted">${p.left < 0 ? 'takes time back, lowest priority first' : `Needs behind first, then by priority; keeps ~${fmtD(SET.buffer)} buffer`}</span></div>`;
+  else h += `<div class="acts">${p.left < 0 || p.unplanned ? '<button type="button" class="btn small" data-gsug="1">Suggest again</button>' : ''}<span class="small muted">${tryM ? 'Keep it or Not now first' : p.left < 0 ? 'still over: Suggest again or lower goals' : 'Changed goals show +/− below. Happy? Press Accept changes at the bottom.'}</span></div>`;
   return h;
 }
 
 // ---------- Goals: actions ----------
 function gSuggest() {
-  const W = gWeek(), tapped = gTapped(W), wasPre = gPre;
-  const r = PE.suggest(engIn(cur, { buffer: null }), { tapped, now: gNow(W) });
-  const pre = wasPre || cp(EN);
-  gSave(r.entries); gPre = pre; gPutWeek({ buffer: r.buffer, accepted: null, sig: null });
+  const W = gWeek(), tapped = gTapped(W);
+  const r = PE.suggest(engIn(cur, { buffer: null }), { tapped, now: gNow(W), step: 15 });
+  const pre = cp(EN);
+  gSave(r.entries); gSug = true; gPutWeek({ buffer: r.buffer, accepted: null, sig: null });
   gDelta = {}; Object.keys(r.delta).forEach(id => { const was = (pre.find(e => e.id === id) || {}); const now = EN.find(e => e.id === id); const d = PE.goalOf(now || {}) - PE.goalOf(was); if (d) gDelta[id] = d; });
   const ch = Object.entries(gDelta);
-  toast(ch.length ? 'Suggested: ' + ch.map(([id, v]) => `${TITLE[(EN.find(e => e.id === id) || {}).cat] || id} ${v > 0 ? '+' : '−'}${fmtD(Math.abs(v))}`).join(', ') + '.' : 'Nothing to change: Accept, or move the Buffer handle.');
+  // 04s (C5): numbers off → names only, no minutes. Still over → say where the rest sits (Suggest cannot touch it)
+  let msg = ch.length ? 'Suggested: ' + ch.map(([id, v]) => `${TITLE[(EN.find(e => e.id === id) || {}).cat] || id} ${SET.numbers ? (v > 0 ? '+' : '−') + fmtD(Math.abs(v)) : (v > 0 ? 'more' : 'less')}`).join(', ') + '.' : 'Nothing to change: Accept changes, or move the Buffer handle.';
+  if (r.mustCut) msg += ' A Must was lowered too (above its locked time).';
+  if (r.over > 0) msg += ` Still over${SET.numbers ? ' by ' + fmtD(r.over) : ''}: the rest is locked parts, calendar dates and time you already tapped. Suggest cannot take those back: move or shorten them in Days, or let something go in Templates.`;
+  toast(msg);
 }
+// the Goals bar's "Accept changes" (02r A8 rule 4): Suggest used and nothing over → the week is accepted and "Something came up" folds
 function gAccept() {
-  const W = gWeek();
-  gPutWeek({ buffer: W.buffer, accepted: Date.now(), sig: PL.weekSig(W), changed: null });
-  gDelta = {}; gPre = null; cameOpen = null; gDone = [];
-  toast('Every hour has purpose! This folds away until something comes up.');
+  const W = gWeek(), tryM = gCame().filter(c => gTry[c.id]).reduce((a, c) => a + (c.dur || 0), 0);
+  if (gSug && W.left >= 0 && !tryM) {
+    gPutWeek({ buffer: W.buffer, accepted: Date.now(), sig: PL.weekSig(W), changed: null });
+    gDelta = {}; gSug = false; cameOpen = null; gDone = [];
+    toast('Accepted. Every hour has purpose! The check folds away until something comes up.'); return;
+  }
+  gDelta = {}; gSug = false;
+  toast(W.left < 0 ? 'Accepted. The week is still over: Suggest again or lower goals.' : 'Accepted.');
 }
 function gReopen() { const wr = gWeekRec(); if (wr && wr.accepted) gPutWeek({ accepted: null, sig: null, changed: Date.now() }); }   // rule 6: a change after Accept reopens it with a note
 function gKeepFresh(id) {
@@ -1390,7 +1502,7 @@ function gKeepIt(id) {   // Keep it: the item becomes a "this week only" activit
   const W = gWeek(), s = gSubFor(c.k, c.name || TITLE[c.k]), hm = gHome(c.k, EN);
   const owned = EN.find(e => e.cat === c.k && (e.acts || []).some(a => a.sub === s.id));
   if (owned) { const r = PE.setActivity(EN, owned.id, s.id, owned.acts.find(a => a.sub === s.id).min + c.dur, gOpts(W, owned.id, gTapped(W), 'off')); gSave(r.entries); gOpen[owned.id] = true; }
-  else { gSave(PL.addAct(hm.es, hm.id, s.id, s.name, c.dur, { until: W.days[6] })); gOpen[hm.id] = true; }
+  else { const es = PL.addAct(hm.es, hm.id, s.id, s.name, c.dur), a = (es.find(x => x.id === hm.id).acts || []).find(x => x.sub === s.id); if (a) a.gt = { type: 'once', week: W.days[0] }; gSave(es); gOpen[hm.id] = true; }   // 04t: "this week only" = a One time goal
   writing = true; try { TBData.remove('came', id); } finally { writing = false; }
   delete gTry[id]; gReopen();
   gDone.push({ k: c.k, text: `yes · ${c.name} · ${fmtD(c.dur)} this week in ${TITLE[c.k]}` });
@@ -1408,13 +1520,19 @@ function gDelCame(id) {
 function goalsClick(ev) {
   if (tab !== 'goals') return false;
   const q = s => ev.target.closest(s); let e;
-  if ((e = q('[data-gundo]'))) { $('toast').hidden = true; if (gUndo) { gSave(gUndo); gUndo = null; gReopen(); render(); } return true; }
-  if ((e = q('[data-gshift]'))) { cur = PL.addDays(cur, +e.dataset.gshift); selDay = cur; gDelta = {}; gPre = null; gTry = {}; gDone = []; cameOpen = null; render(); return true; }
+  if ((e = q('[data-gcats]'))) { leaveTo('categories', e.dataset.gcats && e.dataset.gcats !== '1' ? 'cat=' + e.dataset.gcats : ''); return true; }
+  if ((e = q('[data-gmoveto]'))) { const d = e.closest('details'); if (d) d.open = false; gMoveTo(e.dataset.gmoveto, e.dataset.v); render(); return true; }
+  if ((e = q('[data-garch]'))) { gArch = !gArch; render(); return true; }
+  if ((e = q('[data-gset]'))) { const k = e.dataset.gset; gSet[k] = !gSet[k]; render(); return true; }
+  if ((e = q('[data-gtype]'))) { gSetGt(e.dataset.gk, { type: e.dataset.gtype }); render(); return true; }
+  if ((e = q('[data-gup]'))) { gMoveEntry(e.dataset.gup, -1); render(); return true; }
+  if ((e = q('[data-gdn]'))) { gMoveEntry(e.dataset.gdn, 1); render(); return true; }
+  if ((e = q('[data-gsup]'))) { const [id, i] = e.dataset.gsup.split('|'); gSave(PL.moveAct(EN, id, +i, +i - 1)); render(); return true; }
+  if ((e = q('[data-gsdn]'))) { const [id, i] = e.dataset.gsdn.split('|'); gSave(PL.moveAct(EN, id, +i, +i + 1)); render(); return true; }
+  if ((e = q('[data-gshift]'))) { cur = PL.addDays(cur, +e.dataset.gshift); selDay = cur; gDelta = {}; gSug = false; gTry = {}; gDone = []; cameOpen = null; render(); return true; }
   if ((e = q('[data-gcame]'))) { const wr = gWeekRec(), acc = !!(wr && wr.accepted && wr.sig === PL.weekSig(gWeek())) && !gItemsOpen(); cameOpen = !(cameOpen != null ? cameOpen : !acc); render(); return true; }
   if ((e = q('[data-gchange]'))) { gReopen(); cameOpen = true; render(); return true; }
   if ((e = q('[data-gsug]'))) { gSuggest(); render(); return true; }
-  if ((e = q('[data-gunsug]'))) { if (gPre) gSave(gPre); gPre = null; gDelta = {}; gPutWeek({ buffer: null, accepted: null, sig: null }); render(); toast('Suggest undone.'); return true; }
-  if ((e = q('[data-gaccept]'))) { gAccept(); render(); return true; }
   if ((e = q('[data-gfkeep]'))) { gKeepFresh(e.dataset.gfkeep); render(); return true; }
   if ((e = q('[data-gfdrop]'))) { gDropFresh(e.dataset.gfdrop); render(); return true; }
   if ((e = q('[data-gctry]'))) { gTry[e.dataset.gctry] = true; render(); return true; }
@@ -1435,7 +1553,6 @@ function goalsClick(ev) {
     const id = 'e_' + TBData.uid(), k = e.dataset.gaddent, kind = e.dataset.kind;
     gSave(PL.addEntry(EN, k, kind, gSubs(), id), `${TITLE[k]} added to ${SECN[kind]}.`); gOpen[id] = true; gAddSec = null; gReopen(); render(); return true;
   }
-  if ((e = q('[data-gdelent]'))) { const x = EN.find(y => y.id === e.dataset.gdelent); if (x) { gSave(EN.filter(y => y.id !== x.id), `${TITLE[x.cat]} removed from ${SECN[x.kind]}.`); gReopen(); render(); } return true; }
   if ((e = q('[data-ggoal]'))) {
     const W = gWeek(), id = e.dataset.ggoal, r = PE.stepGoal(EN, id, +e.dataset.n, gOpts(W, id, gTapped(W)));
     if (!r.change && +e.dataset.n < 0) toast("Can't go lower: locked parts, calendar dates or tapped time hold it."); else { gSave(r.entries); gReopen(); }
@@ -1443,82 +1560,92 @@ function goalsClick(ev) {
   }
   if ((e = q('[data-gmode]'))) { const v = e.dataset.gmode; writing = true; try { TBData.setSetting('slider', v); } finally { writing = false; } SET = PE.settingsOf(Object.assign({}, SET, { slider: v })); render(); return true; }
   if ((e = q('[data-glock]'))) { const [id, sub] = e.dataset.glock.split('|'); gSave(PL.toggleLock(EN, id, sub)); render(); return true; }
-  if ((e = q('[data-gdelact]'))) { const [id, sub] = e.dataset.gdelact.split('|'); const a = (EN.find(x => x.id === id) || { acts: [] }).acts.find(x => x.sub === sub); gSave(PL.removeAct(EN, id, sub), `${a ? a.d : 'Activity'} taken out (its time goes to Unplanned).`); gReopen(); render(); return true; }
-  if ((e = q('[data-gaddsub]'))) { const [id, sub] = e.dataset.gaddsub.split('|'); gSave(PL.addAct(EN, id, sub, SUBNAME[sub] || sub, 0)); toast('Added at 0. Drag its slider: the time comes from the others.'); render(); return true; }
-  if ((e = q('[data-gnew]'))) { gNewAct = e.dataset.gnew || null; render(); const i = $('gNewName'); if (i) i.focus(); return true; }
-  if ((e = q('[data-gnewok]'))) {
-    const id = e.dataset.gnewok, x = EN.find(y => y.id === id), nm = cleanName(($('gNewName') || {}).value); if (!x || !nm) { toast('Type a name first.'); return true; }
-    const s = gSubFor(x.cat, nm);
-    if (EN.some(y => y.cat === x.cat && (y.acts || []).some(a => a.sub === s.id))) { toast(`${nm} is already in a goal of ${TITLE[x.cat]}.`); return true; }
-    gSave(PL.addAct(EN, id, s.id, s.name, 0)); gNewAct = null; toast('Added at 0. Drag its slider: the time comes from the others.'); render(); return true;
-  }
-  if ((e = q('[data-gtog]')) && !q('[data-gdrag]')) { const id = e.dataset.gtog; gOpen[id] = !gOpen[id]; render(); return true; }
+  if ((e = q('[data-gtog]')) && !q('.arrows') && !q('details.mini')) { const id = e.dataset.gtog; gOpen[id] = !gOpen[id]; render(); return true; }
   return false;
 }
 document.addEventListener('click', ev => { if (goalsClick(ev)) ev.stopImmediatePropagation(); });
+document.addEventListener('change', ev => {   // 04t: goal settings (selects, number, date, checkbox, time)
+  if (tab !== 'goals') return; const el = ev.target, d = el.dataset || {}; if (!d.gk) return;
+  if (d.gattach) { const c = calDates.find(x => x.id === el.value); gSetGt(d.gk, c ? { on: c.date, cal: c.id, week: null } : { on: '', cal: '', week: gMon() }); }
+  else if (d.gevery) gSetGt(d.gk, { n: Math.max(1, Math.min(99, Math.round(+el.value) || 1)) });
+  else if (d.gunit) gSetGt(d.gk, { unit: el.value });
+  else if (d.gfx) gSetGt(d.gk, { fx: el.value });
+  else if (d.gat) { const v = PL.parseClock(el.value); if (v == null) toast('Could not read that. Type e.g. 18:00.'); else gSetGt(d.gk, { at: fmtT(v) }); }
+  else if (d.guntil) gSetGt(d.gk, { until: el.checked ? PL.addDays(TODAY, 28) : '' });
+  else if (d.guntild) { if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) gSetGt(d.gk, { until: el.value }); }
+  else return;
+  render();
+});
 document.addEventListener('focusout', ev => {   // Goals: typed goal per week (two boxes, applied when focus leaves the pair)
   const w = ev.target.closest && ev.target.closest('.lenf'); if (!w || tab !== 'goals' || w.dataset.ggoalf == null) return;
   if (ev.relatedTarget && w.contains(ev.relatedTarget)) return;
   const v = lenOf(w); if (v == null) { toast('Could not read that. Type hours and minutes, e.g. 7 h 30 min.'); render(); return; }
   const id = w.dataset.ggoalf; if (v === +w.dataset.cur) return;
-  const W = gWeek(), r = PE.setGoal(EN, id, v, gOpts(W, id, gTapped(W)));
+  const W = gWeek(), r = PE.setGoal(EN, id, v, Object.assign(gOpts(W, id, gTapped(W)), { step: 5 }));   // typed values stay exact (5 min)
   if (PE.goalOf(r.entries.find(e => e.id === id)) !== v) toast("That is below what locked parts, calendar dates or tapped time hold: set to the lowest it can be.");
   gSave(r.entries); gReopen(); render();
 });
-// Goals: drag ⠿ (priority / section), activity order, activity sliders, the Buffer handle
+// Goals: activity sliders and the Buffer handle (no drag-to-sort any more: ▲ / ▼, 04s)
+// 04s: the slider under the finger is NEVER rebuilt while it is dragged (the old code re-drew the page on every move, so on a phone the
+// browser lost the finger → pointercancel → everything jumped back). Now the bars are updated in place, the pointer is captured, the scale
+// is fixed when the drag starts, values snap to 15 min, and the page is drawn once when the finger lifts.
 function gFrame(fn) { if (gRaf) return; gRaf = requestAnimationFrame(() => { gRaf = 0; fn(); }); }
-function gClearDrop() { document.querySelectorAll('.gl .drop, .gl .dropbefore').forEach(x => x.classList.remove('drop', 'dropbefore')); }
+function gPaintSl(eid) {   // in place: bars, knobs and numbers of one tile
+  const e = EN.find(y => y.id === eid); if (!e || !gSl) return;
+  (e.acts || []).forEach(a => {
+    const el = document.querySelector(`[data-gssl="${eid}|${a.sub}"]`); if (!el) return;
+    const t = (gSl.tapped[eid] || {})[a.sub] || 0, f = el.querySelector('.f'), kn = el.querySelector('.kn'), sv = el.closest('.gsub').querySelector('.sv');
+    if (f) f.style.width = Math.min(100, a.min / gSl.tot * 100) + '%';
+    if (kn) kn.style.left = Math.min(100, a.min / gSl.tot * 100) + '%';
+    const tp = el.querySelector('.tpd'); if (tp) tp.style.width = Math.min(100, t / gSl.tot * 100) + '%';
+    if (sv) sv.textContent = N(a.min);
+    el.setAttribute('aria-valuenow', a.min);
+  });
+}
 function gMoveSl(x) {
-  const el = document.querySelector(`[data-gssl="${gSl.eid}|${gSl.sub}"]`); if (!el) return;
-  const r = el.getBoundingClientRect(), v = Math.max(0, Math.min(1, (x - r.left) / r.width)) * gSl.tot;
-  EN = PE.setActivity(gSl.base, gSl.eid, gSl.sub, v, gOpts(gSl.W, gSl.eid, gSl.tapped)).entries; render();
+  const s = gSl, el = document.querySelector(`[data-gssl="${s.eid}|${s.sub}"]`); if (!el) return;
+  const r = el.getBoundingClientRect(), v = Math.max(0, Math.min(1, (x + s.off - r.left) / r.width)) * s.tot;
+  s.want = v; EN = PE.setActivity(s.base, s.eid, s.sub, v, gOpts(s.W, s.eid, s.tapped)).entries; gPaintSl(s.eid);
 }
 document.addEventListener('pointerdown', ev => {
   if (tab !== 'goals' || !ev.target.closest) return;
-  const g = ev.target.closest('[data-gdrag]'); if (g) { ev.preventDefault(); gDrag = g.dataset.gdrag; g.closest('.gcat').classList.add('dragging'); return; }
-  const sd = ev.target.closest('[data-gsdrag]'); if (sd) { ev.preventDefault(); const [eid, i] = sd.dataset.gsdrag.split('|'); gSDrag = { eid, i: +i }; sd.closest('.gsub').classList.add('dragging'); return; }
   const ss = ev.target.closest('[data-gssl]'); if (ss && !ss.classList.contains('locked')) {
     ev.preventDefault(); const [eid, sub] = ss.dataset.gssl.split('|'), e = EN.find(x => x.id === eid); if (!e) return;
-    const W = gWeek(); gSl = { eid, sub, tot: gScale(e, SET.slider), base: cp(EN), W, tapped: gTapped(W) }; gMoveSl(ev.clientX); return;
+    const W = gWeek(), kn = ss.querySelector('.kn'), kr = kn ? kn.getBoundingClientRect() : null, cx = kr ? kr.left + kr.width / 2 : 0;
+    const off = kr && Math.abs(ev.clientX - cx) <= 30 ? cx - ev.clientX : 0;   // grabbed the knob: no jump to the finger
+    gSl = { eid, sub, tot: gScale(e, SET.slider), base: cp(EN), W, tapped: gTapped(W), off, want: null, id: ev.pointerId };
+    try { ss.setPointerCapture(ev.pointerId); } catch (x) { /* older browsers */ }
+    gMoveSl(ev.clientX); return;
   }
   if (ev.target.closest('[data-gmh]')) { ev.preventDefault(); gMDrag = true; }
 });
 document.addEventListener('pointermove', ev => {
-  if (gDrag) { gClearDrop(); const el = document.elementFromPoint(ev.clientX, ev.clientY), c = el && el.closest('.gcat'), s = el && el.closest('[data-gsec]'); if (c && c.dataset.gcat !== gDrag) c.classList.add('dropbefore'); else if (s) s.classList.add('drop'); }
-  if (gSDrag) { gClearDrop(); const el = document.elementFromPoint(ev.clientX, ev.clientY), sb = el && el.closest('.gsub'); if (sb && sb.dataset.gse === gSDrag.eid) sb.classList.add('dropbefore'); }
-  if (gSl) { const x = ev.clientX; gFrame(() => { if (gSl) gMoveSl(x); }); }
-  if (gMDrag) { const x = ev.clientX; gFrame(() => { const m = $('gmsl'); if (!m || !gMDrag) return; const r = m.getBoundingClientRect(), tot = +m.dataset.total, off = +(m.dataset.off || 0); gBufLive = Math.round(Math.max(0, Math.min(tot - off, (x - r.left) / r.width * tot - off)) / 5) * 5; /* 04r: may reach 0 (PL.r5 floors at 5) */ render(); }); }
+  gX = ev.clientX;   // the frame callback reads the LATEST finger position
+  if (gSl) gFrame(() => { if (gSl) gMoveSl(gX); });
+  if (gMDrag) gFrame(() => { const x = gX, m = $('gmsl'); if (!m || !gMDrag) return; const r = m.getBoundingClientRect(), tot = +m.dataset.total, off = +(m.dataset.off || 0); gBufLive = Math.round(Math.max(0, Math.min(tot - off, (x - r.left) / r.width * tot - off)) / 5) * 5; /* 04r: may reach 0 (PL.r5 floors at 5) */ render(); });
 });
-document.addEventListener('pointerup', ev => {
-  if (gSl) { const s = gSl; gSl = null; const next = cp(EN); EN = s.base; gSave(next); gReopen(); render(); }
-  if (gMDrag) { gMDrag = null; if (gBufLive != null) { gPutWeek({ buffer: gBufLive }); gReopen(); gBufLive = null; } render(); }
-  if (gDrag) {
-    const el = document.elementFromPoint(ev.clientX, ev.clientY), c = el && el.closest('.gcat'), s = el && el.closest('[data-gsec]'), id = gDrag, x = EN.find(y => y.id === id); gDrag = null; gClearDrop();
-    if (s && x) {
-      const to = s.dataset.gsec, before = c && c.dataset.gcat !== id && s.contains(c) ? c.dataset.gcat : null;
-      gSave(PE.ordered(PL.moveEntry(EN, id, to, before)), to !== x.kind ? `${TITLE[x.cat]} moved to ${SECN[to]}.` : null); gReopen();
-      if (to === 'must' && x.kind !== 'must') toast(`${TITLE[x.cat]} is a Must now: give it locked parts in Templates.`);
+document.addEventListener('pointerup', () => {
+  if (gSl) {
+    const s = gSl; gSl = null; const next = cp(EN); EN = s.base;
+    const d = PL.entryDiff(s.base, next);
+    if (d.put.length) {
+      gSave(next); gReopen();
+      const a = (next.find(y => y.id === s.eid) || { acts: [] }).acts.find(y => y.sub === s.sub);
+      if (a && s.want != null && s.want - a.min >= 15 && SET.slider !== 'off') toast("Can't go higher: the other activities have no free time left (it is tapped or locked). Raise the goal with + instead.");
     }
     render();
   }
-  if (gSDrag) {
-    const el = document.elementFromPoint(ev.clientX, ev.clientY), sb = el && el.closest('.gsub'), d = gSDrag; gSDrag = null; gClearDrop();
-    if (sb && sb.dataset.gse === d.eid) { let to = +sb.dataset.gsi; if (to > d.i) to--; gSave(PL.moveAct(EN, d.eid, d.i, to)); }
-    render();
-  }
+  if (gMDrag) { gMDrag = null; if (gBufLive != null) { gPutWeek({ buffer: gBufLive }); gReopen(); gBufLive = null; } render(); }
 });
-document.addEventListener('pointercancel', () => { if (gSl) { EN = gSl.base; gSl = null; } gDrag = gSDrag = null; gMDrag = null; gBufLive = null; if (tab === 'goals') render(); });
+document.addEventListener('pointercancel', () => { if (gSl) { EN = gSl.base; gSl = null; } gMDrag = null; gBufLive = null; if (tab === 'goals') render(); });
 
 // ---------- 04q4: CALENDAR tab (rule 15; design = mockup\02q_plan_rethink\plans.html v5 → vCal / vPanel) ----------
 // Starts empty: a date shows a day type only when it got one (here, or a saved / changed day record). Empty = the default
 // type (Workday Mon–Fri, Weekend Sat–Sun). Day types set here are day records in the Days draft (nd; `_cal` marks them, so
-// even the default type counts as "given") → saved with Plan done like every other day change.
-// Calendar dates (📌) are written right away by the shared add row (rule 11), with Undo; "Sync" also sends them to Google.
-let cPaint = null, cPaintSnap = null, cPaintOn = false;   // day type being painted · nd before painting · finger / mouse down
-let cUndo = null;       // nd before the last Calendar change (Default days, Paint, Apply) → ↶ Undo
+// even the default type counts as "given") → saved with Accept like every other day change.
+// Calendar dates (📌) are written right away by the shared add row (rule 11); "Sync" also sends them to Google. Undo = the bar (04t).
+let cPaint = null, cPaintOn = false;   // day type being painted · finger / mouse down
 let cPanel = null;      // open date { d, type? = picked, not applied yet }
-let cUndoDel = null;    // last deleted calendar date (its record), for the toast's Undo
-const ndSnap = () => JSON.stringify(nd);
 const shownType = d => PL.explicitType(recOf(d), TPLS);
 function cSetType(d, id) {
   if (!TPLS[id]) return false;
@@ -1540,7 +1667,6 @@ function renderCal() {
   let h = '<div class="cl"><div class="calbtns">';
   if (!cPaint) {
     h += `<button type="button" class="btn small" data-calnow="1">⟳ Sync now</button><button type="button" class="btn small" data-cdefault="1">Default days</button><button type="button" class="btn small" data-cpaint="${ids[0] || ''}">🖌 Paint day types</button>`;
-    if (cUndo) h += `<button type="button" class="btn small" data-cundo="1">↶ Undo</button>`;
   } else {
     h += ids.map(id => `<button type="button" class="chip${cPaint === id ? ' on' : ''}" data-cpaint="${id}"><span class="dot" style="background:${TPLS[id].color}"></span>${esc(TPLS[id].name)}</button>`).join('');
     h += `<button type="button" class="btn small green" data-cpaintdone="1">Done</button>`;
@@ -1566,8 +1692,8 @@ function cPanelHtml() {
   if (!evs.length) h += '<div class="small muted">Nothing fixed yet.</div>';
   evs.forEach(c => {
     const g = c.source !== 'app';
-    h += `<div class="fixrow"><span>📌 ${fmtT(c.start)}–${fmtT(c.start + c.dur)} · ${esc(TITLE[c.k] || 'no tile yet')}${c.d ? ' · ' + esc(c.d) : ''}${g ? ' <span class="tag cal">Google</span>' : c.gid ? ' <span class="tag cal">in Google</span>' : ''}${c.series ? ' <span class="tag chain">every week</span>' : ''}</span>${g ? '' : `<button type="button" class="x" data-cdel="${c.id}" aria-label="delete this date">×</button>`}</div>`;
-    if (!c.approved) h += `<div class="small muted">Not approved yet: which tile is it?</div><div class="chips" style="margin-bottom:4px">${ALL8.map(k => `<button type="button" class="chip" data-calk="${k}" data-calid="${c.id}">${esc(TITLE[k])}</button>`).join('')}</div>`;
+    h += `<div class="fixrow"><span>📌 ${fmtT(c.start)}–${fmtT(c.start + c.dur)} · ${esc(TITLE[c.k] || 'no category yet')}${c.d ? ' · ' + esc(c.d) : ''}${g ? ' <span class="tag cal">Google</span>' : c.gid ? ' <span class="tag cal">in Google</span>' : ''}${c.series ? ' <span class="tag chain">every week</span>' : ''}</span>${g ? '' : `<button type="button" class="x" data-cdel="${c.id}" aria-label="delete this date">×</button>`}</div>`;
+    if (!c.approved) h += `<div class="small muted">Not approved yet: which category is it?</div><div class="chips" style="margin-bottom:4px">${ALL8.map(k => `<button type="button" class="chip" data-calk="${k}" data-calid="${c.id}">${esc(TITLE[k])}</button>`).join('')}</div>`;
   });
   h += insK === 'cal' && addF ? addRow(false) : `<div class="chips" style="margin-top:6px"><button type="button" class="chip" style="border-style:dashed" data-cadd="1">＋ Add a date</button></div>`;
   h += `<div class="nextrow" style="justify-content:flex-start;margin-top:10px"><button type="button" class="btn ${pending ? 'yellow' : 'primary'}" data-copen="1">Open this day</button>${pending ? '<button type="button" class="btn green" data-capply="1">Apply</button>' : '<button type="button" class="btn" data-cclose="1">Close</button>'}</div></div>`;
@@ -1583,19 +1709,12 @@ function cWeekGoals(d) {
   });
   return h + `<button type="button" class="textlink small" data-tab="goals">All goals →</button></div>`;
 }
-function calDelete(id) {   // an app-made calendar date (Days block detail, Calendar day panel) · Undo in the toast
+function calDelete(id) {   // an app-made calendar date (Days block detail, Calendar day panel) · the bar's Undo puts it back
   const r = TBData.get('calendar_date', id); if (!r) return;
   writing = true; try { TBData.remove('calendar_date', id); } finally { writing = false; }
-  calDates = TBData.list('calendar_date'); cUndoDel = r; render();
-  toastUndo(`${r.d || TITLE[r.k] || 'Date'} deleted from your calendar.`, 'cundodel');
+  calDates = TBData.list('calendar_date'); render();
+  toast(`${r.d || TITLE[r.k] || 'Date'} deleted from your calendar.`);
   if (r.gid && window.TBCal && TBCal.removeDates) TBCal.removeDates([r.gid]).catch(e => toast('Deleted here; Google Calendar: ' + TBCalLogic.errorText(e)));
-}
-function calUndoDelete() {
-  const r = cUndoDel; cUndoDel = null; if (!r) return;
-  const o = cp(r); delete o.u; delete o.deleted; delete o.gid;
-  writing = true; try { TBData.put('calendar_date', o); } finally { writing = false; }
-  calDates = TBData.list('calendar_date'); render(); toast('The date is back.');
-  if (r.gid && syncOn()) calSendDates([o]);
 }
 // "Sync" in the add row (calendar sync on): the new dates also go into Google, into the app's own calendar "Time Budget plans"
 function calSendDates(recs) {
@@ -1605,18 +1724,16 @@ function calSendDates(recs) {
 }
 function calClick(ev) {
   const q = s => ev.target.closest(s); let e;
-  if ((e = q('[data-undocal]'))) { $('toast').hidden = true; undoCal(); return true; }
   if ((e = q('[data-cmon]'))) { selDay = PL.addMonths(selDay, +e.dataset.cmon); cPanel = null; insK = null; addF = null; render(); return true; }
   if ((e = q('[data-ctoday]'))) { selDay = cur = TODAY; cPanel = cPaint ? null : { d: TODAY }; insK = null; addF = null; render(); return true; }
   if ((e = q('[data-cdefault]'))) {
-    const snap = ndSnap(), list = PL.defaultDays(PL.monthOf(selDay), recOf, TPLS);
+    const list = PL.defaultDays(PL.monthOf(selDay), recOf, TPLS);
     if (!list.length) { toast('Every day of this month already has a day type.'); return true; }
-    list.forEach(([d, id]) => cSetType(d, id)); cUndo = snap; render();
-    toast(`${list.length} days filled in: Mon–Fri Workday, Sat–Sun Weekend. Not saved yet: Plan done.`); return true;
+    list.forEach(([d, id]) => cSetType(d, id)); render();
+    toast(`${list.length} days filled in: Mon–Fri Workday, Sat–Sun Weekend.`); return true;
   }
-  if ((e = q('[data-cpaint]'))) { if (!cPaint) cPaintSnap = ndSnap(); cPaint = e.dataset.cpaint; cPanel = null; insK = null; addF = null; render(); return true; }
-  if ((e = q('[data-cpaintdone]'))) { if (cPaintSnap && cPaintSnap !== ndSnap()) cUndo = cPaintSnap; cPaint = cPaintSnap = null; render(); return true; }
-  if ((e = q('[data-cundo]'))) { if (cUndo) nd = JSON.parse(cUndo); cUndo = null; cPanel = null; render(); toast('Calendar change undone.'); return true; }
+  if ((e = q('[data-cpaint]'))) { cPaint = e.dataset.cpaint; cPanel = null; insK = null; addF = null; render(); return true; }
+  if ((e = q('[data-cpaintdone]'))) { cPaint = null; render(); return true; }
   if ((e = q('[data-cdate]'))) {
     if (cPaint) return true;   // painting runs on pointer events
     const d = e.dataset.cdate; cPanel = cPanel && cPanel.d === d ? null : { d }; selDay = d; cur = d; insK = null; addF = null; render();
@@ -1627,7 +1744,7 @@ function calClick(ev) {
   if ((e = q('[data-capply]')) || (e = q('[data-copen]'))) {
     const p = cPanel; if (!p) return true;
     let msg = '';
-    if (p.type && p.type !== shownType(p.d)) { cUndo = ndSnap(); cSetType(p.d, p.type); msg = `${dname(p.d)} is now ${TPLS[p.type].name} (not saved yet: Plan done).`; }
+    if (p.type && p.type !== shownType(p.d)) { cSetType(p.d, p.type); msg = `${dname(p.d)} is now ${TPLS[p.type].name}.`; }
     cPanel = null; insK = null; addF = null;
     if (e.dataset.copen) { cur = p.d; tab = 'day'; openK = askK = null; render(); window.scrollTo(0, 0); }
     else render();
@@ -1640,8 +1757,8 @@ function calClick(ev) {
   if ((e = q('[data-afadd]'))) { if (cPanel) addDated(cPanel.d); return true; }
   if ((e = q('[data-afgoal]'))) {
     readAdd(); const o = addF && PE.owner(EN, addF.k, null);
-    if (!o || !cPanel) { toast(`No goal for ${TITLE[addF && addF.k] || 'this tile'} yet (Goals).`); return true; }
-    nudgeAdj(cPanel.d, o.id, 30); insK = null; addF = null; render(); toast(`+30 min ${TITLE[o.cat] || ''} goal time on ${dname(cPanel.d)} (not saved yet).`); return true;
+    if (!o || !cPanel) { toast(`No goal for ${TITLE[addF && addF.k] || 'this category'} yet (Goals).`); return true; }
+    nudgeAdj(cPanel.d, o.id, 30); insK = null; addF = null; render(); toast(`+30 min ${TITLE[o.cat] || ''} goal time on ${dname(cPanel.d)}.`); return true;
   }
   if ((e = q('[data-cdel]'))) { calDelete(e.dataset.cdel); return true; }
   return false;
@@ -1664,22 +1781,20 @@ document.addEventListener('pointerdown', ev => {
   cPaintOn = true; cLast = null; cPaintLine(ev.clientX, ev.clientY);
 });
 document.addEventListener('pointermove', ev => { if (cPaintOn) cPaintLine(ev.clientX, ev.clientY); });
-const cPaintEnd = () => { if (cPaintOn) { cPaintOn = false; render(); } };
+const cPaintEnd = () => { if (cPaintOn) { cPaintOn = false; render(); barCheck(null, 'Painted day types'); } };
 document.addEventListener('pointerup', cPaintEnd);
 document.addEventListener('pointercancel', cPaintEnd);
 
 // ---------- 04q4: TEMPLATES tab (day types: rules 9, 10, 14, 16, 17 · timed chains: rule 13; design = v5 vTpl / chainCard) ----------
-// Day types belong to the plan draft (TPLS → Plan done, Undo changes). Chains save right away (like Goals), with Undo.
+// Day types belong to the plan draft (TPLS → Accept changes). Chains save right away (like Goals); Undo = the bar (04t).
 // Locked part = { k, d, sub, dur (= minimum), pin: null, lock: { from?, to? } (range), work?: true (length + range from Settings) }
 // Normal block = { k, d, sub, dur, pin: null } (length only). Day records point at parts by index (`at`, `skip`): see tDropBlock.
 let tDel = null;   // block index showing the delete question
 let tUnl = null;   // locked part index unlocked in this visit
 let tNew = null;   // 'b:<i>' or 'c:<chainId>|<step>' = new-activity field open
-let tUndo = null;  // { tpls, nd } before the last delete
-let chUndo = null; // chains before the last delete / remove (toast Undo)
 const NAME_MAX = 12;
 const isLk = x => !!(x && (x.lock || x.work));
-function tTileSel(k, attrs) { return `<select ${attrs} aria-label="Tile">${ALL8.map(x => `<option value="${x}"${x === k ? ' selected' : ''}>${esc(TITLE[x])}</option>`).join('')}</select>`; }
+function tTileSel(k, attrs) { return `<select ${attrs} aria-label="Category">${ALL8.map(x => `<option value="${x}"${x === k ? ' selected' : ''}>${esc(TITLE[x])}</option>`).join('')}</select>`; }
 function tSubSel(k, sub, attrs) {   // rule 16: the tile's one activity list (+ a new one, which then shows on every screen)
   const L = SUBS[k] || [];
   return `<select ${attrs} aria-label="Activity"><option value=""${sub ? '' : ' selected'}>(any activity)</option>${L.map(s => `<option value="${s.id}"${s.id === sub ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}<option value="+">＋ new activity…</option></select>`;
@@ -1702,7 +1817,7 @@ function tPart(t, x, i) {
   if (tNew === 'b:' + i) h += tNewRow(x.k);
   if (unl) h += `<div class="chips" style="margin-top:4px">${x.work ? '' : `<button type="button" class="chip" data-tnorm="${i}">Make it a normal block</button>`}<button type="button" class="chip redc" data-tdelq="${i}">Delete…</button><button type="button" class="chip" data-tunl="${i}">🔒 Lock again</button></div>`;
   if (tDel === i) h += `<div class="tdelq"><b class="red">${tAskText(x)}</b><button type="button" class="btn small redb" data-tdelok="${i}">Delete</button><button type="button" class="btn small green" data-tdelno="1">Keep</button></div>`;
-  return h + `</div><button type="button" class="lkb${unl ? '' : ' on'}" data-tunl="${i}" title="${unl ? 'unlocked: lock it again' : 'locked: tap to unlock (needed to delete it)'}" aria-label="${unl ? 'lock again' : 'unlock'}">${unl ? '🔓' : '🔒'}</button></div>`;
+  return h + `</div><button type="button" class="lkb${unl ? '' : ' on'}" data-tunl="${i}" title="${unl ? 'unlocked: lock it again' : 'locked: tap to unlock (needed to delete it)'}" aria-label="${unl ? 'lock again' : 'unlock'}">${LOCKI(!unl)}</button></div>`;
 }
 function tBlock(x, i) {
   return `<div class="tpart nb">${art(x.k, 'xs')}<div class="tpm"><div class="tpr">${tTileSel(x.k, `data-tk="${i}"`)}${tSubSel(x.k, x.sub, `data-tsub="${i}"`)}</div>
@@ -1761,37 +1876,23 @@ function chainCard(c) {
   });
   return h + `<button type="button" class="chip" data-chstep="${c.id}" style="border-style:dashed;margin-top:4px">＋ step</button></div>`;
 }
-function chPut(rec, undoMsg) {   // save one chain right away (rec = null + id: delete); undoMsg = toast with Undo
-  const prev = CH.map(cp);
+function chPut(rec, msg) {   // save one chain right away (rec.deleted: delete); msg = plain toast
   writing = true;
   try { if (rec.deleted) TBData.remove('chain', rec.id); else TBData.put('chain', { id: rec.id, name: String(rec.name || 'Chain').slice(0, 30), order: rec.order != null ? rec.order : 0, steps: (rec.steps || []).map(PL.chNorm) }); }
   finally { writing = false; }
   loadEngineData(); render();
-  if (undoMsg) { chUndo = prev; toastUndo(undoMsg, 'chundo'); }
+  if (msg) toast(msg);
 }
-function chUndoNow() {
-  const prev = chUndo; chUndo = null; if (!prev) return;
-  writing = true;
-  try { const ids = new Set(prev.map(c => c.id)); CH.forEach(c => { if (!ids.has(c.id)) TBData.remove('chain', c.id); }); prev.forEach(c => { const o = cp(c); delete o.u; TBData.put('chain', o); }); }
-  finally { writing = false; }
-  loadEngineData(); render(); toast('Chains are back as they were.');
-}
-// take a template block out; day records of this day type that point at part indexes (`at`, `skip`) follow (saved with Plan done)
+// take a template block out; day records of this day type that point at part indexes (`at`, `skip`) follow (saved with Accept changes)
 function tDropBlock(i) {
   const t = TPLS[selTpl]; if (!t || !t.blocks[i]) return;
-  tUndo = { tpls: cp(TPLS), nd: ndSnap() };
   const x = t.blocks.splice(i, 1)[0];
   savedDays.filter(r => !nd[r.id]).concat(Object.values(nd)).forEach(r => {
     if (!r || PL.typeIdFor(r.id, r, TPLS) !== selTpl) return;
     const y = PL.dropPartIndex(r, i); if (y) nd[r.id] = Object.assign(normDay(y), r._cal ? { _cal: true } : {});
   });
   tDel = tUnl = tNew = null; render();
-  toastUndo(`${x.work ? 'Work' : (TITLE[x.k] || x.k) + (x.d ? ' · ' + x.d : '')} taken out of ${t.name} (not saved yet).`, 'tundo');
-}
-function tUndoNow() {
-  const u = tUndo; tUndo = null; if (!u) return;
-  draft.tpls = u.tpls; bindDraft(); nd = JSON.parse(u.nd); if (!TPLS[selTpl]) selTpl = tplIds()[0];
-  render(); toast('Back as it was (not saved yet).');
+  toast(`${x.work ? 'Work' : (TITLE[x.k] || x.k) + (x.d ? ' · ' + x.d : '')} taken out of ${t.name}.`);
 }
 function tSetSub(key, s) {   // key 'b:<i>' or 'c:<chainId>|<step>' · s = subcategory record or null
   if (key.startsWith('b:')) { const x = TPLS[selTpl].blocks[+key.slice(2)]; if (!x) return; x.sub = s ? s.id : null; x.d = s ? s.name : null; render(); return; }
@@ -1801,20 +1902,18 @@ function tSetSub(key, s) {   // key 'b:<i>' or 'c:<chainId>|<step>' · s = subca
 function tplClick(ev) {
   const q = s => ev.target.closest(s); let e;
   const t = TPLS[selTpl];
-  if ((e = q('[data-tundo]'))) { $('toast').hidden = true; tUndoNow(); return true; }
-  if ((e = q('[data-chundo]'))) { $('toast').hidden = true; chUndoNow(); return true; }
   if ((e = q('[data-tsel]'))) { selTpl = e.dataset.tsel; tDel = tUnl = tNew = null; render(); return true; }
   if ((e = q('[data-tnewtype]'))) {
     const id = 'type_' + TBData.uid(), n = tplIds().length;
     TPLS[id] = { id, kind: 'base', name: 'My day', color: PALETTE[n % PALETTE.length], icon: 'a04', wake: 480, bed: 1380,
       blocks: [{ k: 'a06', d: 'Dinner', sub: subOf('a06', 'Dinner'), dur: 45, pin: null, lock: { from: 1140, to: 1260 } }] };
-    selTpl = id; tDel = tUnl = tNew = null; render(); toast('New day type (not saved yet). Name it, pick a picture and a colour.'); return true;
+    selTpl = id; tDel = tUnl = tNew = null; render(); toast('New day type. Name it, pick a picture and a colour.'); return true;
   }
   if ((e = q('[data-tdeltype]'))) {
     if (!t || TPL_ORDER.includes(selTpl)) return true;
-    tUndo = { tpls: cp(TPLS), nd: ndSnap() }; const nm = t.name;
+    const nm = t.name;
     delete TPLS[selTpl]; selTpl = tplIds()[0]; tDel = tUnl = tNew = null; render();
-    toastUndo(`${nm} deleted (not saved yet). Its dates go back to their default type.`, 'tundo'); return true;
+    toast(`${nm} deleted. Its dates go back to their default type.`); return true;
   }
   if (!t) return false;
   if ((e = q('[data-ticon]'))) { t.icon = e.dataset.ticon; render(); return true; }
@@ -1825,13 +1924,13 @@ function tplClick(ev) {
     tDel = tUnl = null; render(); return true;
   }
   if ((e = q('[data-tunl]'))) { const i = +e.dataset.tunl; tUnl = tUnl === i ? null : i; tDel = null; render(); return true; }
-  if ((e = q('[data-tnorm]'))) { const x = t.blocks[+e.dataset.tnorm]; if (x && !x.work) { delete x.lock; delete x.glue; } tUnl = null; render(); toast('Now a normal block: length only (not saved yet).'); return true; }
+  if ((e = q('[data-tnorm]'))) { const x = t.blocks[+e.dataset.tnorm]; if (x && !x.work) { delete x.lock; delete x.glue; } tUnl = null; render(); toast('Now a normal block: length only.'); return true; }
   if ((e = q('[data-tlock]'))) { const x = t.blocks[+e.dataset.tlock]; if (x) x.lock = {}; render(); toast('Locked: at least this long. Give it a range if it belongs to a time of day.'); return true; }
   if ((e = q('[data-tdelq]'))) { tDel = +e.dataset.tdelq; render(); return true; }
   if ((e = q('[data-tdelno]'))) { tDel = null; tUnl = null; render(); return true; }
   if ((e = q('[data-tdelok]'))) { tDropBlock(+e.dataset.tdelok); return true; }
   if ((e = q('[data-tbdel]'))) { tDropBlock(+e.dataset.tbdel); return true; }
-  if ((e = q('[data-tpaint]'))) { tab = 'month'; cPanel = null; cPaintSnap = ndSnap(); cPaint = e.dataset.tpaint; render(); window.scrollTo(0, 0); return true; }
+  if ((e = q('[data-tpaint]'))) { tab = 'month'; cPanel = null; cPaint = e.dataset.tpaint; render(); window.scrollTo(0, 0); return true; }
   if ((e = q('[data-tgoset]'))) { leaveTo('settings'); return true; }
   if ((e = q('[data-tnewx]'))) { tNew = null; render(); return true; }
   if ((e = q('[data-tnewok]'))) {
@@ -1865,8 +1964,7 @@ function tplClick(ev) {
 document.addEventListener('click', ev => {
   const q = s => ev.target.closest && ev.target.closest(s);
   let done = false;
-  if (q('[data-cundodel]')) { $('toast').hidden = true; calUndoDelete(); done = true; }   // any tab (Days uses calDelete too)
-  else if (tab === 'month') done = calClick(ev);
+  if (tab === 'month') done = calClick(ev);
   else if (tab === 'templates') done = tplClick(ev);
   if (done) ev.stopImmediatePropagation();
 });
@@ -1926,9 +2024,106 @@ document.addEventListener('focusout', ev => {
   }
 });
 
+// ---------- 04t (02r A8): one Undo / Undo all / Accept changes bar per page (abar.js) ----------
+// Every change shows at once. A change = what it changed in a flat picture of the page's data (day-record fields, day types,
+// goals / weeks / came / activities / calendar dates / chains, the dashed Suggest marks); Undo puts back only those parts, so a
+// change on another page is never touched. Days / Calendar / Templates stay a draft until Accept changes; Goals save at once
+// and Accept changes accepts the week (02r rule 4). Add to calendar / delete a date reach Google at once; Undo takes it back.
+const REC_T = ['entry', 'goal', 'week', 'came', 'subcategory', 'calendar_date', 'chain'];
+const BAR_LBL = [   // data attribute → what the bar says
+  ['dup', 'Block moved up'], ['ddn', 'Block moved down'], ['dsug', 'Suggest for this day'], ['skipok', 'Part left out'], ['unskip', 'Part put back'],
+  ['gdel', 'Block taken out'], ['insk', 'Entry added'], ['afgoal', 'Goal time added'], ['glen', 'Block length'], ['glenf', 'Block length'], ['xlen', 'Block length'], ['xlenf', 'Block length'],
+  ['xsub', 'Activity'], ['pmv', 'Part start'], ['pauto', 'Part start'], ['chainpick', 'Chain placed'], ['chainrm', 'Chain removed'],
+  ['dwake', 'Wake up'], ['dbed', 'Bedtime'], ['dnwake', 'Wake up'], ['dset', 'Time'], ['dtype', 'Day type'], ['caldel', 'Calendar item removed'], ['cdel', 'Calendar item removed'], ['afadd', 'Added to calendar'], ['calk', 'Calendar date approved'],
+  ['gup', 'Category moved up'], ['gdn', 'Category moved down'], ['gsup', 'Activity moved up'], ['gsdn', 'Activity moved down'], ['gmoveto', 'Category moved'], ['gaddent', 'Category added'],
+  ['ggoal', 'Goal per week'], ['ggoalf', 'Goal per week'], ['gssl', 'Activity slider'], ['gmh', 'Buffer / Unplanned'], ['glock', 'Lock'], ['gsug', 'Suggest'],
+  ['gfkeep', 'New activity kept'], ['gfdrop', 'New activity dropped'], ['gckeep', 'Said yes'], ['gcdel', 'Item deleted'], ['gcok', 'New item'], ['gchange', 'Week opened again'],
+  ['gtype', 'Goal type'], ['gattach', 'Goal: calendar date'], ['gevery', 'Goal: every'], ['gunit', 'Goal: every'], ['gfx', 'Goal: fixed'], ['gat', 'Goal: time'], ['guntil', 'Goal: until'], ['guntild', 'Goal: until date'],
+  ['cdefault', 'Default days'], ['capply', 'Day changed'], ['copen', 'Day changed'],
+  ['tbdel', 'Part removed'], ['tdelok', 'Part removed'], ['tadd', 'Block added'], ['tnorm', 'Part'], ['tlock', 'Part'], ['tk', 'Part'], ['tsub', 'Part'], ['tnewok', 'Part'], ['tfrom', 'Part range'], ['tto', 'Part range'], ['tlen', 'Part length'],
+  ['tnewtype', 'Day type added'], ['tdeltype', 'Day type deleted'], ['ticon', 'Picture'], ['tcolor', 'Colour'], ['tclock', 'Wake up / bedtime'],
+  ['chnew', 'Chain added'], ['chdel', 'Chain removed'], ['chstep', 'Step added'], ['chrm', 'Step removed'], ['chpar', 'Step timing'], ['chname', 'Chain name'], ['chk', 'Step'], ['chsub', 'Step'], ['chlen', 'Step length']
+];
+const PAGE_W = { day: 'Days', goals: 'Goals', month: 'Calendar', templates: 'Templates' };
+const BARS = {};
+function barPic() {
+  const days = {};
+  new Set(savedDays.map(r => r.id).concat(Object.keys(nd))).forEach(d => {
+    const r = nd[d] || savedRec(d); if (!r) return;
+    const c = normDay(r); delete c.id; if (nd[d] && nd[d]._cal && !savedRec(d)) c._cal = true;
+    Object.keys(c).forEach(f => { days[d + '|' + f] = c[f]; });
+  });
+  const recs = {};
+  REC_T.forEach(t => TBData.list(t).forEach(r => { const o = cp(r); delete o.u; recs[t + '|' + r.id] = o; }));
+  return TBBar.flat({ nd: days, tpl: TPLS, rec: recs, x: { sug: sugNew, gsug: gSug, gdelta: gDelta } });
+}
+let BASE = null;
+function barRebase() { BASE = barPic(); }
+// after a user action: whatever changed since the last check is one change on the current page's bar
+function barCheck(target, label) {
+  if (!BASE || gSl || gMDrag || cPaintOn) return;
+  const post = barPic(), d = TBBar.diff(BASE, post); BASE = post;
+  if (!d) return;
+  let txt = label;
+  for (let el = target; !txt && el && el.dataset; el = el.parentElement) { const hit = BAR_LBL.find(([k]) => el.dataset[k] != null); if (hit) txt = hit[1]; else if (el.id === 'tplName') txt = 'Day type name'; }
+  BARS[tab].add(txt || PAGE_W[tab] + ' changed', () => barUndo(d));
+  paintBar();
+}
+// put back the parts one change changed (nd fields, day types, records, marks)
+function barUndo(d) {
+  const recPut = [], recDel = [], gids = [], resend = [];
+  Object.keys(d).forEach(path => {
+    const i = path.indexOf('/'), area = path.slice(0, i), key = path.slice(i + 1), v = d[path];
+    if (area === 'nd') { const [dt, f] = key.split('|'); const r = editRec(dt); if (v === undefined) delete r[f]; else r[f] = cp(v); }
+    else if (area === 'tpl') { if (v === undefined) delete TPLS[key]; else TPLS[key] = cp(v); }
+    else if (area === 'rec') { const [t, id] = key.split('|'); if (v === undefined) recDel.push([t, id]); else recPut.push([t, v]); }
+    else if (area === 'x') { if (key === 'sug') sugNew = cp(v || {}); else if (key === 'gsug') gSug = !!v; else if (key === 'gdelta') gDelta = cp(v || {}); }
+  });
+  writing = true;
+  try {
+    recDel.forEach(([t, id]) => { const r = TBData.get(t, id); if (t === 'calendar_date' && r && r.gid) gids.push(r.gid); TBData.remove(t, id); });
+    recPut.forEach(([t, v]) => { const o = cp(v); delete o.deleted; if (t === 'calendar_date' && !TBData.get(t, o.id) && o.gid) { delete o.gid; resend.push(o); } TBData.put(t, o); });
+  } finally { writing = false; }
+  // Add to calendar / delete a date reached Google at once: Undo takes it back there too (02r A8 rule 7)
+  if (gids.length && window.TBCal && TBCal.removeDates) TBCal.removeDates(gids).catch(e => toast('Undone here; Google Calendar: ' + TBCalLogic.errorText(e)));
+  if (resend.length && syncOn()) calSendDates(resend);
+  Object.keys(nd).forEach(dt => { if (same(normDay(nd[dt]), normDay(savedRec(dt) || { id: dt })) && !nd[dt]._cal) delete nd[dt]; });
+  if (!TPLS[selTpl]) selTpl = tplIds()[0];
+  loadStatic(); loadEngineData(); GOALS = TBData.list('goal');
+  openK = askK = insK = null; addF = null;
+}
+function barAccept() {
+  if (tab === 'goals') { gAccept(); return; }
+  const n = planDone([tab === 'day' ? 'days' : tab === 'month' ? 'cal' : 'tpl']);
+  if (tab === 'day') sugNew = {};
+  miniStamp('Accepted', n ? `${n} change${n > 1 ? 's' : ''} saved` : 'saved');
+}
+// a draft the list does not know (e.g. left from the last visit) still needs Accept changes
+function daysPending(scope) {
+  return Object.keys(nd).some(d => {
+    const sv = normDay(Object.assign(cp(savedRec(d) || {}), { id: d })), dr = normDay(nd[d]);
+    if (scope === 'cal') return dr.base !== sv.base || !!(nd[d]._cal && !savedRec(d));
+    return !same(Object.assign({}, dr, { base: sv.base }), sv);
+  });
+}
+const PEND = { day: () => daysPending('days'), month: () => daysPending('cal'), templates: () => changedTpls().length > 0, goals: null };
+Object.keys(PAGE_W).forEach(t => { BARS[t] = TBBar.create({ accept: barAccept, render: () => { barRebase(); render(); }, dirty: PEND[t] }); });
+function paintBar() {
+  const w = $('abar'); if (w) w.innerHTML = BARS[tab].html();
+  $('toast').style.bottom = BARS[tab].used ? '150px' : '';
+}
+TBBar.css();
+// the bar's buttons run first; every other click / typed value / drag is checked after the page handled it
+document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('.abar') && BARS[tab].click(ev.target)) ev.stopImmediatePropagation(); }, true);
+['click', 'change', 'focusout', 'pointerup'].forEach(type => window.addEventListener(type, ev => {
+  if (ev.target && ev.target.closest && ev.target.closest('.abar')) return;
+  const t = ev.target; setTimeout(() => barCheck(t), 0);
+}, true));
+
 // ---------- render + sheets ----------
 function render() {
   $('view').innerHTML = renderPlan();
+  $('toast').style.bottom = BARS[tab].used ? '150px' : '';
   saveDraft();
 }
 function miniStamp(t, sub) {
@@ -1952,29 +2147,23 @@ document.addEventListener('click', ev => {
   const q = s => ev.target.closest(s); let e;
   if ((e = q('[data-safe]'))) {
     const v = e.dataset.safe, go = afterSafe; afterSafe = null; $('sheet').hidden = true;
-    if (v === 'review') { const ch = changedDays(); tab = ch.length ? 'day' : 'templates'; if (ch.length) cur = ch[0]; render(); window.scrollTo(0, 0); toast('Here are your unsaved changes. When it looks right, press Plan done at the end of the page.'); return; }
-    if (v === 'save') { const n = planDone(); miniStamp('Plan saved', n ? `${n} day${n > 1 ? 's' : ''} saved` : 'templates saved'); }
-    if (v === 'revert') { revert(); toast('Reverted to the last saved plan.'); }
-    render(); if (go) go(); return;
+    if (v === 'review') { const ch = changedDays(); tab = ch.length ? 'day' : 'templates'; if (ch.length) cur = ch[0]; render(); window.scrollTo(0, 0); toast('Here are your unsaved changes. When it looks right, press Accept changes at the bottom.'); return; }
+    if (v === 'save') { const n = planDone(); ['day', 'month', 'templates'].forEach(t => BARS[t].markAccepted()); sugNew = {}; miniStamp('Plan saved', n ? `${n} change${n > 1 ? 's' : ''} saved` : 'saved'); }
+    if (v === 'revert') { revert(); ['day', 'month', 'templates'].forEach(t => BARS[t].reset()); toast('Reverted to the last saved plan.'); }
+    barRebase(); render(); if (go) go(); return;
   }
   if ((e = q('[data-gotap]'))) { leaveTo('tap'); return; }
-  if ((e = q('[data-tab]'))) { $('toast').hidden = true; tab = e.dataset.tab;   // 04r: an Undo toast only works on its own tab
-  openK = insK = askK = null; pv = null; addF = null; gAddSec = gNewAct = null; if (tab === 'month') { selDay = TODAY; cPanel = null; cPaint = null; } tDel = tUnl = tNew = null; render(); return; }   // 04m (row 9): Month opens on today
+  if ((e = q('[data-tab]'))) { $('toast').hidden = true; tab = e.dataset.tab;
+  openK = insK = askK = null; addF = null; gAddSec = null; if (tab === 'month') { selDay = TODAY; cPanel = null; cPaint = null; } tDel = tUnl = tNew = null; render(); return; }   // 04m (row 9): Month opens on today
   if ((e = q('[data-shift]'))) { cur = PL.addDays(cur, +e.dataset.shift); render(); return; }
   if ((e = q('[data-day]'))) { cur = e.dataset.day; render(); return; }
-  if ((e = q('[data-openday]')) || (e = q('[data-planday]'))) { const fromBar = !!e.closest('.draftbar'); cur = e.dataset.openday || e.dataset.planday; tab = 'day'; render(); if (fromBar) window.scrollTo(0, 0); return; }   // the bar sits at the page end: show that day from the top
+  if ((e = q('[data-openday]')) || (e = q('[data-planday]'))) { cur = e.dataset.openday || e.dataset.planday; tab = 'day'; render(); return; }
   if ((e = q('[data-tomonth]'))) { selDay = e.dataset.tomonth; tab = 'month'; render(); return; }
   // month
   if ((e = q('[data-calnow]'))) { calNow(e); return; }
   if ((e = q('[data-calk]'))) { calSetK(e.dataset.calid, e.dataset.calk); render(); toast('Calendar date approved.'); return; }
-  if ((e = q('[data-plandone]'))) { const n = planDone(); render(); miniStamp('Plan saved', n ? `${n} day${n > 1 ? 's' : ''} saved` : 'templates saved'); return; }
-  if ((e = q('[data-undodone]'))) { if (undoLastDone()) { render(); toast('Last Plan done undone.'); } return; }
-  if ((e = q('[data-undoall]'))) { revert(); render(); toast('All changes since the last Plan done are undone.'); return; }
-  if ((e = q('[data-resetdef]'))) {   // 04q2: this week's days back to their day type (day type itself kept)
-    PL.weekOf(cur).forEach(d => { const b = typeOf(d); nd[d] = { id: d, base: b }; });
-    pv = null; render(); toast('This week is back to its day types. Not saved yet: press Plan done, or Undo changes.'); return; }
   if ((e = q('[data-ready]'))) {
-    const d = cur; flow = null; planDone([d]); render(); sheetReady(d);
+    const d = cur; flow = null; planDone(['days', 'cal'], [d]); BARS.day.markAccepted(); BARS.month.markAccepted(); delete sugNew[d]; barRebase(); render(); sheetReady(d);
     if (d === TMRW()) toast('Tomorrow is planned. Sleep well.'); return;
   }
   if ((e = q('[data-closesheet]'))) { $('sheet').hidden = true; if (e.dataset.closesheet === 'tap') TBDefaults.go('tap'); return; }
@@ -2001,23 +2190,23 @@ function applyHash() {   // #today / #tomorrow = plan-ahead flow (day type + Pla
   selDay = cur; return true;
 }
 TBDefaults.ensure(TBData);
-reloadAll(); readUndo();
+reloadAll();
 cur = TODAY; tab = 'day'; flow = null; selTpl = tplIds()[0] || 'work'; selDay = TODAY;
 document.documentElement.style.setProperty('--tint', 'transparent');
 applyHash();
 const resumed = restoreDraft();
-render();
+render(); barRebase();
 if (resumed) sheetSafety('resume', null);
 window.addEventListener('hashchange', () => { if (applyHash()) render(); });
 setInterval(() => { const t = TBDefaults.dayKey(); if (t !== TODAY) { TODAY = t; render(); } }, 60000);
 // sync or another screen changed records: refresh what was saved; keep the draft if there is one
 TBData.onChange(where => {
   if (writing || where !== 'records') { if (where === 'entries' && (tab === 'month' || tab === 'goals') && !gSl && !gMDrag && !cPaintOn) render(); return; }
-  if (!isDirty()) { reloadAll(); readUndo(); render(); return; }
-  loadStatic(); readUndo(); loadEngineData();
+  if (!isDirty()) { reloadAll(); render(); barRebase(); return; }
+  loadStatic(); loadEngineData();
   base.tpls = tplsFromRecords();
   calRefresh();   // 05b: new calendar dates
-  render();
+  render(); barRebase();   // a change from another screen / device is not a change of this page
 });
 // for the app frame (04h): ask before leaving with unsaved changes
 window.TBPlans = { isDirty, askLeave(cb) { if (isDirty()) sheetSafety('leave', cb); else cb(); } };

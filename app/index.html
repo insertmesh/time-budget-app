@@ -182,7 +182,7 @@ const pathOf = u => decodeURIComponent(new URL(u, location.href).pathname);
 function keyOf(href) {         // which screen is this URL? (mockup links point to ../02g_tap/tap.html for the tap screen)
   const path = pathOf(href), hash = new URL(href, location.href).hash;
   if (path.endsWith('/02g_tap/tap.html') || path.endsWith('/app/timer.html') || path.endsWith('/app/index.html')) return 'tap';
-  if (path.endsWith('/02b_categories/categories.html') || path.endsWith('/app/screens/categories.html')) return /cat=|goals/.test(hash) ? 'goals' : 'categories';
+  if (path.endsWith('/02b_categories/categories.html') || path.endsWith('/app/screens/categories.html')) return /goals/.test(hash) ? 'goals' : 'categories';   // 04t: #cat= opens that category here
   for (const k in PAGE) if (PAGE[k] && path === pathOf(PAGE[k])) return k;
   for (const k in MOCK) if (path.endsWith(MOCK[k])) return k;     // a link to a design mockup whose real screen exists (04h)
   return null;

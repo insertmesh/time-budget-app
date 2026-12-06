@@ -10,7 +10,6 @@
      importPlan(existing, events, win, opts) → { put: [calendar_date], remove: [id], skipped: n } = what to change in TBData
      planItems(date, segs, blocks, titleOf) → Plans' laid-out day → [{ title, date, start, end }] to send to the calendar
      eventBody(item, tz)               → a Google event body for one item (on the app's own "Time Budget plans" calendar)
-     undoPlan(undoRec, pushRecs)       → what "Undo last Plan done" must delete / re-create in the calendar
 
    Times: app day = 'YYYY-MM-DD' running from daystart (default 04:00) to the next daystart. start = minutes since that
    date's midnight (after midnight > 1440), like Plans (Decision: "fixed" blocks keep their time). */
@@ -128,26 +127,13 @@
       summary: item.title,
       start: { dateTime: stamp(item.date, item.start) },
       end: { dateTime: stamp(item.date, item.end) },
-      description: 'Planned in Time Budget (Plan done).',
+      description: 'Planned in Time Budget.',
       transparency: 'transparent',                    // plans don't make you "busy" for other people
       reminders: { useDefault: false },               // no phone ping for every planned block
       extendedProperties: { private: { tb: '1', tbDay: item.date } }
     };
     if (tz) { b.start.timeZone = tz; b.end.timeZone = tz; }
     return b;
-  }
-
-  /* cal_undo record = { id:'last', at, days: { date: { made: [eventId], before: [item] } } }.
-     Returns { del: [eventId], add: [{ date, items }] }: delete what the last Plan done sent, send back what was there before. */
-  function undoPlan(undoRec) {
-    const del = [], add = [];
-    if (!undoRec || !undoRec.days) return { del, add };
-    Object.keys(undoRec.days).sort().forEach(date => {
-      const u = undoRec.days[date] || {};
-      (u.made || []).forEach(id => del.push(id));
-      if ((u.before || []).length) add.push({ date, items: u.before });
-    });
-    return { del, add };
   }
 
   /* Short texts shared by Plans and Settings. */
@@ -175,7 +161,7 @@
     return 'Last import: ' + (isoOf(d) === isoOf(n) ? 'today ' + hhmm : isoOf(d) + ' ' + hhmm);
   }
 
-  const api = { resultText, errorText, statusText, SOURCE, ID_PREFIX, DEFAULT_K, MAX_MIN, window: window_, isDue, eventToDate, guessK, importPlan, planItems, eventBody, stamp, undoPlan, addDays, endOfMonth, dayStartDate };
+  const api = { resultText, errorText, statusText, SOURCE, ID_PREFIX, DEFAULT_K, MAX_MIN, window: window_, isDue, eventToDate, guessK, importPlan, planItems, eventBody, stamp, addDays, endOfMonth, dayStartDate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBCalLogic = api;
 })(typeof self !== 'undefined' ? self : this);

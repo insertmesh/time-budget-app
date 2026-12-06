@@ -29,7 +29,7 @@
 .tbsl .savebtn { width:100%; margin-top:10px; border:0; border-radius:14px; padding:12px; font:800 16px "Figtree",sans-serif; color:#fff; background:#2F7A4F; box-shadow:0 3px 0 #1F5A38; cursor:pointer; }`;
   const pad = n => String(n).padStart(2, '0');
   const clk = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-  const dur = ms => { const m = Math.round(ms / MIN), h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + pad(r) : '') : r + ' min'; };
+  const dur = ms => { const m = Math.round(ms / MIN), h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + pad(r) + ' min' : '') : r + ' min'; };   // 04s (C4)
 
   function mount(el, state, o) {
     if (!document.getElementById('tbsl-css')) { const s = document.createElement('style'); s.id = 'tbsl-css'; s.textContent = CSS; document.head.appendChild(s); }
@@ -41,12 +41,21 @@
     const snap = t => { const d = new Date(t); d.setSeconds(0, 0); d.setMinutes(Math.round(d.getMinutes() / 5) * 5); return d.getTime(); };
     el.classList.add('tbsl');
 
+    // Samuel 2026-12-06: the specific activity of a row (e.g. Work → Emails), not only its tile. Only when the caller passes o.details.
+    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    function detailSel(p, i) {
+      const list = o.details ? (o.details(p.key) || []) : [];
+      if (!list.length) return '';
+      const opts = list.slice(); if (p.detail && !opts.includes(p.detail)) opts.unshift(p.detail);
+      return `<div class="when" style="margin-top:0"><select data-sdetail="${i}" aria-label="Specific activity ${i + 1}"><option value="">(no specific activity)</option>${opts.map(x => `<option value="${esc(x)}"${x === p.detail ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
+    }
     function build() {
       const big = end - start > 12 * 3600000;
       const nudge = (i, m, txt) => `<button type="button" class="sbtn" data-nudge="${i}:${m}">${txt}</button>`;
       el.innerHTML = `<div class="sl">${P.map((p, i) => `<div class="part" data-part="${i}"></div>`).join('')}${P.slice(1).map((p, i) => `<button type="button" class="handle" data-h="${i + 1}" role="slider" aria-label="Start of activity ${i + 2}"><em></em></button>`).join('')}</div>
         <div class="slends"><span>${stamp(start)}</span><span data-end></span></div>
         <div style="margin-top:10px">${P.map((p, i) => `<div class="srow"><i data-sw="${i}"></i><select data-stile="${i}" aria-label="Activity ${i + 1}">${ORDER.map(k => `<option value="${k}"${k === p.key ? ' selected' : ''}>${titles[k]}</option>`).join('')}</select><span class="dv" data-sdur="${i}"></span>
+          ${detailSel(p, i)}
           <div class="when"><span data-swhen="${i}"></span>${i ? (big ? nudge(i, -60, 'start −1 h') + nudge(i, 60, '+1 h') : '') + nudge(i, -5, 'start −5') + nudge(i, 5, '+5') : ''}${P.length > 1 ? `<button type="button" class="sbtn quiet" data-sdel="${i}">remove</button>` : ''}</div></div>`).join('')}</div>
         <button type="button" class="addbtn" data-sadd>＋ add another activity</button>
         <div class="small muted" data-snote style="margin-top:6px"></div>
@@ -104,9 +113,14 @@
     };
     el.oninput = el.onchange = ev => {
       const t = ev.target;
+      if (t.dataset.sdetail != null) {
+        const p = P[+t.dataset.sdetail];
+        if ((p.detail || '') !== t.value) { if (t.value) p.detail = t.value; else delete p.detail; if (p.tap) p.changed = true; }
+        return;
+      }
       if (t.dataset.stile == null) return;
       const p = P[+t.dataset.stile];
-      if (p.key !== t.value) { p.key = t.value; delete p.detail; if (p.tap) p.changed = true; }
+      if (p.key !== t.value) { p.key = t.value; delete p.detail; if (p.tap) p.changed = true; build(); return; }
       update();
     };
     let drag = 0;
