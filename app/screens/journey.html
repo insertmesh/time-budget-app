@@ -391,7 +391,6 @@ var toastT;
 function toast(msg) {   // 04t (02r A8): plain information, no Undo inside (Undo is the bar)
   var old = document.querySelector('.toast'); if (old) old.remove();
   var t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
-  if (BAR.used) t.style.bottom = '150px';
   document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(function () { t.remove(); }, 4000);
 }
 // the one Undo / Accept bar: "Put it into my plan" is saved at once, so Accept only marks it accepted

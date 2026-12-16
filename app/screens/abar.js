@@ -10,6 +10,7 @@
      bar.add(text, undo)   one change: text = what the bar says ("Block moved up"), undo() puts it back
      bar.html()            the bar ('' until the page has used it; then it keeps its place)
      bar.click(target)     handles a click inside the bar → true when it was one
+   Place: at the end of the page content (04w, Samuel S25), not sticky.
    Rules: Undo = one step back (also after Accept: it then makes Accept tappable again) · Undo all = back to before the first
    change not accepted (only with 2+ waiting) · Accept changes = keep all, then light grey until the next change. */
 (function (root) {
@@ -75,7 +76,7 @@
   }
 
   // the bar's look (same as the 02r mockup); pages add it once with TBBar.css()
-  const CSS = `.abarwrap{position:sticky;bottom:10px;z-index:12}
+  const CSS = `.abarwrap{margin-top:14px}   /* 04w (S24/S25): sits at the bottom of the page content, no longer floating over it */
 .abar{margin-top:10px;background:var(--ink,#1D2927);color:var(--surface,#fff);border-radius:14px;padding:8px 10px;box-shadow:0 6px 18px rgba(0,0,0,.28);font-size:13px}
 .abar .cnt{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;font-weight:700;font-size:13px;padding:2px 0;min-width:0;cursor:pointer}
 .abar .cnt small{display:block;font-weight:500;opacity:.8;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

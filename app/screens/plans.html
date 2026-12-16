@@ -128,7 +128,6 @@ h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
 .budget .big { font: 800 26px/1.1 var(--font-ui); }
 .budget .big.zero { color: var(--good); } .budget .big.left { color: var(--under); } .budget .big.over { color: var(--warn); }
 .budget .cap { font-weight: 600; }
-.daytype { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; font-size: 13px; flex-wrap: wrap; }
 .pill { font-size: 12px; font-weight: 700; padding: 1px 9px; border-radius: 999px; color: #fff; }
 .bar { display: flex; height: 16px; border-radius: 6px; overflow: hidden; margin: 8px 0 2px; background: var(--line); }
 .bar span { height: 100%; }
@@ -285,7 +284,7 @@ body { padding: 0; }
 .daychips button .fr.over { color: var(--warn); }
 .daychips button .ty { display: block; height: 3px; margin: 2px 6px 0; border-radius: 2px; }
 .budget .sumrow2 { display: flex; align-items: center; gap: 6px; min-height: 28px; white-space: nowrap; }
-.budget .sumrow2 .big { font-size: 20px; } .budget .sumrow2 .cap { flex: 1; font-size: 13px; }
+.budget .sumrow2 .big { font-size: 20px; } .budget .sumrow2 .cap { font-size: 13px; } .budget .sumrow2 .pill { margin-left: auto; }   /* 04w (S27) */
 .sugb { display: inline-flex; gap: 4px; }
 .btn.small { padding: 3px 10px; font-size: 13px; }
 .btn.good { background: var(--good); color: var(--surface); border-color: var(--good); }
@@ -914,16 +913,13 @@ function renderDay() {
     const fr = s.over ? `<span class="fr over" title="${fmtD(s.over)} past bedtime">+${SET.numbers ? fmtS(s.over) : ''}</span>` : s.left >= 15 ? `<span class="fr" title="${fmtD(s.left)} left to plan">${SET.numbers ? fmtS(s.left) : 'open'}</span>` : '<span class="fr">full</span>';   // 04r: Settings "Show numbers" off → words only
     return `<button type="button" data-day="${d}" aria-pressed="${d === cur}" class="${d === TODAY ? 'today' : ''}${j >= 5 ? ' we' : ''}">${d === TODAY ? 'Today' : d === TMRW() ? 'Tmrw' : DAYN[j]}<small>${dnum(d)} ${MON[+d.slice(5, 7) - 1]}</small>${fr}<span class="ty" style="background:${tt.color || '#ccc'}"></span></button>`;
   }).join('')}<button type="button" class="wknav" data-shift="7" aria-label="next week">›</button></div>`;
-  // budget box: big number + Suggest (autofill off) + bar
+  // budget box (04w, S27): label + amount + day type name on one line (+ Suggest when auto-fill is off), then the coloured bar
   const big = !SET.numbers ? (st.over ? `<span class="big over">Past bedtime</span>` : st.left ? `<span class="big left">Time left</span><span class="cap">to plan</span>` : `<span class="big zero">Day is full</span>`)   // 04r: numbers off
-    : st.over ? `<span class="big over">+${fmtD(st.over)}</span><span class="cap">past bedtime</span>`
-    : st.left ? `<span class="big left">${fmtD(st.left)}</span><span class="cap">left to plan</span>` : `<span class="big zero">0 min</span><span class="cap">left to plan</span>`;
+    : st.over ? `<span class="cap">Past bedtime</span><span class="big over">+${fmtD(st.over)}</span>`
+    : `<span class="cap">Left to plan</span><span class="big ${st.left ? 'left' : 'zero'}">${st.left ? fmtD(st.left) : '0 min'}</span>`;
   const sug = SET.autofill || rec.fill ? '' : st.left >= 15 ? `<button type="button" class="btn small" data-dsug="go">Suggest</button>` : '';   // 04t: Accept / Undo of a Suggest = the bar
-  const evN = B.filter(b => b.src === 'cal').length;
-  stickyExtra = chips + `<div class="budget"><div class="sumrow2">${big}${sug ? `<span class="sugb">${sug}</span>` : ''}</div>
-    <div class="barline"><span title="wake up">☀ ${fmtT(f.wake)}</span>${dayBarN(B, f, st)}<span title="bedtime">☾ ${fmtT(f.bed)}</span></div>
-    <div class="daytype"><span class="pill" style="background:${t.color}">${esc(t.name)}</span><span class="muted">${evN ? `${evN} calendar date${evN > 1 ? 's' : ''} · ` : ''}${sugNew[cur] ? 'suggested, not accepted yet' : rec.fill ? 'filled from your goals (accepted)' : SET.autofill ? 'goal time comes from your goals' : 'auto-fill is off'}</span>
-    <button type="button" class="textlink" style="font-size:13px;padding:0" data-tomonth="${cur}">change day type</button></div></div>`;
+  stickyExtra = chips + `<div class="budget"><div class="sumrow2">${big}<span class="pill" style="background:${t.color}">${esc(t.name)}</span>${sug ? `<span class="sugb">${sug}</span>` : ''}</div>
+    <div class="barline"><span title="wake up">☀ ${fmtT(f.wake)}</span>${dayBarN(B, f, st)}<span title="bedtime">☾ ${fmtT(f.bed)}</span></div></div>`;
   h += nightBox('last', cur, f);
   h += `<div class="edge"><span class="ico" aria-hidden="true">☀</span><span class="txt"><b>Wake up</b><span class="small muted">from ${esc(t.name)}${rec.wake != null ? ' · moved for this day' : ''}</span></span>
     <span class="stepper"><button type="button" data-dwake="-5" aria-label="5 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="5" data-dset="wake" data-t24 value="${fmtT(f.wake)}" aria-label="Wake-up time, type it"><button type="button" data-dwake="5" aria-label="5 min later">+</button></span></div>`;
@@ -937,7 +933,6 @@ function renderDay() {
   if (sk.length) h += `<div class="small muted" style="margin:8px 4px">Left out ${dayW()}: ${sk.map(i => `<b>${btitle(tb[i])}</b> <button type="button" class="textlink" style="font-size:13px;padding:0 4px" data-unskip="${i}">put back</button>`).join(' · ')}</div>`;
   h += nightBox('tonight', cur, f);
   h += `<p class="small muted" style="margin:8px 4px 0">Week row: time left to plan per day (+ = past bedtime), line = day type colour. ● regular (Needs) · ○ optional (Wants) · 📌 fixed = the time cannot move · 🔒 locked = the amount stays, you can still split or move it · ⛓ chain. ▲ ▼ (right side) change the order; the order stays yours. New entries: tap the dashed <b>Tap to add</b> inside unplanned time.</p>`;
-  if (cur === TODAY) h += `<div class="nextrow" style="justify-content:flex-start"><button type="button" class="textlink" data-gotap="1">see it in the Tap tab →</button></div>`;
   if (flow) h += `<div class="nextrow" style="margin-top:14px"><button type="button" class="btn primary" data-ready="1">Plan ready ✓</button></div>`;
   return h;
 }
@@ -1386,7 +1381,7 @@ function gTile(W, e, tapped, now) {
   h += `<div class="gbw"><div class="gb" title="solid = tapped · hatched = planned"><span class="f tl-${tl.cls}" style="width:${Math.min(100, st.tap / Math.max(1, st.target) * 100)}%"></span></div></div>`;
   h += `<span class="pl"><span class="tlt-${tl.cls}">●</span> ${esc(tl.word)}</span></div>`;
   if (!open) return h + '</div>';
-  const fx = W.fixedE[e.id] || 0, sk = (W.skipE || {})[e.id] || 0, goal = PE.goalOf(e), tp = tapped[e.id] || {};
+  const fx = W.fixedE[e.id] || 0, sk = (W.skipE || {})[e.id] || 0, goal = PE.goalShown(W, e), tp = tapped[e.id] || {};   // 04w (S28): same number as the header
   h += '<div class="gbody">';
   h += `<div class="catedit"><span class="lbl0">Goal per week</span><span class="stepper"><button type="button" data-ggoal="${e.id}" data-n="-1" aria-label="30 min less">−</button>${SET.numbers ? lenField(goal, `data-ggoalf="${e.id}" data-cur="${goal}"`, 'Goal per week') : ''}<button type="button" data-ggoal="${e.id}" data-n="1" aria-label="30 min more">+</button></span>`;
   // C7: ⋯ menu at the top, far from the sliders: move the category to another section (it cannot be taken out)
@@ -2274,7 +2269,6 @@ const PEND = { day: () => daysPending('days'), month: () => daysPending('cal'), 
 Object.keys(PAGE_W).forEach(t => { BARS[t] = TBBar.create({ accept: barAccept, render: () => { barRebase(); render(); }, dirty: PEND[t] }); });
 function paintBar() {
   const w = $('abar'); if (w) w.innerHTML = BARS[tab].html();
-  $('toast').style.bottom = BARS[tab].used ? '150px' : '';
 }
 TBBar.css();
 // the bar's buttons run first; every other click / typed value / drag is checked after the page handled it
@@ -2287,7 +2281,6 @@ document.addEventListener('click', ev => { if (ev.target.closest && ev.target.cl
 // ---------- render + sheets ----------
 function render() {
   $('view').innerHTML = renderPlan();
-  $('toast').style.bottom = BARS[tab].used ? '150px' : '';
   saveDraft();
 }
 function miniStamp(t, sub) {
@@ -2316,13 +2309,11 @@ document.addEventListener('click', ev => {
     if (v === 'revert') { revert(); ['day', 'month', 'templates'].forEach(t => BARS[t].reset()); toast('Reverted to the last saved plan.'); }
     barRebase(); render(); if (go) go(); return;
   }
-  if ((e = q('[data-gotap]'))) { leaveTo('tap'); return; }
   if ((e = q('[data-tab]'))) { $('toast').hidden = true; tab = e.dataset.tab;
   openK = insK = askK = null; addF = null; gAddSec = null; lsp = null; if (tab !== 'goals') Object.keys(gYes).forEach(gYesBack); if (tab === 'month') { selDay = TODAY; cPanel = null; cPaint = null; } tDel = tUnl = tNew = null; render(); return; }   // 04m (row 9): Month opens on today · 04u: an open yes check is put back when Goals is left
   if ((e = q('[data-shift]'))) { cur = PL.addDays(cur, +e.dataset.shift); render(); return; }
   if ((e = q('[data-day]'))) { cur = e.dataset.day; render(); return; }
   if ((e = q('[data-openday]')) || (e = q('[data-planday]'))) { cur = e.dataset.openday || e.dataset.planday; tab = 'day'; render(); return; }
-  if ((e = q('[data-tomonth]'))) { selDay = e.dataset.tomonth; tab = 'month'; render(); return; }
   // month
   if ((e = q('[data-calnow]'))) { calNow(e); return; }
   if ((e = q('[data-calk]'))) { calSetK(e.dataset.calid, e.dataset.calk); render(); toast('Calendar date approved.'); return; }

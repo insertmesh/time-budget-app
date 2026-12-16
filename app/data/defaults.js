@@ -43,7 +43,7 @@
   const EXTRA_SUBS = { a08: ['School run'] };
 
   // 04q1 baseline (02q v4/v5, Decision 2026-12-02): timed chains; par = "∥ same time" (its length comes out of the step above)
-  // c = the same tile under its old name: the old tap screen (missed.js chainStep) and Categories read it until 04q4 / 04q5
+  // c = the same tile under its old name: older readers (Categories, missed.js chainNext) still read it
   const st = (k, d, dur, par) => Object.assign({ k, c: k, sub: subId(k, d), d, dur }, par ? { par: true } : {});
   const CHAINS = [
     { id: 'chain_dinner', name: 'Dinner', order: 0, steps: [st('a06', 'Cooking', 30), st('a06', 'Dinner', 30), st('a05', 'Cleaning, dishes', 10)] },

@@ -203,7 +203,7 @@ function render() {
   $v.innerHTML = h;
   paintBar();
 }
-function paintBar() { $('abar').innerHTML = BAR.html(); $('toast').style.bottom = BAR.used ? '150px' : ''; }
+function paintBar() { $('abar').innerHTML = BAR.html(); }
 // self care parts (02b, kept as it was; not part of the 02r redesign)
 function selfCareCard(s) {
   const kids = s.kids || [];

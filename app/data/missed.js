@@ -168,11 +168,11 @@
       const at = due + o.grace;
       if (o.now < at) break;
       const seg = o.autopilot ? planAt(o.env, due + MIN) : null;
-      if (seg && seg.k && !(seg.k === r.tile && r.tile === 'sleep')) {
+      if (seg && seg.k && seg.k !== 'sleep') {                       // 04x (Samuel 2026-12-07): the autopilot never starts Sleep; at a planned Sleep it stops (unplanned time)
         const id = 'ap_' + r.id + '_' + due;
         r.end = Math.max(due, r.start); stamps[r.id] = at;
         const e = { id, tile: seg.k, detail: seg.d || null, start: r.end, end: null, tap: id, approved: false, src: 'auto', autoFrom: r.id, autoAt: at };
-        if (seg.k !== 'sleep') e.pmin = Math.max(1, Math.round((Math.max(seg.planTo, r.end + MIN) - r.end) / MIN));
+        e.pmin = Math.max(1, Math.round((Math.max(seg.planTo, r.end + MIN) - r.end) / MIN));
         data.entries.push(e); stamps[id] = at; last = e;
       } else last = makeUnplanned(data, r, due, at, stamps);
       if (first == null) first = at;
@@ -385,19 +385,6 @@
   // No plan for the rest of the day (the tiles open by themselves, chains on top).
   const noPlanLeft = (slots, t) => !(slots || []).some(s => s.to > t);
 
-  // A chain's next step (rule 4): the step after the LAST step that matches the running tile, else the first step.
-  // following = { id, step } of the chain being followed (it wins when its step is the running tile). Finished → null.
-  function chainStep(chain, cur, following) {
-    const steps = chain && Array.isArray(chain.steps) ? chain.steps : [];
-    if (!steps.length) return null;
-    let i = -1;
-    if (following && following.id === chain.id && steps[following.step] && steps[following.step].c === cur) i = following.step;
-    else for (let j = steps.length - 1; j >= 0; j--) if (steps[j].c === cur) { i = j; break; }
-    const n = i + 1;
-    if (n >= steps.length) return null;
-    return { k: steps[n].c, d: steps[n].d || null, step: n, of: steps.length, id: chain.id, name: chain.name };
-  }
-
   /* Rows for the Change slider: the tile before + the running tile, at most the last 4 h (rule 6).
      04v (02s): nothing running (a grey tile waits) = the last tile and the one before, up to where the last one ended.
      Works on tap groups (all entries of one tap). → { rows: [{key, from, tap, detail}], cut, end, ended } or null */
@@ -428,7 +415,7 @@
   const api = { NOPLAN_MS, AUTO_AWAKE_MS, CHANGE_MS, addDays, tapFirst, isUnplanned, isAutoMade, isAutopilot, running, joinSlots, planPmin, wakeAfter, timeline, planAt, awakeBetween,
     dueAt, markDeleted, makeUnplanned, lapseConfirm, autoBlock, catchUp, missedSpan, replaceSpan, planParts, chooseAsPlanned, chooseStill, chooseUnplanned,
     snapshot, sealSnapshot, undo, chainNext, nextSuggestion, longEntries, cutToUnplanned,
-    planEndOf, nextPlanned, noPlanLeft, chainStep, changeRows, rejoinTap };
+    planEndOf, nextPlanned, noPlanLeft, changeRows, rejoinTap };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBMissed = api;
 })(typeof self !== 'undefined' ? self : this);

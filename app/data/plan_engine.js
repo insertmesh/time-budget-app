@@ -317,6 +317,9 @@
     return { days, fr, F, C, G, left, over: Math.max(0, -left), buffer, unplanned: room - buffer, small, fixedE, preE, skipE, chainD, want, perDay, blocks, target, settings: set };
   }
   const floorOf = (week, eid) => (week && week.fixedE[eid]) || 0;
+  // 04w (S28): the goal Goals shows = never below this week's locked parts / calendar dates (same number as the header's target).
+  // The stored goal (Σ acts) can be lower, e.g. Work 36 h saved while Settings' work minimum makes 8 h × 5 = 40 h locked.
+  const goalShown = (week, e) => Math.max(goalOf(e), floorOf(week, e.id));
   // Rewards rule 8: nothing over, nothing unplanned, buffer ≤ 8 h
   const plannedWeek = week => !!week && week.over === 0 && week.unplanned === 0 && week.buffer <= (week.settings ? week.settings.plannedmax : SETTINGS.plannedmax);
   // a day as the tap screen needs it (old planFor shape): every planned block with its start in pin
@@ -395,7 +398,7 @@
      floor = floorOf(week, entryId) (fixed + locked time this week) */
   function setActivity(entries, eid, sub, v, opts) { const es = cp(entries || []), e = es.find(x => x.id === eid); if (!e) return { entries: es, goal: 0, toUnplanned: 0 }; const r = _setAct(e, sub, v, opts || {}); return { entries: es, goal: r.goal, toUnplanned: r.toUnplanned }; }
   function setGoal(entries, eid, v, opts) { const es = cp(entries || []), e = es.find(x => x.id === eid); if (!e) return { entries: es, change: 0 }; return { entries: es, change: _setGoal(e, v, opts || {}) }; }
-  function stepGoal(entries, eid, dir, opts) { const e = (entries || []).find(x => x.id === eid); return setGoal(entries, eid, (e ? goalOf(e) : 0) + (dir < 0 ? -GOAL_STEP : GOAL_STEP), opts); }
+  function stepGoal(entries, eid, dir, opts) { const e = (entries || []).find(x => x.id === eid); return setGoal(entries, eid, (e ? Math.max(goalOf(e), (opts && opts.floor) || 0) : 0) + (dir < 0 ? -GOAL_STEP : GOAL_STEP), opts); }   // 04w (S28): from the shown goal
 
   // ---------- progress (traffic light) ----------
   // now = { iso, min } (min = minutes since midnight)
@@ -487,7 +490,7 @@
     settingsOf, addDays, weekdayOf, mondayOf, weekOf,
     goalOf, actEnd, actWeekMin, weekEntries, ordered, owner, mainSub, entryProblems, tileList, missingSubs, typeName,
     isLocked, lockedUnits, placeParts, chainTimeline, chainHome, chainsByTile, defaultType, frameDay, layDay,
-    planWeek, floorOf, plannedWeek, dayBlocks,
+    planWeek, floorOf, goalShown, plannedWeek, dayBlocks,
     tappedByEntry, tapSum, setActivity, setGoal, stepGoal, plannedSoFar, status, suggest, overdueNeeds
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

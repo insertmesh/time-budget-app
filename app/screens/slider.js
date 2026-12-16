@@ -2,7 +2,10 @@
    TBSlider.mount(el, state, o)
      state = { parts: [{ key, from, tap?, detail?, src? }], end (ms) }   (kept by the caller, so a redraw keeps your changes)
              key = a tile id, 'sleep', 'stuck' (Stuck) or 'un' (Unplanned time)
-     o     = { titles: {key: name}, tints: {key: colour}, endLabel ('now' or a clock time), note(parts) → text, onSave(parts) }
+     o     = { titles: {key: name}, tints: {key: colour}, endLabel ('now' or a clock time), note(parts) → text, onSave(parts),
+               details(key) → [names], canAddDetail(key) → bool, addDetail(key, name) → saved name or null (04w, S18: "＋ add" own activity),
+               noSave (04x, 02t rule 10b: no Save button; the caller's own Accept button calls the returned save()) }
+     → { save() }: same as the Save button (onSave with the current rows)
    Steps of 5 minutes; ±1 h buttons when the span is longer than 12 h. */
 (function (root) {
   'use strict';
@@ -26,6 +29,8 @@
 .tbsl select { font:800 15px "Figtree",sans-serif; color:var(--ink); width:100%; min-width:0; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:7px 9px; min-height:40px; }
 .tbsl .addbtn { width:100%; margin-top:10px; border:2px dashed var(--line); background:none; color:var(--ink); border-radius:14px; padding:10px; font:800 14px "Figtree",sans-serif; cursor:pointer; }
 .tbsl .addbtn:disabled { opacity:.4; cursor:default; }
+.tbsl .saddrow { display:flex; gap:6px; width:100%; }
+.tbsl .saddrow input { flex:1; min-width:0; font:600 15px "Figtree",sans-serif; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:7px 9px; min-height:40px; }
 .tbsl .savebtn { width:100%; margin-top:10px; border:0; border-radius:14px; padding:12px; font:800 16px "Figtree",sans-serif; color:#fff; background:#2F7A4F; box-shadow:0 3px 0 #1F5A38; cursor:pointer; }`;
   const pad = n => String(n).padStart(2, '0');
   const clk = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -43,11 +48,22 @@
 
     // Samuel 2026-12-06: the specific activity of a row (e.g. Work → Emails), not only its tile. Only when the caller passes o.details.
     const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    let adding = null;   // 04w (S18): { i, text } while the name box of row i is open
+    const canAdd = k => !!(o.addDetail && o.canAddDetail && o.canAddDetail(k));
     function detailSel(p, i) {
-      const list = o.details ? (o.details(p.key) || []) : [];
-      if (!list.length) return '';
+      const list = o.details ? (o.details(p.key) || []) : [], plus = canAdd(p.key);
+      if (!list.length && !plus) return '';
+      if (adding && adding.i === i) return `<div class="when" style="margin-top:0"><span class="saddrow"><input data-saddname="${i}" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="New ${esc(titles[p.key])} activity" aria-label="Name of the new activity" value="${esc(adding.text)}"><button type="button" class="sbtn" data-saddok="${i}">Add</button><button type="button" class="sbtn quiet" data-saddno>cancel</button></span></div>`;
       const opts = list.slice(); if (p.detail && !opts.includes(p.detail)) opts.unshift(p.detail);
-      return `<div class="when" style="margin-top:0"><select data-sdetail="${i}" aria-label="Specific activity ${i + 1}"><option value="">(no specific activity)</option>${opts.map(x => `<option value="${esc(x)}"${x === p.detail ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
+      return `<div class="when" style="margin-top:0"><select data-sdetail="${i}" aria-label="Specific activity ${i + 1}"><option value="">(no specific activity)</option>${opts.map(x => `<option value="${esc(x)}"${x === p.detail ? ' selected' : ''}>${esc(x)}</option>`).join('')}${plus ? '<option value="__tb_add__">＋ add</option>' : ''}</select></div>`;
+    }
+    function addOk(i) {
+      const name = adding && adding.i === i ? adding.text.trim() : '';
+      if (!name) { const b = el.querySelector(`[data-saddname="${i}"]`); if (b) b.focus(); return; }
+      const saved = o.addDetail(P[i].key, name);
+      if (!saved) return;
+      P[i].detail = saved; if (P[i].tap) P[i].changed = true;
+      adding = null; build();
     }
     function build() {
       const big = end - start > 12 * 3600000;
@@ -59,7 +75,7 @@
           <div class="when"><span data-swhen="${i}"></span>${i ? (big ? nudge(i, -60, 'start −1 h') + nudge(i, 60, '+1 h') : '') + nudge(i, -5, 'start −5') + nudge(i, 5, '+5') : ''}${P.length > 1 ? `<button type="button" class="sbtn quiet" data-sdel="${i}">remove</button>` : ''}</div></div>`).join('')}</div>
         <button type="button" class="addbtn" data-sadd>＋ add another activity</button>
         <div class="small muted" data-snote style="margin-top:6px"></div>
-        <button type="button" class="savebtn" data-ssave>Save</button>`;
+        ${o.noSave ? '' : '<button type="button" class="savebtn" data-ssave>Save</button>'}`;
       update();
     }
     function update() {
@@ -94,11 +110,11 @@
       if (to(i) - P[i].from < 2 * SNAP) return;
       const mid = Math.max(P[i].from + SNAP, Math.min(to(i) - SNAP, snap((P[i].from + to(i)) / 2)));
       const used = new Set(P.map(p => p.key)), key = ORDER.slice(0, 8).find(k => !used.has(k)) || 'a05';
-      P.splice(i + 1, 0, { key, from: mid }); build();
+      P.splice(i + 1, 0, { key, from: mid }); adding = null; build();
     }
     function remove(i) {
       if (P.length < 2) return;
-      P.splice(i, 1);
+      P.splice(i, 1); adding = null;
       P[0].from = start;                                   // the span always begins at the same moment
       build();
     }
@@ -109,18 +125,22 @@
       if ((b = q('[data-nudge]'))) { const [i, m] = b.dataset.nudge.split(':').map(Number); moveCut(i, P[i].from + m * MIN); }
       else if ((b = q('[data-sdel]'))) remove(+b.dataset.sdel);
       else if (q('[data-sadd]')) add();
+      else if ((b = q('[data-saddok]'))) addOk(+b.dataset.saddok);
+      else if (q('[data-saddno]')) { adding = null; build(); }
       else if (q('[data-ssave]')) o.onSave(P.map(p => Object.assign({}, p)));
     };
     el.oninput = el.onchange = ev => {
       const t = ev.target;
+      if (t.dataset.saddname != null) { if (adding) adding.text = t.value; return; }
       if (t.dataset.sdetail != null) {
         const p = P[+t.dataset.sdetail];
+        if (t.value === '__tb_add__') { adding = { i: +t.dataset.sdetail, text: '' }; build(); const n = el.querySelector('[data-saddname]'); if (n) n.focus(); return; }
         if ((p.detail || '') !== t.value) { if (t.value) p.detail = t.value; else delete p.detail; if (p.tap) p.changed = true; }
         return;
       }
       if (t.dataset.stile == null) return;
       const p = P[+t.dataset.stile];
-      if (p.key !== t.value) { p.key = t.value; delete p.detail; if (p.tap) p.changed = true; build(); return; }
+      if (p.key !== t.value) { p.key = t.value; delete p.detail; if (adding && adding.i === +t.dataset.stile) adding = null; if (p.tap) p.changed = true; build(); return; }
       update();
     };
     let drag = 0;
@@ -135,10 +155,12 @@
     };
     el.onpointerup = el.onpointercancel = () => { drag = 0; };
     el.onkeydown = ev => {
+      if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.saddname != null) { ev.preventDefault(); addOk(+ev.target.dataset.saddname); return; }
       const h = ev.target.closest('[data-h]'); if (!h || !/^Arrow(Left|Right)$/.test(ev.key)) return;
       ev.preventDefault(); const i = +h.dataset.h; moveCut(i, P[i].from + (ev.key === 'ArrowLeft' ? -SNAP : SNAP));
     };
     build();
+    return { save() { o.onSave(P.map(p => Object.assign({}, p))); } };
   }
 
   // slider rows → parts for TBMissed.replaceSpan. A row keeps its old tap (and that tap's details) when its tile is unchanged.
