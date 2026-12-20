@@ -23,7 +23,7 @@ const CORE = [
   'app/icons/icon-192.png', 'app/icons/icon-512.png', 'app/icons/icon-maskable-512.png', 'app/icons/apple-touch-icon.png',
   ...APP_ASSETS.map(f => 'app/assets/' + f),
   // preview tabs (designs only) + the shared bar they load
-  'mockup/02a_plans/plans.html', 'mockup/02b_categories/categories.html', 'mockup/02c_overviews/overviews.html',
+  'mockup/02b_categories/categories.html', 'mockup/02c_overviews/overviews.html',
   'mockup/02d_rewards/rewards.html', 'mockup/02e_settings/settings.html', 'mockup/02f_content/content.html',
   'mockup/06_checkin/checkin.html', 'mockup/07_journey/journey.html', 'mockup/02q_plan_rethink/plans.html', 'mockup/02q_plan_rethink/tiles_02a.js',
   'mockup/_shared/nav.js', 'mockup/_shared/nav.css',
