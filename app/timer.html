@@ -694,7 +694,7 @@ function planMovesOn(t) {
   clearChange(); F.review = null;
   F.pending = { key, sub: nx ? nx.d : null, at: due, from: due, auto: false, touched: false, idx: planIdxFor(key), slot: null, chain: null, next: true, planEnd: due };
   if (need) F.pending.need = need.why;
-  rewardMsg = 'Plan moved on: ' + (nx ? TITLE[key] + ' is waiting' + (need ? ' (' + need.why + ')' : '') : 'nothing planned') + ' (automatic).';
+  rewardMsg = 'Plan moved on: ' + (nx ? TITLE[key] + ' is waiting' + '' : 'nothing planned') + ' (automatic).';
   return true;
 }
 
@@ -793,7 +793,8 @@ const op = () => ({ now: now(), newId: uid });
 //      accepted Change ("As planned" too) and ✕ on a running chain, Undo takes Pick's place (red) for the Undo time = Settings
 //      "Minimum time per tap" (Off = no Undo). The Sleep screen shows the same Undo at its bottom. kinds: tap · confirm · act ·
 //      change · chain (a step that started by itself) · chainstop (✕ on a running chain). Any later tap clears it (clearChange). ----
-const undoMs = () => MINTAP * 1000;
+// round 2 (F-053): Undo shows 10 s at most, a shorter Settings "Minimum time per tap" = shorter, 0 = no Undo
+const undoMs = () => Math.min(MINTAP * 1000, 10000);
 function remember(from, kind, extra) { return Object.assign({ kind, snap: M.snapshot(S, from), plan: S.plan.idx }, extra || {}); }
 function keepUndo(rec) {
   if (!(MINTAP > 0)) { S.flow.undo = null; return; }
@@ -1138,7 +1139,7 @@ function renderHero() {
     key = p.key; grey = true; clk = 'off';
     const none = p.key === 'stuck';
     name = none ? (p.sub ? label('stuck', p.sub) : 'Nothing planned') : label(p.key, p.sub);
-    lab = p.auto ? 'First on your day · tap to start' : none ? 'Nothing planned' : p.need ? 'Overdue · ' + p.need + ' · tap to start' : p.next ? 'Next on your plan · tap to start' : 'Tap the tile to start the clock';
+    lab = p.auto ? 'First on your day · tap to start' : none ? 'Nothing planned' : p.next ? 'Next on your plan · tap to start' : 'Tap the tile to start the clock';
     pend = barHtml();
     if (none) hint = 'Tap the ? only if you are stuck';
   }
@@ -1171,7 +1172,7 @@ function renderHero() {
     if (due != null && t >= due) pend = capHtml(held ? 'Waiting for sync · tap anywhere to sort missed time now' : 'Should have ended ' + hhmm(due) + ' · ? takes over at ' + hhmm(due + forgetMin() * 60000), true);
     else if (!pend && !tc && r.tile !== 'sleep') {                   // 04q5: what comes next (an overdue Need first, else the next planned block)
       const nx = upNext(t, r.tile, r);
-      if (nx) pend = `<div class="cap" id="cap"><button type="button" class="textlink${nx.need ? ' need' : ''}" data-upnext="${esc(nx.k)}" data-upd="${esc(nx.d || '')}">${esc(nx.need ? 'Overdue: ' + label(nx.k, nx.d) + ' · ' + nx.why : 'Next: ' + label(nx.k, nx.d) + ' · ' + hhmm(nx.at) + (nx.chain ? ' · ' + nx.chain : ''))}</button></div>`;
+      if (nx && !nx.need) pend = `<div class="cap" id="cap"><button type="button" class="textlink" data-upnext="${esc(nx.k)}" data-upd="${esc(nx.d || '')}">${esc('Next: ' + label(nx.k, nx.d) + ' · ' + hhmm(nx.at) + (nx.chain ? ' · ' + nx.chain : ''))}</button></div>`;   // round 2 (F-021): no "Overdue: …" line any more
     }
   }
   else { key = PLAN[S.plan.idx][0]; lab = 'First on your day'; name = label(PLAN[S.plan.idx][0], PLAN[S.plan.idx][1]); grey = true; clk = 'off'; }
@@ -1425,9 +1426,10 @@ function chainsHtml(sel) {
   if (one) return `<div class="chsec"><div class="chrow ${one.wait ? 'waits' : 'on'}"><div class="main"><b>${esc(one.name)}</b>${stepsHtml(one.steps, one.cur)}<div class="stat">${esc(one.wait ? 'waits for your tap on the tile' : one.stat)}</div></div><button type="button" class="xbtn" data-chainstop="1" aria-label="Cancel the chain">✕</button></div></div>`;
   if (!sel || sel === 'stuck' || sel === 'sleep') return '';
   const list = chainList().filter(c => chainHomeOf(c) === sel && chainSteps(c.id)).sort((a, b) => (a.order || 0) - (b.order || 0));
-  if (!list.length) return '';
+  // round 2 (F-015): the header is ALWAYS there (it vanished when the tile has no chain, i.e. on most tiles); a fold-out, closed by default
   return `<div class="chsec"><button type="button" class="chhead" data-chtog="1" aria-expanded="${chainsOpen}"><span>${chainsOpen ? '▾' : '▸'} Chains</span><span class="cnt">${list.length}</span></button>` +
-    (chainsOpen ? `<div class="chlist">${list.map(c => `<div class="chrow"><button type="button" class="main" data-chainstart="${esc(c.id)}"><b>${esc(c.name)}</b>${stepsHtml(chainSteps(c.id).steps, null)}</button></div>`).join('')}</div>` : '') + `</div>`;
+    (chainsOpen && !list.length ? `<div class="segs">No chain starts with ${esc(TITLE[sel] || sel)}.</div>` : '') +
+    (chainsOpen && list.length ? `<div class="chlist">${list.map(c => `<div class="chrow"><button type="button" class="main" data-chainstart="${esc(c.id)}"><b>${esc(c.name)}</b>${stepsHtml(chainSteps(c.id).steps, null)}</button></div>`).join('')}</div>` : '') + `</div>`;
 }
 // a chain tapped in the list: its first tile waits grey with its bar (rule 8); on a tile that already waits grey, it attaches to it
 function startChainTap(id, t) {
@@ -1472,7 +1474,7 @@ function renderPicker() {
   // 04x (02t rules 2, 10b): open Change = a green Accept (the slider has no Save); Change is greyed out while Undo shows;
   // Undo takes Pick's place for the Undo time, a thin line inside runs down.
   const chgOn = !!(ed && ed.mode === 'change');
-  const left = chgOn ? `<button class="bigbtn pickbtn" type="button" data-accept="1">Accept</button>`
+  const left = chgOn ? `<button class="bigbtn pickbtn on" type="button" data-accept="1" aria-pressed="true">Accept</button>`
     : change ? `<button class="bigbtn changebtn" type="button" data-chg="1" aria-expanded="false"${und ? ' disabled' : ''} title="times, tile or activity">Change</button>` : '';
   const right = und ? `<button class="bigbtn undobtn" type="button" data-undo="1">Undo<i class="undoline"></i></button>`
     : `<button class="bigbtn pickbtn${open ? ' on' : ''}" type="button" data-all="1" aria-expanded="${open}" aria-pressed="${open}">Pick</button>`;

@@ -296,7 +296,7 @@ function drawBar() {
   const run = S.run, id = run && BYNAME[run.name.split(' · ')[0].trim()];
   $('phone').classList.toggle('covered', S.covered);
   const p = $('pill');
-  p.hidden = !(S.tab !== 'tap' && run);
+  p.hidden = !(S.tab !== 'tap' && S.tab !== 'plans' && run);   // v0.10 r2 (F-025): no running-tile line on Plans, it eats planning space (the Tap tab is right below)
   if (!p.hidden) p.innerHTML = `${id ? art(id) : ''}<span>${run.name} · <b>${run.clock}</b></span><span class="go">Tap ›</span>`;
   const sig = [S.tab, id, themeNow()].join('|');
   if (sig === S.sig) return;

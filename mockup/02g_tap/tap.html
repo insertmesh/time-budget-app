@@ -630,7 +630,7 @@ function doAdj(m, byBar) {
   clearTimeout(mplan.timer);
   const t0 = mplan.at; mplan = null; mstep = null;
   adjusted = m === 'auto' ? ADJ_TXT : null;
-  if (m === 'manual') { location.href = '../02a_plans/plans.html'; return; }  // 02j: real link (was a toast)
+  if (m === 'manual') { location.href = '../02q_plan_rethink/plans.html'; return; }  // 02j: real link (was a toast)
   review = { kind: m };
   if (now) { log.push({ key: now.key, segs: now.segs.map(x => x.d), min: Math.max(1, Math.round((Date.now() - now.start) / 60000)) }); now = null; }
   // first tile of the day: grey until you tap it; if you touch nothing, it starts on its own (counted from when the plan question appeared)
@@ -855,7 +855,7 @@ document.addEventListener('click', ev => {
     return;
   }
   if ((b = q('[data-adj]'))) { doAdj(b.dataset.adj); return; }
-  if ((b = q('[data-review]'))) { location.href = '../02a_plans/plans.html'; return; }  // 02j: real link (was a toast)
+  if ((b = q('[data-review]'))) { location.href = '../02q_plan_rethink/plans.html'; return; }  // 02j: real link (was a toast)
   if ((b = q('[data-hero]')) && mstep === 'first') { mstep = null; adjusted = null; start(PLAN[0][0], PLAN[0][1], { confirm: true }); $('reward').textContent = 'Day started. Good morning!'; return; }
   if ((b = q('[data-asleep]'))) { const st = stuck; stuck = null; log.push({ key: 'sleep', segs: ['until ' + new Date().toTimeString().slice(0, 5)], auto: true }); planIdx = 0; renderHero(); renderDetail(); renderPicker(); $('reward').textContent = 'Sleep logged until now. Here is your first planned activity.'; return; }
   if ((b = q('[data-forgot]')) && stuck.morning) { const st = stuck; start(st.key, st.sub, { confirm: true }); $('reward').textContent = 'Day started. The untapped hours since 07:00 wait in the check-in.'; return; }
@@ -871,7 +871,7 @@ document.addEventListener('click', ev => {
   }
   if ((b = q('[data-hero]')) && bed && !bed.stayUp && bed.alt) { const a = bed.alt; clearTimeout(bed.timer); bed.stayUp = true; bed.alt = null; bed.reason = TITLE[a]; start(a, null, { confirm: true }); return; }
   if ((b = q('[data-hero]')) && bed && !bed.stayUp) { clearTimeout(bed.timer); start('sleep', null, { confirm: true }); nighty(false); return; }
-  if ((b = q('[data-tomorrow]'))) { location.href = '../02a_plans/plans.html'; return; }  // 02j: real link (was a toast)
+  if ((b = q('[data-tomorrow]'))) { location.href = '../02q_plan_rethink/plans.html'; return; }  // 02j: real link (was a toast)
   if ((b = q('[data-nighty]'))) { b.removeAttribute('data-nighty'); b.classList.add('closed'); b.innerHTML = '<div class="nt" style="font-size:18px;opacity:.6">App closed</div><div class="ns" style="opacity:.5">Sleep keeps counting.</div><div class="small" style="margin-top:18px;opacity:.4">(mockup: use \'Jump to next morning 11:00\' to open it again)</div>'; return; }
   if ((b = q('[data-hero]'))) {
     if (stuck) { start('stuck', stuck.pick || null, { confirm: true }); return; }

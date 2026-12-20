@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar 02v mockup (F-022)</title>
+<style>
+:root{--bg:#131A18;--surface:#1A2320;--ink:#E3EBE7;--muted:#9DABA5;--line:#2A3632;--accent:#8FC4B3;--accent-soft:#213430;--warn:#E3A38A;--wkend:#E29BC0;color-scheme:dark;
+--font:"Figtree",system-ui,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);padding:10px 12px 40px;max-width:420px;margin-inline:auto}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-size:18px;margin:4px 0 8px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.seg{display:flex;gap:4px;margin:6px 0}
+.seg button{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 2px;font-weight:700;font-size:13px}
+.seg button[aria-pressed=true]{background:var(--accent);color:#10201b;border-color:var(--accent)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.mh b{font-size:17px}
+.mh button{border:1px solid var(--line);background:var(--bg);border-radius:8px;width:34px;height:30px}
+/* FIXED widths: minmax(0,1fr) + fixed height + overflow hidden */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:8px}
+.cal .h{font-size:11px;color:var(--muted);text-align:center;font-weight:700}.cal .h.we{color:var(--wkend)}
+.cal .d{position:relative;min-width:0;width:100%;height:54px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:2px 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;line-height:1.05}
+.cal .d .dn{font-size:13px;font-weight:800}
+.cal .d .em{font-size:17px;line-height:1.1}
+.cal .d .nm{font-size:10px;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:clip;padding:0 1px}
+.cal .d.none{border-style:dashed;opacity:.8}
+.cal .d.today{box-shadow:0 0 0 2px var(--accent)}
+.cal .d.fade{opacity:.2}
+.cal .d.sel{outline:2px solid var(--ink);outline-offset:1px}
+.cal .d .bar{position:absolute;left:0;right:0;bottom:0;height:5px}
+.cal.va .d,.cal.vb .d,.cal.vc .d{}
+/* old bug */
+.cal.bug{grid-template-columns:repeat(7,1fr)}
+.cal.bug .d{width:auto;min-width:auto;overflow:visible}
+.cal.bug .d .nm{max-width:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 10px 3px 7px;font-size:13px;font-weight:600;max-width:100%;display:inline-flex;align-items:center;gap:6px}
+.chip .sw{width:12px;height:12px;border-radius:4px;flex:none}
+.chip .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--accent-soft)}
+.panel{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg)}
+.lab{display:inline-block;border-radius:999px;padding:1px 10px;font-weight:700;color:#10201b;max-width:100%;overflow-wrap:anywhere}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;margin-top:8px}
+.tools .seg{margin:0}.tools .seg button{padding:3px 10px;flex:none}
+label{display:inline-flex;align-items:center;gap:6px}
+</style></head><body>
+<h1>Calendar: fixed day width <span class="muted small">02v · F-022</span></h1>
+<div class="seg" id="ver" role="group" aria-label="Version">
+ <button data-v="a" aria-pressed="true">A Colour + legend</button>
+ <button data-v="b" aria-pressed="false">B Emoji + colour</button>
+ <button data-v="c" aria-pressed="false">C Short name</button>
+</div>
+<p class="muted small" id="desc"></p>
+<div class="box">
+ <div class="mh"><button id="prev" aria-label="Previous month">‹</button><b id="mt">January 2027</b><button id="next" aria-label="Next month">›</button></div>
+ <div class="cal va" id="cal"></div>
+ <div class="small muted" style="margin-bottom:4px">Day types this month (tap a chip: show only those days)</div>
+ <div class="legend" id="legend"></div>
+ <div class="panel" id="panel"><span class="muted">Tap a day.</span></div>
+</div>
+<div class="tools">
+ <label><input type="checkbox" id="bug"> Show old behaviour (bug: columns grow with the name)</label>
+ <span id="nwrap" hidden>Characters shown:
+  <span class="seg" id="nseg"><button data-n="3">3</button><button data-n="4" aria-pressed="true">4</button><button data-n="5">5</button><button data-n="6">6</button></span></span>
+</div>
+<p class="muted small">Sample data only, nothing saved. Template "Music studio and long recording session" (41 characters) is the stress test; the name limit in the app is not checked here.</p>
+<script>
+const TYPES={
+ work:{name:'Workday',em:'💼',col:'#6FA8DC'},
+ wend:{name:'Weekend',em:'🛋️',col:'#E29BC0'},
+ home:{name:'Home office',em:'🏠',col:'#8FC4B3'},
+ hol:{name:'Holiday',em:'🌴',col:'#F2C46B'},
+ sick:{name:'Sick day',em:'🤒',col:'#E3A38A'},
+ long:{name:'Music studio and long recording session',em:'',col:'#B79CE0'}
+};
+let ver='a',N=4,sel=null,filt=null,y=2027,m=0;
+const $=s=>document.querySelector(s);
+const DESC={a:'A: only the day number and the colour fill (plus a colour bar). Names live in the legend and the day panel. Recommended by Samuel so far.',
+b:'B: small emoji + colour. A day type without an emoji (the long one) shows only its colour, as decided in 02u.',
+c:'C: the first N characters of the name, cut off, in a cell of fixed width. N is set here only to compare; in the app it would be one fixed number.'};
+function typeFor(d,dow){ // sample assignment
+ if(dow>=5)return 'wend';
+ if(d===1||d===6)return 'hol';
+ if(d>=11&&d<=13)return 'long';
+ if(d===19||d===20)return 'sick';
+ if(d%7===3)return 'home';
+ if(d===27)return null;
+ return 'work';
+}
+function render(){
+ const first=new Date(y,m,1),dim=new Date(y,m+1,0).getDate(),off=(first.getDay()+6)%7;
+ $('#mt').textContent=first.toLocaleString('en',{month:'long',year:'numeric'});
+ let h='';['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach((n,i)=>h+=`<div class="h${i>4?' we':''}">${n}</div>`);
+ for(let i=0;i<off;i++)h+='<div></div>';
+ const count={};
+ for(let d=1;d<=dim;d++){
+  const dow=(off+d-1)%7,k=typeFor(d,dow),t=k&&TYPES[k];
+  if(k)count[k]=(count[k]||0)+1;
+  const cls=['d'];if(!k)cls.push('none');if(filt&&filt!==k)cls.push('fade');if(sel===d)cls.push('sel');if(d===8)cls.push('today');
+  let inner=`<span class="dn">${d}</span>`;
+  if(t){
+   if(ver==='b'&&t.em)inner+=`<span class="em">${t.em}</span>`;
+   if(ver==='c')inner+=`<span class="nm">${[...t.name].slice(0,N).join('').trim()}</span>`;
+   inner+=`<span class="bar" style="background:${t.col}"></span>`;
+  }
+  const bg=t?`background:color-mix(in srgb, ${t.col} ${ver==='a'?38:28}%, var(--bg))`:'';
+  h+=`<button class="${cls.join(' ')}" style="${bg}" data-d="${d}" aria-label="Day ${d}${t?', '+t.name:', no day type'}">${inner}</button>`;
+ }
+ const c=$('#cal');c.innerHTML=h;c.className='cal v'+ver+($('#bug').checked?' bug':'');
+ if($('#bug').checked&&ver==='c')c.querySelectorAll('.nm').forEach(e=>{const k=e.closest('button');const t=TYPES[typeFor(+k.dataset.d,(off+ +k.dataset.d-1)%7)];e.textContent=t.name;});
+ if($('#bug').checked&&ver!=='c')c.querySelectorAll('.d').forEach(e=>{const t=TYPES[typeFor(+e.dataset.d,(off+ +e.dataset.d-1)%7)];if(t){const s=document.createElement('span');s.className='nm';s.textContent=t.name;e.insertBefore(s,e.querySelector('.bar'));}});
+ c.querySelectorAll('.d').forEach(b=>b.onclick=()=>{sel=+b.dataset.d;render();panel(sel,off);});
+ $('#legend').innerHTML=Object.keys(count).map(k=>{const t=TYPES[k];return `<button class="chip" data-k="${k}" aria-pressed="${filt===k}"><span class="sw" style="background:${t.col}"></span>${ver==='b'&&t.em?t.em+' ':''}<span class="t">${t.name}</span><span class="muted">${count[k]}</span></button>`}).join('');
+ $('#legend').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{filt=filt===b.dataset.k?null:b.dataset.k;render();});
+ $('#desc').textContent=DESC[ver];$('#nwrap').hidden=ver!=='c';
+ document.querySelectorAll('#ver button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===ver));
+ document.querySelectorAll('#nseg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===N));
+ if(sel)panel(sel,off);
+}
+function panel(d,off){const k=typeFor(d,(off+d-1)%7),t=k&&TYPES[k];
+ $('#panel').innerHTML=`<b>${new Date(y,m,d).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'})}</b><br>`+
+ (t?`<span class="lab" style="background:${t.col}">${ver==='b'&&t.em?t.em+' ':''}${t.name}</span><div class="small muted">Full name always shown here, wraps if long.</div>`:'<span class="muted">No day type given (uses the default).</span>');}
+document.querySelectorAll('#ver button').forEach(b=>b.onclick=()=>{ver=b.dataset.v;render();});
+document.querySelectorAll('#nseg button').forEach(b=>b.onclick=()=>{N=+b.dataset.n;render();});
+$('#bug').onchange=render;
+$('#prev').onclick=()=>{m--;if(m<0){m=11;y--}sel=null;render()};
+$('#next').onclick=()=>{m++;if(m>11){m=0;y++}sel=null;render()};
+render();
+</script></body></html>
