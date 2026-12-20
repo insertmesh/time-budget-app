@@ -257,7 +257,7 @@ function pickerHTML(c, r) {
   const cats = TBData.list('category').filter(x => !x.locked);
   let h = `<div class="pick"><div class="small muted">Category</div><div class="chips">${cats.map(x => `<button type="button" class="chip" data-pcat="${esc(x.id)}" aria-pressed="${picker.cat === x.id}" style="border-color:${esc(x.colour || '')}">${esc(x.name)}</button>`).join('')}</div>`;
   if (picker.cat && !r.auto) {
-    const subs = c.subs.filter(s => s.cat === picker.cat);
+    const subs = c.subs.filter(s => s.cat === picker.cat && !s.archived);
     h += `<div class="small muted" style="margin-top:6px">Subcategory</div><div class="chips">${subs.map(s => `<button type="button" class="chip" data-psub="${esc(s.id)}">${esc(s.name)}</button>`).join('')}<button type="button" class="chip quiet" data-psub="">no detail</button></div>`;
   }
   return h + '</div>';

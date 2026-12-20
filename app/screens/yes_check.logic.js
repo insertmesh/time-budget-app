@@ -186,7 +186,7 @@
   }
   function findSub(TB, cat, name) {
     const n = String(name).trim().toLowerCase();
-    return TB.list('subcategory').find(s => s.cat === cat && String(s.name).trim().toLowerCase() === n) || null;
+    return TB.list('subcategory').find(s => s.cat === cat && !s.archived && String(s.name).trim().toLowerCase() === n) || null;
   }
   function newSub(TB, cat, name) {
     let id = cat + '_' + (slug(name) || 'new'), k = 2;

@@ -428,7 +428,7 @@
   // activities of a tile that no entry uses yet (rule 3: inside one tile an activity belongs to one entry)
   function freeSubs(entries, subcats, cat) {
     const used = new Set(); (entries || []).filter(e => e.cat === cat).forEach(e => (e.acts || []).forEach(a => used.add(a.sub)));
-    return (subcats || []).filter(s => s.cat === cat && !s.deleted && !used.has(s.id)).sort((a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || String(a.name).localeCompare(b.name));
+    return (subcats || []).filter(s => s.cat === cat && !s.deleted && !s.archived && !used.has(s.id)).sort((a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || String(a.name).localeCompare(b.name));
   }
   // a new entry for a tile in a section: its first free activity, 1 h a week (0 when the tile has no free activity)
   function addEntry(entries, cat, kind, subcats, id) {

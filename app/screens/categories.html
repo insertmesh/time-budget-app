@@ -55,6 +55,7 @@ input[type=text], input:not([type]), select { border: 1px solid var(--line); bac
 .place { position: absolute; inset: 0; transform-origin: 0 0; }
 .bgwrap { filter: drop-shadow(0 3px 4px rgba(60,40,10,.35)); }
 .actrow { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; align-items: center; padding: 6px 0; border-top: 1px dashed var(--line); }
+.archive { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 6px; } .archive summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .actrow input { font-weight: 700; width: 100%; }
 .actrow .x { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 3px 8px; cursor: pointer; }
 .actrow .meta { grid-column: 1 / 3; font-size: 12px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -129,7 +130,7 @@ function tileArt(id, cls = '') {
 // ---------- data (04t, 02r C7): activities = subcategory records; Categories is the one place to add, rename, move or delete them ----------
 const PL = TBCatsLogic, SECN = { must: 'Musts', need: 'Needs', want: 'Wants' };
 let CATS = [], TITLE = {}, D = null, saving = false;
-const S = { cat: null, del: null, open: null };
+const S = { cat: null, del: null, open: null, arch: false };
 const TY = [['open', '∞', 'Open ended', 'No time goal needed. With a time it is a rough goal.'], ['once', '📍', 'One time', 'Happens once. Pick the date in Goals.'], ['regular', '🔁', 'Regular', 'A time every week, you choose when.'], ['custom', '🗓️', 'Custom', 'Every N days / weeks / months. Set it in Goals.'], ['fixed', '📌', 'Fixed', 'Same time each day / week / month. Set it in Goals.']];
 const $ = id => document.getElementById(id), $v = $('view');
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -193,7 +194,7 @@ function apply(r, label) {
 function render() {
   const k = S.cat, es = D.entries.filter(e => e.cat === k), from = weekStart();
   let h = '<div class="backrow"><button type="button" class="btn small" data-back="1">‹ Goals</button><h2 class="page">Categories</h2></div>';
-  h += '<div class="small muted">Categories are the big tiles. What you do inside them are <b>activities</b>. Add, rename, move or delete activities here. In Goals you only say how much time each one gets.</div>';
+  h += '<div class="small muted">Categories are the big tiles. What you do inside them are <b>activities</b>. Add, rename, move or remove activities here. In Goals you only say how much time each one gets.</div>';
   h += '<div class="catsgrid">' + CATS.map(c => `<button type="button" class="tile${c.id === k ? ' on' : ''}" data-cat="${c.id}">${tileArt(c.id)}<span class="title">${esc(c.name)}</span></button>`).join('') + '</div>';
   h += `<h3>${esc(TITLE[k])} · activities</h3>`;
   h += es.length ? `<div class="small muted" style="margin-bottom:4px">In Goals: ${es.map(e => SECN[e.kind] + ' ' + hm(e.goal)).join(' · ')} · <button type="button" class="textlink" data-gogoals="1">Open in Goals ›</button></div>`
@@ -211,13 +212,18 @@ function render() {
         + `<div><button type="button" class="del" data-actdelask="${s.id}">Remove this activity</button></div></div>`;
     }
     if (S.del === s.id) {
-      h += `<div class="confirm"><b>Remove ${nm}?</b><br>${u.tap ? `Its tapped time (${hm(u.tap)}) moves to ${esc(TITLE[k])} · Other. ` : ''}${u.entry ? `Its goal time (${hm(u.min)}) goes back to Unplanned. ` : ''}`
-        + ((u.parts || u.steps) ? (u.parts ? u.parts + ' day-type part' + (u.parts > 1 ? 's' : '') : '') + (u.parts && u.steps ? ' and ' : '') + (u.steps ? u.steps + ' chain step' + (u.steps > 1 ? 's' : '') : '') + ' switch to "Other". ' : '')
+      const parts = (u.parts || u.steps) ? (u.parts ? u.parts + ' day-type part' + (u.parts > 1 ? 's' : '') : '') + (u.parts && u.steps ? ' and ' : '') + (u.steps ? u.steps + ' chain step' + (u.steps > 1 ? 's' : '') : '') + ' switch to "Other". ' : '';
+      h += `<div class="confirm"><b>Remove ${nm}?</b><br>${u.tap ? `${hm(u.tap)} tapped stays in Archive${u.entry ? '; planned time goes to Unplanned' : ''}. ` : (u.entry ? `Its goal time (${hm(u.min)}) goes back to Unplanned. ` : '')}${parts}`
         + `<div class="acts"><button type="button" class="btn small red" data-actdel="${s.id}">Remove</button><button type="button" class="btn small" data-actdelno="1">Keep it</button></div></div>`;
     }
     h += '</div>';
   });
   h += `<div class="actrow"><input id="actNew" placeholder="New activity in ${esc(TITLE[k])}" maxlength="30"><button type="button" class="btn small primary" data-actadd="1">＋ Add</button><div class="meta">A new activity starts without goal time. Give it time in Goals, or leave it: its taps count in the category.</div></div>`;
+  const arch = PL.archivedOf(D, k);
+  if (arch.length) {
+    h += `<details class="archive" id="archive"${S.arch ? ' open' : ''}><summary>Archive (${arch.length})</summary><div class="small muted" style="margin:4px 0">Removed activities that have tapped time. Their taps stay in Overviews under their name.</div>`
+      + arch.map(a => `<div class="actrow"><div class="nm"><b>${esc(a.name)}</b><span>${hm(PL.usage(D, a.id).tap)} tapped</span></div><button type="button" class="btn small" data-actrestore="${a.id}">Restore</button></div>`).join('') + '</details>';
+  }
   h += '<p class="small muted" style="margin-top:10px">Two more doors stay: the <b>＋ add</b> on the tap screen (it shows up in Goals as "New activity added") and <b>I remembered something</b> in Goals. Neither sits next to a slider.</p>';
   if (sc) h += selfCareCard(sc);
   $v.innerHTML = h;
@@ -251,6 +257,7 @@ function toGoals(cat) {
   try { if (window.parent && window.parent !== window) { TBDefaults.go('plans', hash); return; } } catch (e) { /* not in the frame */ }
   location.href = 'plans.html#' + hash;
 }
+document.addEventListener('toggle', ev => { if (ev.target.id === 'archive') S.arch = ev.target.open; }, true);
 document.addEventListener('click', ev => {
   if (ev.target.closest('.abar')) { if (BAR.click(ev.target)) paintBar(); return; }
   const t = ev.target.closest('button'); if (!t) return;
@@ -262,7 +269,8 @@ document.addEventListener('click', ev => {
   else if (d.actty) { const sb = PL.find(D, d.actty), r = PL.setType(D, d.actty, d.v); if (!r.ok) { if (r.msg) toast(r.msg); } else apply(r, sb.name + ' goal type'); }
   else if (d.actdelask) S.del = S.del === d.actdelask ? null : d.actdelask;
   else if (d.actdelno) S.del = null;
-  else if (d.actdel) { const s = PL.find(D, d.actdel); S.del = null; S.open = null; if (s && apply(PL.remove(D, d.actdel), s.name + ' deleted')) toast(s.name + ' deleted.'); }
+  else if (d.actdel) { const s = PL.find(D, d.actdel); S.del = null; S.open = null; if (s && apply(PL.remove(D, d.actdel), s.name + ' removed')) toast(PL.archivedOf(D, S.cat).some(x => x.id === s.id) ? s.name + ' moved to Archive.' : s.name + ' removed.'); }
+  else if (d.actrestore) { const r = PL.restore(D, d.actrestore), a = D.subs.find(x => x.id === d.actrestore); if (!r.ok) { if (r.msg) toast(r.msg); } else if (apply(r, a.name + ' restored')) toast(a.name + ' is back. Its old goal time is not restored: set it in Goals.'); }
   else if (d.actadd) { const v = $('actNew').value, r = PL.add(D, S.cat, v, 's_' + TBData.uid()); if (!r.ok) { if (r.msg) toast(r.msg); return; } apply(r, 'Activity added'); const nw = D.subs.find(x => x.id === r.put.subcategory[0].id); if (nw) S.open = nw.id; }
   else if (d.sc) { const s = D.subs.find(x => x.isSelfCare && x.cat === S.cat); if (s && d.sc !== s.cat) { moveAct(s.id, d.sc); S.cat = d.sc; } }
   else return;

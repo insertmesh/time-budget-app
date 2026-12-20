@@ -217,7 +217,8 @@ h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
 .cl .legend2 .lg { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 10px 3px 7px; font-size: 13px; font-weight: 600; }
 .cl .legend2 .lg .sw { width: 12px; height: 12px; border-radius: 4px; flex: none; }
 .cl .legend2 .lg .t { overflow-wrap: anywhere; min-width: 0; }
-.cal button .th { font-size: 10px; font-weight: 700; margin-top: 1px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+.cal button .th { font-size: 8.5px; font-weight: 700; margin-top: 1px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 1px; }
+@media (min-width: 360px) { .cal button .th { font-size: 10px; padding: 0 2px; } }   /* F-060: 4 wide letters (WWWW) fit the cell at 320 px (8.5px) and 375 px (10px) */
 .cal button .evd { position: absolute; top: 2px; right: 3px; font-size: 9px; color: var(--under); font-weight: 800; }
 .cal button.past { opacity: .55; }
 .cal button.today { outline: 2px solid var(--ink); outline-offset: 1px; }
@@ -457,14 +458,12 @@ body { padding: 0; }
 .tl .tcard { font-size: 13px; padding: 0 4px 6px; overflow: hidden; }
 .tl .tcard .sw { height: 6px; border-radius: 0 0 3px 3px; margin-bottom: 4px; }
 .tl .tcard .tn { font-weight: 800; }
+.tl .tcard .tmark { font-size: 20px; line-height: 1.2; font-weight: 800; }
 .tl .tcard .plus { font-size: 26px; line-height: 46px; height: 46px; }
 .tl .tedit { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: var(--bg); margin-bottom: 14px; }
 .tl .tlab { font-size: 12px; font-weight: 800; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .06em; }
 .tl .tlab .cnt { float: right; text-transform: none; letter-spacing: 0; font-weight: 600; }
 .tl .gin { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 15px; }
-.tl .iconpick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.tl .iconpick button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11.5px; font-weight: 700; border: 2px solid var(--line); border-radius: 10px; background: var(--surface); padding: 4px 2px; color: var(--ink); }
-.tl .iconpick button.on { border-color: var(--accent); background: var(--accent-soft); }
 .tl select { padding: 4px 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 13px; min-width: 0; max-width: 100%; }
 .tl .tin { width: 56px; padding: 3px 4px; text-align: center; font-weight: 700; }
 .tl .tpart { display: grid; grid-template-columns: 30px 1fr 28px; gap: 6px; align-items: start; padding: 6px 0; border-top: 1px dashed var(--line); }
@@ -681,7 +680,7 @@ function loadStatic() {
   TITLE = {}; TINT = {};
   ALL8.forEach(k => { const c = cats.find(x => x.id === k); TITLE[k] = c ? c.name : (TBDefaults.CAT_NAME[k] || k); TINT[k] = (c && c.colour) || TBDefaults.TINT[k] || '#999'; if (!TILES[k]) TEXT_TILES[k] = TITLE[k]; });
   SUBS = {}; SUBNAME = {};
-  TBData.list('subcategory').sort((a, c) => (a.order ?? 1e9) - (c.order ?? 1e9)).forEach(s => { (SUBS[s.cat] = SUBS[s.cat] || []).push({ id: s.id, name: s.name }); SUBNAME[s.id] = s.name; });
+  TBData.list('subcategory').sort((a, c) => (a.order ?? 1e9) - (c.order ?? 1e9)).forEach(s => { if (!s.archived) (SUBS[s.cat] = SUBS[s.cat] || []).push({ id: s.id, name: s.name }); SUBNAME[s.id] = s.name; });   // round 4: archived = no choice, but its name stays for history
   GOALS = TBData.list('goal');
   savedDays = TBData.list('day');
   calDates = TBData.list('calendar_date');
@@ -1302,7 +1301,8 @@ const SECS = [['must', 'Musts', 'locked times'], ['need', 'Needs', 'regular'], [
 const cleanName = s => String(s || '').replace(/["<>]/g, '').trim().slice(0, 40).trim();
 const gMon = () => PE.mondayOf(cur);
 const gWeekRec = () => TBData.get('week', gMon()) || null;
-const gSubs = () => TBData.list('subcategory');
+const gSubsAll = () => TBData.list('subcategory');   // round 4: incl. archived (name lookups)
+const gSubs = () => gSubsAll().filter(s => !s.archived);   // pickers / lists: archived activities are not choices
 const gCame = () => TBData.list('came').sort((a, b) => (a.at || 0) - (b.at || 0));
 function gNow(W) {   // "now" inside the shown week (past week = its end, future week = its start)
   const d = new Date(), m = d.getHours() * 60 + d.getMinutes() + (TBDefaults.isoOf(d) !== TODAY ? 1440 : 0);   // 04r: 00:00–04:00 still counts as the day before (its minute 1440+)
@@ -1347,7 +1347,7 @@ function gHome(k, es) {
   const id = 'e_' + TBData.uid(); return { es: PL.addEntry(es, k, 'want', [], id), id };
 }
 function gSubFor(k, name) {   // the tile's activity with this name, created when missing (rule 16: one list per tile)
-  const s = gSubs().find(x => x.cat === k && x.name.toLowerCase() === name.toLowerCase()); if (s) return s;
+  const s = gSubsAll().find(x => x.cat === k && x.name.toLowerCase() === name.toLowerCase()); if (s && s.archived) { writing = true; try { TBData.patch('subcategory', s.id, { archived: false }); } finally { writing = false; } loadStatic(); return Object.assign({}, s, { archived: false }); } if (s) return s;
   const mine = gSubs().filter(x => x.cat === k), rec = { id: TBDefaults.subId(k, name), cat: k, name, order: mine.reduce((m, x) => Math.max(m, (x.order ?? -1) + 1), mine.length) };
   writing = true; try { TBData.put('subcategory', rec); } finally { writing = false; }
   loadStatic(); return rec;
@@ -1847,9 +1847,10 @@ function renderCal() {
   h += cWeekGoals(cPanel ? cPanel.d : MD.includes(TODAY) ? TODAY : MD[0]);
   return h + '</div>';
 }
+function legMark(m) { return m.kind === 'emoji' ? esc(m.text) + ' ' : m.kind === 'short' ? '"' + esc(m.text) + '" ' : ''; }   // F-061: a short name shows in quotes
 function calLegend(MD) {   // F-022: colour + emoji / short name + the FULL name, only the day types used in this month
   const used = tplIds().filter(id => MD.some(d => shownType(d) === id)); if (!used.length) return '';
-  return '<div class="legend2">' + used.map(id => { const t = TPLS[id], m = PL.dayMark(t); return `<span class="lg"><span class="sw" style="background:${t.color}"></span>${m.kind === 'none' ? '' : esc(m.text)}<span class="t">${esc(t.name)}</span></span>`; }).join('') + '</div>';
+  return '<div class="legend2">' + used.map(id => { const t = TPLS[id], m = PL.dayMark(t); return `<span class="lg"><span class="sw" style="background:${t.color}"></span>${legMark(m)}<span class="t">${esc(t.name)}</span></span>`; }).join('') + '</div>';
 }
 function cPanelHtml() {
   const d = cPanel.d, now = shownType(d), pick = cPanel.type || now, t = pick && TPLS[pick], def = PL.typeIdFor(d, null, TPLS);
@@ -1993,17 +1994,17 @@ function tBlock(x, i) {
   return `<div class="tpart nb">${art(x.k, 'xs')}<div class="tpm"><div class="tpr">${tTileSel(x.k, `data-tk="${i}"`)}${tSubSel(x.k, x.sub, `data-tsub="${i}"`)}</div>
     <div class="tpr small">${lenField(x.dur, `data-tlen="${i}"`, 'Length')} <button type="button" class="chip" data-tlock="${i}">🔒 Lock it</button></div>${tNew === 'b:' + i ? tNewRow(x.k) : ''}</div><button type="button" class="x" data-tbdel="${i}" aria-label="delete this block">×</button></div>`;
 }
+function tcardMark(x) { const m = PL.dayMark(x); return m.kind === 'none' ? '' : `<span class="tmark">${esc(m.text)}</span>`; }   // F-059: no tile picture on a day type; show its emoji / short name
 function renderTpl() {
   const ids = tplIds(); if (!TPLS[selTpl]) selTpl = ids[0];
   const t = TPLS[selTpl];
   let h = `<div class="tl"><div class="small muted" style="margin:2px 0 8px">A day type holds the <b>locked parts</b> of a day (🔒 meals, work: at least this long, somewhere in their range) and, if you like, <b>normal blocks</b> it always starts with. The rest of the day comes from your goals.</div><div class="tgrid">`;
   ids.forEach(id => { const x = TPLS[id], n = (x.blocks || []).filter(isLk).length, m = (x.blocks || []).length - n;
-    h += `<button type="button" class="tcard${id === selTpl ? ' on' : ''}" data-tsel="${id}"><span class="sw" style="background:${x.color}"></span>${art(x.icon || 'a04', 'sm')}<span class="tn">${esc(x.name)}</span><small>${n} 🔒${m ? ` · ${m} ⠿` : ''}</small></button>`; });
-  h += `<button type="button" class="tcard tnewc" data-tnewtype="1"><span class="sw" style="background:var(--line)"></span><span class="plus">＋</span><span class="tn">New day type</span><small>name, picture, colour</small></button></div>`;
+    h += `<button type="button" class="tcard${id === selTpl ? ' on' : ''}" data-tsel="${id}"><span class="sw" style="background:${x.color}"></span>${tcardMark(x)}<span class="tn">${esc(x.name)}</span><small>${n} 🔒${m ? ` · ${m} ⠿` : ''}</small></button>`; });
+  h += `<button type="button" class="tcard tnewc" data-tnewtype="1"><span class="sw" style="background:var(--line)"></span><span class="plus">＋</span><span class="tn">New day type</span><small>name, emoji, colour</small></button></div>`;
   if (t) {
     const bl = (t.blocks || []).map((x, i) => ({ x, i })), own = !TPL_ORDER.includes(selTpl);
     h += `<div class="tedit"><div class="tlab">Name <span class="cnt">${String(t.name || '').length} / ${NAME_MAX}</span></div><input type="text" class="gin" id="tplName" maxlength="${NAME_MAX}" value="${esc(t.name)}" aria-label="Day type name" style="width:100%">`;
-    h += `<div class="tlab">Picture</div><div class="iconpick">${ALL8.map(k => `<button type="button" class="${t.icon === k ? 'on' : ''}" data-ticon="${k}" aria-label="picture ${esc(TITLE[k])}">${art(k, 'sm')}<span>${esc(TITLE[k])}</span></button>`).join('')}</div>`;
     h += `<div class="tlab">Emoji on calendar days <span class="cnt">optional</span></div><input type="text" class="gin" id="tplEmoji" value="${esc(PL.cleanEmoji(t.emoji))}" aria-label="Day type emoji" placeholder="tap, then use your emoji keyboard" style="width:100%">`;
     h += `<div class="tlab">Short name on calendar days <span class="cnt">${PL.cleanShort(t.short).length} / ${PL.SHORT_MAX}</span></div><input type="text" class="gin" id="tplShort" maxlength="${PL.SHORT_MAX}" value="${esc(PL.cleanShort(t.short))}" aria-label="Day type short name" placeholder="optional, max ${PL.SHORT_MAX} characters" style="width:100%"><div class="small muted">If both are filled, the emoji is shown. If neither, only the colour.</div>`;
     h += `<div class="tlab">Colour</div><div class="palette">${PALETTE.map(c => `<button type="button" aria-label="colour ${c}" class="${c === t.color ? 'on' : ''}" data-tcolor="${c}" style="background:${c}"></button>`).join('')}</div>`;
@@ -2077,9 +2078,9 @@ function tplClick(ev) {
   if ((e = q('[data-tsel]'))) { selTpl = e.dataset.tsel; tDel = tUnl = tNew = null; render(); return true; }
   if ((e = q('[data-tnewtype]'))) {
     const id = 'type_' + TBData.uid(), n = tplIds().length;
-    TPLS[id] = { id, kind: 'base', name: 'My day', color: PALETTE[n % PALETTE.length], icon: 'a04', wake: 480, bed: 1380,
+    TPLS[id] = { id, kind: 'base', name: 'My day', color: PALETTE[n % PALETTE.length], wake: 480, bed: 1380,
       blocks: [{ k: 'a06', d: 'Dinner', sub: subOf('a06', 'Dinner'), dur: 45, pin: null, lock: { from: 1140, to: 1260 } }] };
-    selTpl = id; tDel = tUnl = tNew = null; render(); toast('New day type. Name it, pick a picture and a colour.'); return true;
+    selTpl = id; tDel = tUnl = tNew = null; render(); toast('New day type. Name it, pick an emoji or short name and a colour.'); return true;
   }
   if ((e = q('[data-tdeltype]'))) {
     if (!t || TPL_ORDER.includes(selTpl)) return true;
@@ -2088,7 +2089,6 @@ function tplClick(ev) {
     toast(`${nm} deleted. Its dates go back to their default type.`); return true;
   }
   if (!t) return false;
-  if ((e = q('[data-ticon]'))) { t.icon = e.dataset.ticon; render(); return true; }
   if ((e = q('[data-tcolor]'))) { t.color = e.dataset.tcolor; render(); return true; }
   if ((e = q('[data-tadd]'))) {
     const lock = e.dataset.tadd === 'lock', k = lock ? 'a06' : 'a03', s = (SUBS[k] || [])[0];
@@ -2227,7 +2227,7 @@ const BAR_LBL = [   // data attribute → what the bar says
   ['gtype', 'Goal type'], ['gattach', 'Goal: calendar date'], ['gevery', 'Goal: every'], ['gunit', 'Goal: every'], ['gfx', 'Goal: fixed'], ['gat', 'Goal: time'], ['guntil', 'Goal: until'], ['guntild', 'Goal: until date'],
   ['cdefault', 'Default days'], ['capply', 'Day changed'], ['copen', 'Day changed'],
   ['tbdel', 'Part removed'], ['tdelok', 'Part removed'], ['tadd', 'Block added'], ['tnorm', 'Part'], ['tlock', 'Part'], ['tk', 'Part'], ['tsub', 'Part'], ['tnewok', 'Part'], ['tfrom', 'Part range'], ['tto', 'Part range'], ['tlen', 'Part length'],
-  ['tnewtype', 'Day type added'], ['tdeltype', 'Day type deleted'], ['ticon', 'Picture'], ['tcolor', 'Colour'], ['tclock', 'Wake up / bedtime'],
+  ['tnewtype', 'Day type added'], ['tdeltype', 'Day type deleted'], ['tcolor', 'Colour'], ['tclock', 'Wake up / bedtime'],
   ['chnew', 'Chain added'], ['chdel', 'Chain removed'], ['chstep', 'Step added'], ['chrm', 'Step removed'], ['chpar', 'Step timing'], ['chname', 'Chain name'], ['chk', 'Step'], ['chsub', 'Step'], ['chlen', 'Step length']
 ];
 const PAGE_W = { day: 'Days', goals: 'Goals', month: 'Calendar', templates: 'Templates' };

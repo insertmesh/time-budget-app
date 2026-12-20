@@ -1266,7 +1266,7 @@ function saveSub(k, name) {
   TBDefaults.ensure(TBD);
   const mine = TBD.list('subcategory').filter(x => x.cat === k);
   const same = mine.find(x => String(x.name).toLowerCase() === name.toLowerCase());
-  if (same) return { name: same.name, isNew: false };
+  if (same) { if (same.archived) { const o = Object.assign({}, same); delete o.archived; TBD.put('subcategory', o); } return { name: same.name, isNew: false }; }   // round 4: typing an archived name brings it back
   const id = 's_' + TBD.uid();
   TBD.put('subcategory', { id, cat: k, name, order: mine.reduce((m, x) => Math.max(m, (x.order == null ? -1 : x.order) + 1), mine.length), fresh: { at: Date.now(), from: 'tap' } });
   return { name, isNew: true };
@@ -1878,7 +1878,7 @@ function links() {
     if (window.TBDefaults) TBDefaults.ensure(T);
     const mm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(Math.round(m) % 60).padStart(2, '0');
     const subs = T.list('subcategory');
-    if (subs.length) { const D = {}; ALL8.forEach(k => { D[k] = subs.filter(x => x.cat === k).map(x => x.name); }); DETAIL = D; }
+    if (subs.length) { const D = {}; ALL8.forEach(k => { D[k] = subs.filter(x => x.cat === k && !x.archived).map(x => x.name); }); DETAIL = D; }
     FRESH = new Set(subs.filter(x => x.fresh).map(x => x.cat + '|' + x.name));   // 04q5: "New activity added" (from a tap)
     const num = (k, d) => { const v = parseFloat(T.setting(k, d)); return isFinite(v) && v > 0 ? v : d; };
     BAR.propose = num('bar_suggest', BAR_PROPOSE_S); BAR.plan = num('bar_morning', BAR_PLAN_S); BAR.first = num('bar_first', BAR_FIRST_S); BAR.bed = num('bar_bed', BAR_BED_S);

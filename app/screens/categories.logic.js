@@ -6,7 +6,10 @@
    (sub) and, for old data, by its name (d / detail).
      data = { subs, entries, templates, chains, taps }   (taps = TBData.entries(): { id, cat|tile, sub, detail, start, end })
      rename(data, subId, name)  → name changes everywhere
-     remove(data, subId)        → taps → that category's "Other" (no activity), goal time → Unplanned, parts / steps → "Other"
+     remove(data, subId)        → F-062: with tapped time the activity is ARCHIVED (subcategory.archived = true; taps keep their sub id, so
+                                  history keeps its name); without tapped time it is deleted. Either way goal time → Unplanned,
+                                  parts / steps → "Other". restore(data, subId) brings an archived activity back.
+                                  (entry.archived is a different thing: finished goal activities, see plans.logic archiveActs.)
      move(data, subId, to)      → taps, parts and steps follow; its goal time goes back to Unplanned (it leaves its goal entry)
    Each returns { ok, msg?, put: { type: [records] }, del: { type: [ids] }, taps: [{ id, patch }] } (nothing written here). */
 (function (root) {
@@ -20,13 +23,14 @@
   const tapIs = (t, s) => !t.deleted && catOf(t) === s.cat && (t.sub ? t.sub === s.id : t.detail === s.name);
   const partIs = (b, s) => (b.k || b.c) === s.cat && (b.sub ? b.sub === s.id : (b.d && b.d === s.name));
 
-  function find(data, subId) { return (data.subs || []).find(s => s.id === subId && !s.deleted) || null; }
+  function find(data, subId) { return (data.subs || []).find(s => s.id === subId && !s.deleted && !s.archived) || null; }
+  function findAny(data, subId) { return (data.subs || []).find(s => s.id === subId && !s.deleted) || null; }
   function listOf(data, cat) {
-    return (data.subs || []).filter(s => s.cat === cat && !s.deleted).sort((a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || String(a.name).localeCompare(b.name));
+    return (data.subs || []).filter(s => s.cat === cat && !s.deleted && !s.archived).sort((a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || String(a.name).localeCompare(b.name));
   }
   // where an activity is used: its goal (entry + minutes), day-type parts, chain steps, tapped minutes (all / since `from` ms)
   function usage(data, subId, from, now) {
-    const s = find(data, subId); if (!s) return null;
+    const s = findAny(data, subId); if (!s) return null;
     const e = (data.entries || []).find(x => x.cat === s.cat && (x.acts || []).some(a => a.sub === s.id));
     let parts = 0, steps = 0, tap = 0, week = 0;
     (data.templates || []).forEach(t => (t.blocks || []).forEach(b => { if (partIs(b, s)) parts++; }));
@@ -55,6 +59,7 @@
   function add_(data, cat, name, id) {
     const n = clean(name); if (!n) return { ok: false, msg: '' };
     if (nameTaken(data, cat, n)) return { ok: false, msg: n + ' is there already.' };
+    if (archivedOf(data, cat).some(a => String(a.name).toLowerCase() === n.toLowerCase())) return { ok: false, msg: n + ' is in the Archive. Restore it from there.' };
     const r = empty(), order = listOf(data, cat).reduce((m, s) => Math.max(m, (s.order ?? -1) + 1), 0);
     add(r, 'subcategory', { id, cat, name: n, order }); return r;
   }
@@ -72,14 +77,27 @@
     (data.taps || []).forEach(t => { if (tapIs(t, s) && !t.sub && t.detail === s.name) r.taps.push({ id: t.id, patch: { detail: n } }); });
     return r;
   }
+  // F-062: tapped time stays attributed to the activity, which is archived (not deleted); its untapped plan / goal time goes to Unplanned
   function remove(data, subId) {
     const s = find(data, subId); if (!s) return { ok: false, msg: '' };
-    const r = empty();
-    (r.del.subcategory = r.del.subcategory || []).push(s.id);
+    const r = empty(), tapped = usage(data, subId).tap > 0;
+    if (tapped) add(r, 'subcategory', Object.assign(cp(s), { archived: true }));
+    else (r.del.subcategory = r.del.subcategory || []).push(s.id);
     leaveGoals(data, s, r);
     eachHolder(data, s, b => Object.assign(b, { sub: null, d: null }), r);   // "Other" = no activity
-    (data.taps || []).forEach(t => { if (tapIs(t, s)) r.taps.push({ id: t.id, patch: { sub: null, detail: null } }); });
+    if (!tapped) (data.taps || []).forEach(t => { if (tapIs(t, s)) r.taps.push({ id: t.id, patch: { sub: null, detail: null } }); });   // (no live taps: only stale refs)
+    r.archived = tapped;
     return r;
+  }
+  function archivedOf(data, cat) {
+    return (data.subs || []).filter(s => s.archived && !s.deleted && (!cat || s.cat === cat)).sort((a, b) => String(a.name).localeCompare(b.name));
+  }
+  function restore(data, subId) {
+    const s = findAny(data, subId); if (!s || !s.archived) return { ok: false, msg: '' };
+    if (nameTaken(data, s.cat, s.name)) return { ok: false, msg: 'This category has an activity called ' + s.name + ' already. Rename that one first.' };
+    const r = empty(), o = cp(s); delete o.archived;
+    o.order = listOf(data, s.cat).reduce((m, x) => Math.max(m, (x.order ?? -1) + 1), 0);
+    add(r, 'subcategory', o); return r;
   }
   function move(data, subId, to) {
     const s = find(data, subId); if (!s || !to || to === s.cat) return { ok: false, msg: '' };
@@ -113,7 +131,7 @@
     const r = empty(); add(r, 'entry', o); return r;
   }
 
-  const api = { usage, listOf, find, add: add_, rename, remove, move, nameTaken, setType, typeOf, TYPES };
+  const api = { usage, listOf, find, add: add_, rename, remove, restore, archivedOf, move, nameTaken, setType, typeOf, TYPES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBCatsLogic = api;
 })(typeof self !== 'undefined' ? self : this);

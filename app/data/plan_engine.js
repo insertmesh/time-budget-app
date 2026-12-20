@@ -108,7 +108,7 @@
     return out;
   }
   // the ONE activity list of a tile (rule 16): its subcategory records, in order
-  const tileList = (subcats, k) => (subcats || []).filter(s => s.cat === k && !s.deleted).sort((a, b) => byOrder(a, b) || String(a.name).localeCompare(b.name));
+  const tileList = (subcats, k) => (subcats || []).filter(s => s.cat === k && !s.deleted && !s.archived).sort((a, b) => byOrder(a, b) || String(a.name).localeCompare(b.name));
   // activities used by entries, day types or chains that have no subcategory record yet → records to add
   function missingSubs(subcats, entries, types, chains) {
     const have = new Set((subcats || []).map(s => s.id)), out = [], next = {};
