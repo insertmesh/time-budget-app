@@ -93,7 +93,27 @@
     return r;
   }
 
-  const api = { usage, listOf, find, add: add_, rename, remove, move, nameTaken };
+  // F-028 (round 3): goal type of an activity = the `gt.type` kept on its goal-entry activity (same field Plans → Goals uses)
+  const TYPES = ['open', 'once', 'regular', 'custom', 'fixed'];
+  function typeOf(data, subId) {
+    const e = (data.entries || []).find(x => (x.acts || []).some(a => a.sub === subId)); if (!e) return 'open';
+    const a = e.acts.find(x => x.sub === subId); return (a.gt && a.gt.type) || (a.until ? 'once' : 'regular');
+  }
+  // no goal entry holds the activity yet → it joins the category's first goal entry with 0 min (stays "Unplanned"-neutral); no entry in the category → not ok
+  function setType(data, subId, type) {
+    const s = find(data, subId); if (!s || TYPES.indexOf(type) < 0) return { ok: false, msg: '' };
+    let e = (data.entries || []).find(x => (x.acts || []).some(a => a.sub === s.id));
+    if (!e) e = (data.entries || []).filter(x => x.cat === s.cat).sort((a, b) => (a.order ?? 99) - (b.order ?? 99))[0];
+    if (!e) return { ok: false, msg: 'Give ' + s.name + ' goal time in Goals first.' };
+    const o = cp(e); o.acts = o.acts || [];
+    let a = o.acts.find(x => x.sub === s.id);
+    if (!a) { a = { sub: s.id, d: s.name, min: 0 }; o.acts.push(a); }
+    if (typeOf(data, s.id) === type && a.gt) return { ok: false, msg: '' };
+    a.gt = Object.assign({}, a.gt || {}, { type });
+    const r = empty(); add(r, 'entry', o); return r;
+  }
+
+  const api = { usage, listOf, find, add: add_, rename, remove, move, nameTaken, setType, typeOf, TYPES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBCatsLogic = api;
 })(typeof self !== 'undefined' ? self : this);

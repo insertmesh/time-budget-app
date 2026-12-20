@@ -205,13 +205,19 @@ h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
 
 /* month */
 .syncbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 8px; flex-wrap: wrap; }
-.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-bottom: 8px; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-bottom: 8px; }   /* F-022: fixed columns, a long name never widens them */
 .cal .h { font-size: 11px; color: var(--muted); text-align: center; font-weight: 700; }
 .cal .h.we { color: var(--wkend); }
-.cal button { position: relative; border: 1px solid var(--line); border-radius: 8px; padding: 2px 0 3px; min-height: 64px; background: var(--bg); line-height: 1.05; display: flex; flex-direction: column; align-items: center; }
+.cal button { position: relative; min-width: 0; width: 100%; height: 54px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; padding: 2px 0 3px; background: var(--bg); line-height: 1.05; display: flex; flex-direction: column; align-items: center; }
 .cal button .dn { font-size: 13px; font-weight: 800; }
 .cal button.we .dn { color: var(--wkend); }
-.cal button .th { font-size: 9px; font-weight: 700; margin-top: 1px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+.cal button .em { font-size: 17px; line-height: 1.1; }
+.cal button .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; }
+.cl .legend2 { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cl .legend2 .lg { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 10px 3px 7px; font-size: 13px; font-weight: 600; }
+.cl .legend2 .lg .sw { width: 12px; height: 12px; border-radius: 4px; flex: none; }
+.cl .legend2 .lg .t { overflow-wrap: anywhere; min-width: 0; }
+.cal button .th { font-size: 10px; font-weight: 700; margin-top: 1px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
 .cal button .evd { position: absolute; top: 2px; right: 3px; font-size: 9px; color: var(--under); font-weight: 800; }
 .cal button.past { opacity: .55; }
 .cal button.today { outline: 2px solid var(--ink); outline-offset: 1px; }
@@ -271,7 +277,7 @@ h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
 .gl .catedit { display: flex; align-items: center; gap: 8px; }
 .stepchips .chip { padding: 2px 9px; font-size: 12px; }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: calc(100vw - 32px); z-index: 50; }
-@media (max-width: 440px) { .phone { border-radius: 18px; padding: 12px 10px 76px; } .grid8 .art { width: 64px; height: 64px; } .cal button { min-height: 58px; } .art.cal { width: 24px; height: 24px; } }
+@media (max-width: 440px) { .phone { border-radius: 18px; padding: 12px 10px 76px; } .grid8 .art { width: 64px; height: 64px; } .art.cal { width: 24px; height: 24px; } }
 /* real screen: full page instead of the mockup's phone frame */
 body { padding: 0; }
 .phone { max-width: 480px; border: 0; border-radius: 0; padding: 12px 12px 112px; min-height: 100vh; }   /* bottom room: the toast must not cover the plan-changes bar */
@@ -1812,12 +1818,14 @@ function cSetType(d, id) {
   r.base = id; r._cal = true;
   return was !== id;
 }
+// F-022: colour always; plus the type's emoji, else its short name (max 4 characters), else nothing
+function markHtml(t) { const m = PL.dayMark(t); return m.kind === 'emoji' ? `<span class="em">${esc(m.text)}</span>` : m.kind === 'short' ? `<span class="th">${esc(m.text)}</span>` : ''; }
 function cCell(d) {   // one date of the month grid → { cls, style, inner }
   const id = shownType(d), t = id && TPLS[id], evs = calDates.filter(c => c.date === d && !c.deleted);
   const cls = `${isWE(d) ? 'we ' : ''}${d < TODAY ? 'past ' : ''}${d === TODAY ? 'today ' : ''}${cPanel && cPanel.d === d ? 'selday ' : ''}${t ? '' : 'empty'}`;
   const dt = t ? null : TPLS[PL.typeIdFor(d, null, TPLS)];   // 04r: an empty date still runs on its default type → dashed border in that colour
-  const style = t ? `background:color-mix(in srgb, ${t.color} 22%, var(--bg));border-color:${t.color}` : dt ? `border:1px dashed color-mix(in srgb, ${dt.color} 70%, var(--bg))` : '';
-  const inner = `<span class="dn">${dnum(d)}</span>${t ? art(t.icon || 'a04', 'cal') + `<span class="th">${esc(t.name)}</span>` : '<span class="art cal"></span><span class="th"></span>'}${evs.length ? '<span class="evd">cal</span>' : ''}${evs.some(c => !c.approved) ? '<span class="newd">new</span>' : ''}`;
+  const style = t ? `background:color-mix(in srgb, ${t.color} 28%, var(--bg));border-color:${t.color}` : dt ? `border:1px dashed color-mix(in srgb, ${dt.color} 70%, var(--bg))` : '';
+  const inner = `<span class="dn">${dnum(d)}</span>${t ? markHtml(t) + `<span class="bar" style="background:${t.color}"></span>` : ''}${evs.length ? '<span class="evd">cal</span>' : ''}${evs.some(c => !c.approved) ? '<span class="newd">new</span>' : ''}`;
   return { cls, style, inner };
 }
 function renderCal() {
@@ -1833,11 +1841,15 @@ function renderCal() {
   h += `<div class="monthhead"><button type="button" class="btn small" data-cmon="-1" aria-label="previous month">‹</button><b>${MONL[+selDay.slice(5, 7) - 1]} ${selDay.slice(0, 4)}</b><span><button type="button" class="btn small" data-cmon="1" aria-label="next month">›</button> <button type="button" class="btn small" data-ctoday="1">Today</button></span></div>`;
   h += `<div class="cal${cPaint ? ' painting' : ''}" id="calgrid">${DAYN.map((n, j) => `<span class="h${j >= 5 ? ' we' : ''}">${n}</span>`).join('')}${'<span></span>'.repeat(wdOf(MD[0]))}`;
   MD.forEach(d => { const c = cCell(d); h += `<button type="button" class="${c.cls}" data-cdate="${d}" style="${c.style}" aria-label="${dname(d)}${shownType(d) ? ', ' + esc(TPLS[shownType(d)].name) : ', no day type given (uses ' + esc((TPLS[PL.typeIdFor(d, null, TPLS)] || {}).name || 'the default') + ')'}">${c.inner}</button>`; });
-  h += '</div>';
+  h += '</div>' + calLegend(MD);
   if (cPanel && !cPaint) h += cPanelHtml();
   else if (!cPaint) h += `<div class="small muted" style="margin-bottom:8px">${MD.some(d => shownType(d)) ? 'Tap a date to change its day type or add a fixed date.' : 'Empty month: start with "Default days" (weekdays Workday, weekends Weekend), then paint what is different. Empty dates (dashed) use the default type anyway.'} <b style="color:var(--under)">cal</b> = calendar dates · <b style="color:#7A5300">new</b> = not approved yet.</div>`;
   h += cWeekGoals(cPanel ? cPanel.d : MD.includes(TODAY) ? TODAY : MD[0]);
   return h + '</div>';
+}
+function calLegend(MD) {   // F-022: colour + emoji / short name + the FULL name, only the day types used in this month
+  const used = tplIds().filter(id => MD.some(d => shownType(d) === id)); if (!used.length) return '';
+  return '<div class="legend2">' + used.map(id => { const t = TPLS[id], m = PL.dayMark(t); return `<span class="lg"><span class="sw" style="background:${t.color}"></span>${m.kind === 'none' ? '' : esc(m.text)}<span class="t">${esc(t.name)}</span></span>`; }).join('') + '</div>';
 }
 function cPanelHtml() {
   const d = cPanel.d, now = shownType(d), pick = cPanel.type || now, t = pick && TPLS[pick], def = PL.typeIdFor(d, null, TPLS);
@@ -1992,6 +2004,8 @@ function renderTpl() {
     const bl = (t.blocks || []).map((x, i) => ({ x, i })), own = !TPL_ORDER.includes(selTpl);
     h += `<div class="tedit"><div class="tlab">Name <span class="cnt">${String(t.name || '').length} / ${NAME_MAX}</span></div><input type="text" class="gin" id="tplName" maxlength="${NAME_MAX}" value="${esc(t.name)}" aria-label="Day type name" style="width:100%">`;
     h += `<div class="tlab">Picture</div><div class="iconpick">${ALL8.map(k => `<button type="button" class="${t.icon === k ? 'on' : ''}" data-ticon="${k}" aria-label="picture ${esc(TITLE[k])}">${art(k, 'sm')}<span>${esc(TITLE[k])}</span></button>`).join('')}</div>`;
+    h += `<div class="tlab">Emoji on calendar days <span class="cnt">optional</span></div><input type="text" class="gin" id="tplEmoji" value="${esc(PL.cleanEmoji(t.emoji))}" aria-label="Day type emoji" placeholder="tap, then use your emoji keyboard" style="width:100%">`;
+    h += `<div class="tlab">Short name on calendar days <span class="cnt">${PL.cleanShort(t.short).length} / ${PL.SHORT_MAX}</span></div><input type="text" class="gin" id="tplShort" maxlength="${PL.SHORT_MAX}" value="${esc(PL.cleanShort(t.short))}" aria-label="Day type short name" placeholder="optional, max ${PL.SHORT_MAX} characters" style="width:100%"><div class="small muted">If both are filled, the emoji is shown. If neither, only the colour.</div>`;
     h += `<div class="tlab">Colour</div><div class="palette">${PALETTE.map(c => `<button type="button" aria-label="colour ${c}" class="${c === t.color ? 'on' : ''}" data-tcolor="${c}" style="background:${c}"></button>`).join('')}</div>`;
     h += `<div class="tlab">Wake up · bedtime</div><div class="afrow">☀ <input class="tin" type="text" inputmode="numeric" maxlength="5" data-t24 data-tclock="wake" value="${fmtT(t.wake)}" aria-label="Wake up"> ☾ <input class="tin" type="text" inputmode="numeric" maxlength="5" data-t24 data-tclock="bed" value="${fmtT(t.bed)}" aria-label="Bedtime"><span class="small muted">awake ${fmtD(t.bed - t.wake)}</span></div>`;
     h += `<div class="tlab">🔒 Locked parts</div><div class="small muted" style="margin-bottom:4px">At least this long, placed inside its range (empty = any time). Days can move one for a day; a calendar date pushes it. To delete one, unlock it first.</div>`;
@@ -2155,6 +2169,19 @@ document.addEventListener('change', ev => {
     const n = cp(c), st = n.steps[+si]; st.k = st.c = el.value; st.sub = null; st.d = null; tNew = null; chPut(n); return;
   }
   if (ds.chsub != null) { if (el.value === '+') { tNew = 'c:' + ds.chsub; render(); const w = $('tNewName'); if (w) w.focus(); return; } tSetSub('c:' + ds.chsub, el.value ? { id: el.value, name: SUBNAME[el.value] } : null); }
+});
+document.addEventListener('input', ev => {   // F-022: emoji (one) and short name (max 4) of a day type; kept while typing, tidied when focus leaves
+  if (tab !== 'templates' || (ev.target.id !== 'tplEmoji' && ev.target.id !== 'tplShort') || !TPLS[selTpl]) return;
+  if (ev.target.id === 'tplShort') {
+    const v = PL.cleanShort(ev.target.value); TPLS[selTpl].short = v;
+    const c = ev.target.previousElementSibling && ev.target.previousElementSibling.querySelector('.cnt'); if (c) c.textContent = v.length + ' / ' + PL.SHORT_MAX;
+  } else TPLS[selTpl].emoji = PL.cleanEmoji(ev.target.value);
+  saveDraft();
+});
+document.addEventListener('focusout', ev => {   // show what was kept (only one emoji, max 4 characters)
+  const id = ev.target && ev.target.id; if (tab !== 'templates' || !TPLS[selTpl]) return;
+  if (id === 'tplEmoji') ev.target.value = PL.cleanEmoji(TPLS[selTpl].emoji);
+  if (id === 'tplShort') ev.target.value = PL.cleanShort(TPLS[selTpl].short);
 });
 document.addEventListener('input', ev => {   // the name counts while typing (max 12 characters, rule 14)
   if (tab !== 'templates' || ev.target.id !== 'tplName' || !TPLS[selTpl]) return;

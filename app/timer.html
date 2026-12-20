@@ -578,11 +578,15 @@ function propose(key, sub, t, o = {}) {
   const F = S.flow, was = F.pending;
   const r = running(), wasGrey = !!(r && F.confirm && F.confirm.id === r.id);
   const keepFrom = was && was.user ? Math.min(was.from, t) : null;
+  // round 3 (F-055): remember the tile that ran before a Pick, so ✕ on a waiting chain can put it back (same start, nothing logged for the pick)
+  const prev = o.user && r && !M.isUnplanned(r) ? { id: r.id, approved: !!r.approved, confirm: wasGrey ? Object.assign({}, F.confirm) : null }
+    : o.user && was && was.user && was.prev ? was.prev : null;
   clearChange();
   if (r && !M.isUnplanned(r)) { if (wasGrey || M.isAutopilot(r)) r.approved = true; endRunning(keepFrom != null ? keepFrom : t); }
   F.review = null; F.bed = null; F.morning = null;
   F.pending = { key, sub: sub || null, at: t, from: keepFrom != null ? keepFrom : was && !was.auto && !running() ? was.from : t, auto: false, touched: false, idx: planIdxFor(key), slot: o.slot != null ? o.slot : null, chain: o.chain || null };
   if (o.user) F.pending.user = true;
+  if (prev) F.pending.prev = prev;
   if (was && was.planEnd != null && !running()) F.pending.planEnd = was.planEnd;   // 04n rule 11: another tile picked while the plan's tile waits also counts from the planned end
   rewardMsg = '';
 }
@@ -1443,9 +1447,24 @@ function startChainTap(id, t) {
 }
 // ✕ (rule 9): on a waiting chain = the chain goes (its own grey tile too; the tile before keeps running); on a running chain =
 // the chain stops, its tile waits grey (tap = it goes on, not the chain; another tile counts from the ✕), Undo = the chain runs on
+// round 3 (F-055): ✕ on a chain that waits on a picked tile = Pick never happened: the tile before runs again from its old start
+function restorePrev(p) {
+  const F = S.flow, e = S.entries[S.entries.length - 1], v = p.prev;
+  if (!v || !e || e.id !== v.id || e.end == null) return false;
+  e.end = null; e.approved = v.approved;
+  F.pending = null; F.review = null; F.confirm = v.confirm || null; showAll = null;
+  return true;
+}
 function stopChainTap(t) {
   const F = S.flow, p = F.pending, r = running();
-  if (p) { if (p.startChain) { if (p.fromChain) F.pending = null; else delete p.startChain; } rewardMsg = ''; return; }
+  if (p) {
+    if (p.startChain) {
+      if (p.fromChain) F.pending = null;
+      else if (p.prev && restorePrev(p)) { /* round 3 (F-055): back on the tile that ran before Pick */ }
+      else delete p.startChain;
+    }
+    rewardMsg = ''; return;
+  }
   if (!r) return;
   let rec;
   if (userChainOn()) { rec = { kind: 'chainstop', run: Object.assign({}, F.run) }; F.run = null; }

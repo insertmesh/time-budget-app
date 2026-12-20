@@ -283,6 +283,22 @@
     const o = cp(t); o.id = id; delete o.u; o.blocks = (t.blocks || []).map(cleanBlock); o.blocks.forEach(x => delete x.repeat); return o;
   }
 
+
+  // ---- v0.10 round 3 (F-022): day marks in the calendar. A day type may have an emoji and/or a short name (max 4 characters). ----
+  const SHORT_MAX = 4;
+  const EMOJI_RE = /\p{Extended_Pictographic}|\p{Regional_Indicator}|[0-9#*]\uFE0F?\u20E3/u;
+  const graphemes = s => typeof Intl !== 'undefined' && Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].map(x => x.segment) : [...s];
+  // exactly one emoji (the first one in the text), or '' when the text holds none
+  function cleanEmoji(v) { const g = graphemes(String(v == null ? '' : v).trim()).find(x => EMOJI_RE.test(x)); return g || ''; }
+  // at most SHORT_MAX characters (letters count as characters; an emoji counts as one)
+  function cleanShort(v) { return graphemes(String(v == null ? '' : v).trim()).slice(0, SHORT_MAX).join('').trim(); }
+  // What a painted day shows besides its colour: { kind: 'emoji' | 'short' | 'none', text }. Emoji wins when a type has both.
+  function dayMark(t) {
+    const e = cleanEmoji(t && t.emoji); if (e) return { kind: 'emoji', text: e };
+    const s = cleanShort(t && t.short); if (s) return { kind: 'short', text: s };
+    return { kind: 'none', text: '' };
+  }
+
   // ---- 04m (rows 10, 12): typed times, 5-minute steps, insert before / after a block ----
   const STEP = 5;                                     // smallest step for every time and length in Plans
   const snap5 = m => Math.round(m / STEP) * STEP;
@@ -634,7 +650,7 @@
     entryDiff, goalDiff, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,
     layoutDay, perTile, isFlex, resizeEntry, addInGap, cutGap, splitEntry, yesCheck, yesTake, gapOf, extraIx,
-    goalMinutes, goalTargets, goalStatus, doneMinutes, cleanBlock, toDayRecord, toTemplateRecord, DRAFT_ONLY };
+    goalMinutes, goalTargets, goalStatus, doneMinutes, cleanBlock, toDayRecord, toTemplateRecord, DRAFT_ONLY, SHORT_MAX, cleanEmoji, cleanShort, dayMark };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBPlansLogic = api;
 })(typeof self !== 'undefined' ? self : this);
