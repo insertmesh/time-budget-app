@@ -48,9 +48,6 @@ textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent); ou
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 0; }
 .row label { font-size: 13px; color: var(--muted); display: block; }
 .row.one { grid-template-columns: 1fr; }
-details { margin: 12px 0 0; font-size: 14px; }
-details summary { color: var(--accent); cursor: pointer; font-weight: 600; }
-details label { font-size: 13px; color: var(--muted); display: block; margin: 8px 0 3px; }
 .send { display: block; width: 100%; margin: 14px 0 0; border: 0; border-radius: 12px; padding: 13px; background: var(--accent); color: #fff; font: 700 16px var(--font-ui); cursor: pointer; }
 @media (prefers-color-scheme: dark) { .send { color: #10201b; } }
 .send:disabled { opacity: .5; cursor: default; }
@@ -88,12 +85,6 @@ details label { font-size: 13px; color: var(--muted); display: block; margin: 8p
         <div><label for="name">Your name (optional)</label><input id="name" maxlength="60"></div>
       </div>
 
-      <details>
-        <summary>Add a screenshot link</summary>
-        <label for="img">Upload the image anywhere (for example <a href="https://imgur.com/upload" target="_blank" rel="noopener">imgur.com</a>) and paste its link:</label>
-        <input id="img" type="url" placeholder="https://…">
-      </details>
-
       <button class="send" id="send" type="submit">Send</button>
       <div class="status" id="status" aria-live="polite"></div>
     </form>
@@ -110,7 +101,7 @@ details label { font-size: 13px; color: var(--muted); display: block; margin: 8p
 const FORM = {
   id: '1FAIpQLSeYyWLfw942DSvjA0o7wKBuFf_R6JPNuYzWAPVn6V2P9AauQw',
   entries: { kind: 'entry.240508226', screen: 'entry.299997008', what: 'entry.830631340', device: 'entry.198104739',
-             image: 'entry.299391013', name: 'entry.1140473963' }   // image: empty would hide the screenshot box
+             name: 'entry.1140473963' }
 };
 
 /* app screen key → the option text in the Form's "Which screen?" dropdown */
@@ -165,7 +156,6 @@ $('device').value = DEVICES.includes(savedDev) ? savedDev : guessDevice();
 $('device').addEventListener('change', () => { try { localStorage.setItem(DEV_KEY, $('device').value); } catch (e) {} });
 const device = () => $('device').value;
 
-if (!FORM.entries.image) document.querySelector('details').hidden = true;
 const base = () =>'https://docs.google.com/forms/d/e/' + FORM.id;
 if (FORM.id) { $('formLink').href = base() + '/viewform'; $('realForm').hidden = false; }
 else { $('send').disabled = true; $('status').textContent = 'Not connected yet: sending opens soon.'; }
@@ -179,13 +169,13 @@ $('fb').addEventListener('submit', async e => {
   const E = FORM.entries, body = new URLSearchParams();
   const put = (k, v) => { if (E[k] && v) body.append(E[k], v); };
   put('what', what); put('kind', kind); put('screen', $('screen').value); put('device', device());
-  put('image', $('img').value.trim()); put('name', $('name').value.trim());
+  put('name', $('name').value.trim());
   try { localStorage.setItem(NAME_KEY, $('name').value.trim()); } catch (e2) {}
   $('send').disabled = true; say('Sending…');
   try {
     // Google doesn't let the page read its reply ("no-cors"), so a finished request counts as sent.
     await fetch(base() + '/formResponse', { method: 'POST', mode: 'no-cors', body });
-    $('what').value = ''; $('img').value = '';
+    $('what').value = '';
     kind = ''; [...$('kinds').querySelectorAll('button')].forEach(x => x.setAttribute('aria-pressed', 'false'));
     say('Sent ✓ Thank you! Anything else?', 'ok');
     $('what').focus();
