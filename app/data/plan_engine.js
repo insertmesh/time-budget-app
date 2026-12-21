@@ -94,6 +94,16 @@
     const es = ordered(entries).filter(e => e.cat === k);
     return (sub && es.find(e => (e.acts || []).some(a => a.sub === sub))) || es.find(e => e.kind === 'must') || es[0] || null;
   }
+  /* v0.11 F-071: day type Autofill rule = { mode: 'all'|'some'|'none', off: ['cat:<categoryId>' | 'sub:<activityId>'] } (missing = all)
+     'some' lets an entry be autofilled unless its category, its main activity, or all of its activities are unticked (in `off`). */
+  function fillAllows(rule, e) {
+    if (!rule || rule.mode !== 'some') return !rule || rule.mode !== 'none';
+    const off = new Set(rule.off || []);
+    if (off.has('cat:' + e.cat)) return false;
+    const acts = (e.acts || []).map(a => a.sub).filter(Boolean);
+    if (acts.length && acts.every(s => off.has('sub:' + s))) return false;
+    const ms = mainSub(e); return !(ms.sub && off.has('sub:' + ms.sub));
+  }
   function mainSub(e) {
     const s = (e.acts || []).filter(a => !a.lock).sort((a, b) => b.min - a.min)[0] || (e.acts || [])[0];
     return s ? { sub: s.sub, d: s.d } : { sub: null, d: null };
@@ -224,7 +234,7 @@
       .concat(((rec && rec.extra) || []).map((b, i) => Object.assign({ id: 'x' + (b.id || '#' + i), k: b.k, sub: b.sub || null, d: b.d || null, dur: b.dur, extra: true }, b.xl ? { xl: true } : {})));
     // 04q3: a locked part left out for this day (plans.logic withSkips: skipped + was) lowers its entry's week goal instead of coming back as goal time
     const skipped = (t.blocks || []).filter(b => b.skipped).map(b => ({ k: b.k, sub: b.sub || null, d: b.d || null, dur: b.wasWork ? set.workmin : (b.was || 0) }));
-    return { iso, type, wake, bed, frame, freeRuns, usable, small, pre, skipped, fill: !!(rec && rec.fill), adj: adj0, ord: (rec && rec.ord) || null, gapAt: (rec && rec.gapAt) || {} };
+    return { iso, type, wake, bed, frame, freeRuns, usable, small, pre, skipped, fillRule: t.fill || null, fill: !!(rec && rec.fill), adj: adj0, ord: (rec && rec.ord) || null, gapAt: (rec && rec.gapAt) || {} };
   }
 
   /* goal time into the free runs, in priority order; what doesn't fit runs past bedtime (late)
@@ -310,6 +320,13 @@
       sh.forEach(x => { perDay[x.d][e.id] = x.m; });
     });
     if (!set.autofill) days.forEach(d => { if (!fr[d].fill) perDay[d] = {}; });   // 04t: Days Suggest writes fill at once (no preview any more)
+    // v0.11 F-071: a day type's Autofill row. The shares above were spread over ALL days as before; only now the shares a day type
+    // does not allow are set to 0 = dropped (never moved to other days). A day with `fill` (Suggest) is filled like "All".
+    days.forEach(d => {
+      const rule = fr[d].fillRule; if (!rule || rule.mode === 'all' || fr[d].fill) return;
+      if (rule.mode === 'none') { perDay[d] = {}; return; }
+      entries.forEach(e => { if (perDay[d][e.id] && !fillAllows(rule, e)) perDay[d][e.id] = 0; });
+    });
     days.forEach(d => { Object.keys(chainD[d]).forEach(id => { if (perDay[d][id]) perDay[d][id] = Math.max(0, perDay[d][id] - chainD[d][id]); }); });
     const blocks = {}; days.forEach(d => { blocks[d] = layDay(fr[d], perDay[d], order, entries); });
     const room = Math.max(0, left);
@@ -488,7 +505,7 @@
   const api = {
     STEP, MINGAP, MINCHUNK, GOAL_STEP, NAME_MAX, KINDS, SLIDER_MODES, SETTINGS,
     settingsOf, addDays, weekdayOf, mondayOf, weekOf,
-    goalOf, actEnd, actWeekMin, weekEntries, ordered, owner, mainSub, entryProblems, tileList, missingSubs, typeName,
+    goalOf, actEnd, actWeekMin, weekEntries, ordered, owner, mainSub, fillAllows, entryProblems, tileList, missingSubs, typeName,
     isLocked, lockedUnits, placeParts, chainTimeline, chainHome, chainsByTile, defaultType, frameDay, layDay,
     planWeek, floorOf, goalShown, plannedWeek, dayBlocks,
     tappedByEntry, tapSum, setActivity, setGoal, stepGoal, plannedSoFar, status, suggest, overdueNeeds

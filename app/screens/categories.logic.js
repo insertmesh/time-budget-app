@@ -144,10 +144,10 @@
     if (!e) return { ok: false, msg: 'Give ' + s.name + ' goal time in Goals first.' };
     const cur = (e.acts || []).find(x => x.sub === s.id), now = cur ? cur.min || 0 : 0;
     if (cur && cur.lock) return { ok: false, msg: 'Locked: unlock it first.' };
-    const want = req.v != null ? req.v : PLG.actStep(now, req.dir);
+    const want = req.v != null ? req.v : (req.perDay ? PLG.actStepDay(now, req.dir) : PLG.actStep(now, req.dir));
     const es = cp(data.entries || []);
     if (!cur) { const o = es.find(x => x.id === e.id); o.acts = o.acts || []; o.acts.push({ sub: s.id, d: s.name, min: 0 }); }
-    const r = PE.setActivity(es, e.id, s.id, want, { mode: env.mode, tapped: env.tapped || {}, floor: env.week ? PE.floorOf(env.week, e.id) : 0, step: 15 });
+    const r = PE.setActivity(es, e.id, s.id, want, { mode: env.mode, tapped: env.tapped || {}, floor: env.week ? PE.floorOf(env.week, e.id) : 0, step: req.perDay ? 5 : 15 });
     const ne = r.entries.find(x => x.id === e.id), na = ne.acts.find(x => x.sub === s.id);
     let msg = '';
     if (na.min !== want && want > now) msg = "Can't go higher: the other activities have no free time left (it is tapped or locked). Raise the goal with + instead.";

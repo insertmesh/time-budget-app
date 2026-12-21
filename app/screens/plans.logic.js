@@ -384,6 +384,18 @@
   function actView(min, tot) { min = Math.max(0, Math.round(+min || 0)); return { h: Math.floor(min / 60), m: min % 60, pct: Math.min(100, min / Math.max(1, tot || 1) * 100) }; }
   // minutes a slider drag at fraction f (0..1) of its scale would give: 15-min snap, same as the boxes
   function actFromSlider(f, tot) { return Math.round(Math.max(0, Math.min(1, f)) * tot / 15) * 15; }
+  /* v0.11 (F-072): "Per day" view of a goal. Stored minutes stay per WEEK; per day = week / 7 rounded to 5 min, typed per-day value x 7 is saved.
+     Only an edit saves: switching the view never changes a stored value. */
+  const dayOf = wk => Math.max(0, Math.round((+wk || 0) / 7 / 5) * 5);
+  function actFromBoxesDay(h, m) { const v = lenFromBoxes(h, m); return v == null ? null : Math.min(1440, v) * 7; }   // typed per day (snapped to 5) -> minutes per week
+  function actStepDay(wk, dir) { return Math.max(0, dayOf(wk) + (dir < 0 ? -5 : 5)) * 7; }                            // one 5-min-per-day step -> minutes per week
+  function actFromSliderDay(f, tot) { return Math.round(Math.max(0, Math.min(1, f)) * tot / 35) * 35; }                // slider drag snaps to 35 min a week (= 5 min a day)
+  /* "about X in total until <date>": weeks from the Monday of this week to the end date, a partial last week counts whole; null = no line */
+  function totalUntil(weekMin, monday, end) {
+    if (!end || !monday || end < monday) return null;
+    const ms = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)), weeks = Math.floor((ms(end) - ms(monday)) / 86400000 / 7) + 1;
+    return { weeks, min: Math.round((+weekMin || 0) * weeks) };
+  }
   // a day record as saved by the Days tab: only the fields that carry something (so "no change" compares equal)
   const DAY_FIELDS = ['base', 'wake', 'bed', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord', 'gapAt'];   // 04s: ord = the day's own block order (▲ / ▼) · 04u: gapAt = unplanned time kept right after an entry
   function cleanDay(rec) {
@@ -668,7 +680,7 @@
     return { ok: need <= 0, entries: es, who };
   }
 
-  const api = { STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, actView, actFromSlider, cleanDay, DAY_FIELDS, addDays,
+  const api = { STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, actView, actFromSlider, dayOf, actFromBoxesDay, actStepDay, actFromSliderDay, totalUntil, cleanDay, DAY_FIELDS, addDays,
     chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, retypeDay, defaultDays,
     entryDiff, goalDiff, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,

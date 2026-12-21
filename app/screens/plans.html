@@ -472,6 +472,7 @@ body { padding: 0; }
 .tl .tcard .tmark { font-size: 20px; line-height: 1.2; font-weight: 800; }
 .tl .tcard .plus { font-size: 26px; line-height: 46px; height: 46px; }
 .tl .tedit { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: var(--bg); margin-bottom: 14px; }
+.tl .tfcat { padding: 4px 0; border-bottom: 1px solid var(--line); } .tl .tfrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 4px; min-height: 36px; } .tl .tfsub { display: flex; margin-left: 24px; font-size: 14px; }
 .tl .tlab { font-size: 12px; font-weight: 800; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .06em; }
 .tl .tlab .cnt { float: right; text-transform: none; letter-spacing: 0; font-weight: 600; }
 .tl .gin { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 15px; }
@@ -934,7 +935,8 @@ function renderDay() {
   const big = !SET.numbers ? (st.over ? `<span class="big over">Past bedtime</span>` : st.left ? `<span class="big left">Time left</span><span class="cap">to plan</span>` : `<span class="big zero">Day is full</span>`)   // 04r: numbers off
     : st.over ? `<span class="cap">Past bedtime</span><span class="big over">+${fmtD(st.over)}</span>`
     : `<span class="cap">Left to plan</span><span class="big ${st.left ? 'left' : 'zero'}">${st.left ? fmtD(st.left) : '0 min'}</span>`;
-  const sug = SET.autofill || rec.fill ? '' : st.left >= 15 ? `<button type="button" class="btn small" data-dsug="go">Suggest</button>` : '';   // 04t: Accept / Undo of a Suggest = the bar
+  // F-071: a day type on Autofill None shows Suggest too
+  const sug = (SET.autofill && !(t.fill && t.fill.mode === 'none')) || rec.fill ? '' : st.left >= 15 ? `<button type="button" class="btn small" data-dsug="go">Suggest</button>` : '';   // 04t: Accept / Undo of a Suggest = the bar
   stickyExtra = chips + `<div class="budget"><div class="sumrow2">${big}<span class="pill" style="background:${t.color}">${esc(t.name)}</span>${sug ? `<span class="sugb">${sug}</span>` : ''}</div>
     <div class="barline"><span title="wake up">☀ ${fmtT(f.wake)}</span>${dayBarN(B, f, st)}<span title="bedtime">☾ ${fmtT(f.bed)}</span></div></div>`;
   h += nightBox('last', cur, f);
@@ -1352,6 +1354,10 @@ function gPutWeek(fields) {
   const mon = gMon(), wr = Object.assign({ id: mon }, gWeekRec() || {}, fields); delete wr.u;
   writing = true; try { TBData.put('week', wr); } finally { writing = false; }
 }
+// v0.11 (F-072): Goals "Per day · Per week" view (setting goalview). Stored goals stay minutes per WEEK; only an edit saves (typed per day x 7).
+const gDay = () => TBData.setting('goalview', 'week') === 'day';
+const gShow = wk => gDay() ? PL.dayOf(wk) : Math.max(0, Math.round(wk || 0));   // what the boxes / steppers show
+const gUnit = () => gDay() ? 'day' : 'week';
 const gOpts = (W, eid, tapped, mode) => ({ mode: mode || SET.slider, tapped, floor: PE.floorOf(W, eid), step: 15 });   // 04s: sliders and the − / + snap to 15 min
 // the entry a tile's new activity joins: the tile's Must, else its first entry; none → a new Want
 function gHome(k, es) {
@@ -1374,6 +1380,7 @@ function renderGoals() {
   const W = gWeek(gBufLive), tapped = gTapped(W), now = gNow(W);
   let h = '<div class="gl">' + gCameBox(W, tapped, now);
   h += `<div class="weekline"><button type="button" class="wknav" data-gshift="-7" aria-label="previous week">‹</button><span>Week ${PL.isoWeek ? PL.isoWeek(W.days[0]) + ' · ' : ''}${dname(W.days[0])} – ${dname(W.days[6])}${W.days.includes(TODAY) ? ' · this week' : ''}</span><button type="button" class="wknav" data-gshift="7" aria-label="next week">›</button></div>`;
+  h += `<div class="givesw"><span>Show goals</span><span class="seg">${[['day', 'Per day'], ['week', 'Per week']].map(([v, l]) => `<button type="button" data-gview="${v}" aria-pressed="${(gDay() ? 'day' : 'week') === v}">${l}</button>`).join('')}</span><span class="small muted">${gDay() ? 'Per day: a value you type is saved ×7 as the week\'s goal.' : 'Switching only changes the view, no goal changes.'}</span></div>`;
   // C7: activities are added, renamed, moved and deleted only in Categories
   h += `<button type="button" class="pagelink" data-gcats="1"><span>📂 Categories &amp; activities<small>add, rename, move or delete activities</small></span><span>›</span></button>`;
   SECS.forEach(([kind, label, sub]) => {
@@ -1401,7 +1408,7 @@ function gTile(W, e, tapped, now) {
   if (!open) return h + '</div>';
   const fx = W.fixedE[e.id] || 0, sk = (W.skipE || {})[e.id] || 0, goal = PE.goalShown(W, e), tp = tapped[e.id] || {};   // 04w (S28): same number as the header
   h += '<div class="gbody">';
-  h += `<div class="catedit"><span class="lbl0">Goal per week</span><span class="stepper"><button type="button" data-ggoal="${e.id}" data-n="-1" aria-label="30 min less">−</button>${SET.numbers ? lenField(goal, `data-ggoalf="${e.id}" data-cur="${goal}"`, 'Goal per week') : ''}<button type="button" data-ggoal="${e.id}" data-n="1" aria-label="30 min more">+</button></span>`;
+  h += `<div class="catedit"><span class="lbl0">Goal per ${gUnit()}</span><span class="stepper"><button type="button" data-ggoal="${e.id}" data-n="-1" aria-label="${gDay() ? '5' : '30'} min less">−</button>${SET.numbers ? lenField(gShow(goal), `data-ggoalf="${e.id}" data-cur="${gShow(goal)}"`, 'Goal per ' + gUnit()) : ''}<button type="button" data-ggoal="${e.id}" data-n="1" aria-label="${gDay() ? '5' : '30'} min more">+</button></span>`;
   // C7: ⋯ menu at the top, far from the sliders: move the category to another section (it cannot be taken out)
   h += `<details class="mini"><summary aria-label="more">⋯</summary><div class="pop"><div class="lbl">Move to</div><div class="seg">${SECS.map(([kd, lb]) => `<button type="button" data-gmoveto="${e.id}" data-v="${kd}" aria-pressed="${e.kind === kd}">${lb}</button>`).join('')}</div><div class="info">A category cannot be taken out: move it to another section.</div></div></details></div>`;
   if (fx || sk) h += `<div class="fxnote">${fx ? `🔒 ${N(fx)} locked parts / 📌 calendar dates this week: the goal can't go lower.` : ''}${sk ? ` ${N(sk)} left out this week (Days) · the week's goal is that much lower.` : ''}</div>`;
@@ -1409,9 +1416,9 @@ function gTile(W, e, tapped, now) {
   const tot = Math.max(1, gSl && gSl.eid === e.id ? gSl.tot : gScale(e, mode));
   (e.acts || []).forEach((a, i) => {
     if (gArchivedAct(a)) return;   // v0.11: archived activities stay hidden here
-    const t = tp[a.sub] || 0, key = e.id + '|' + a.sub, op = !!gSet[key], v = PL.actView(a.min, tot), nm = esc(SUBNAME[a.sub] || a.d || '');
-    h += `<div class="gsub" data-gse="${e.id}" data-gsi="${i}"><span class="arrows"><button type="button" data-gsup="${e.id}|${i}" aria-label="${esc(a.d || '')}: higher priority"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-gsdn="${e.id}|${i}" aria-label="${esc(a.d || '')}: lower priority"${i === (e.acts || []).length - 1 ? ' disabled' : ''}>▼</button></span><button type="button" class="sn nmb" data-gset="${key}" aria-expanded="${op}"><b>${nm}</b>${a.until ? ' <span class="tag new">this week</span>' : ''}<span class="sub">${esc(gtLabel(a))}</span></button><span class="sv">${SET.numbers ? lenField(a.min, `data-gactf="${key}" data-cur="${a.min}"`, (a.d || 'Activity') + ' per week') : ''}<button type="button" class="arw${op ? ' on' : ''}" data-gset="${key}" aria-expanded="${op}" aria-label="${op ? 'Close' : 'Open'} ${esc(a.d || '')}">▶</button></span><button type="button" class="lk${a.lock ? ' on' : ''}" data-glock="${e.id}|${a.sub}" title="${a.lock ? 'locked (red): never gives time. Tap to unlock' : 'unlocked (yellow). Tap to lock'}" aria-pressed="${!!a.lock}" aria-label="${a.lock ? 'unlock' : 'lock'} ${esc(a.d || '')}">${LOCKI(!!a.lock)}</button>`;
-    h += `<div class="ssl${a.lock ? ' locked' : ''}" data-gssl="${e.id}|${a.sub}" role="slider" aria-label="${esc(a.d || '')} minutes a week" aria-valuenow="${a.min}"><span class="f" style="width:${v.pct}%"></span><span class="tpd" style="width:${Math.min(100, t / tot * 100)}%"></span><span class="kn" style="left:${v.pct}%"></span></div>`;
+    const t = tp[a.sub] || 0, key = e.id + '|' + a.sub, op = !!gSet[key], v = PL.actView(a.min, tot), sh = gShow(a.min), nm = esc(SUBNAME[a.sub] || a.d || '');
+    h += `<div class="gsub" data-gse="${e.id}" data-gsi="${i}"><span class="arrows"><button type="button" data-gsup="${e.id}|${i}" aria-label="${esc(a.d || '')}: higher priority"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-gsdn="${e.id}|${i}" aria-label="${esc(a.d || '')}: lower priority"${i === (e.acts || []).length - 1 ? ' disabled' : ''}>▼</button></span><button type="button" class="sn nmb" data-gset="${key}" aria-expanded="${op}"><b>${nm}</b>${a.until ? ' <span class="tag new">this week</span>' : ''}<span class="sub">${esc(gtLabel(a))}</span></button><span class="sv">${SET.numbers ? lenField(sh, `data-gactf="${key}" data-cur="${sh}"`, (a.d || 'Activity') + ' per ' + gUnit()) : ''}<button type="button" class="arw${op ? ' on' : ''}" data-gset="${key}" aria-expanded="${op}" aria-label="${op ? 'Close' : 'Open'} ${esc(a.d || '')}">▶</button></span><button type="button" class="lk${a.lock ? ' on' : ''}" data-glock="${e.id}|${a.sub}" title="${a.lock ? 'locked (red): never gives time. Tap to unlock' : 'unlocked (yellow). Tap to lock'}" aria-pressed="${!!a.lock}" aria-label="${a.lock ? 'unlock' : 'lock'} ${esc(a.d || '')}">${LOCKI(!!a.lock)}</button>`;
+    h += `<div class="ssl${a.lock ? ' locked' : ''}" data-gssl="${e.id}|${a.sub}" role="slider" aria-label="${esc(a.d || '')} minutes a ${gUnit()}" aria-valuenow="${a.min}"><span class="f" style="width:${v.pct}%"></span><span class="tpd" style="width:${Math.min(100, t / tot * 100)}%"></span><span class="kn" style="left:${v.pct}%"></span></div>`;
     if (SET.numbers && t) h += `<span class="info">${fmtD(t)} tapped so far</span>`;
     h += gSetHtml(e, a);
     h += '</div>';
@@ -1442,7 +1449,9 @@ function gSetHtml(e, a) {
   if (!open) return '';
   const ty = GTY.find(t => t[0] === g.type) || GTY[2];
   let h = `<div class="gpanel gfold"><div class="lbl">Name</div><input type="text" class="gname" data-gname="${key}" value="${esc(SUBNAME[a.sub] || a.d || '')}" aria-label="Rename the activity" maxlength="30">`;
-  h += `<div class="lbl">Time per week</div><span class="stepper"><button type="button" data-gastep="${key}" data-n="-1" aria-label="15 min less">−</button><span>${fmtD(a.min)}</span><button type="button" data-gastep="${key}" data-n="1" aria-label="15 min more">+</button></span>`;
+  h += `<div class="lbl">Time per ${gUnit()}</div><span class="stepper"><button type="button" data-gastep="${key}" data-n="-1" aria-label="${gDay() ? '5' : '15'} min less">−</button><span>${fmtD(gShow(a.min))}</span><button type="button" data-gastep="${key}" data-n="1" aria-label="${gDay() ? '5' : '15'} min more">+</button></span>`;
+  { const end = PE.actEnd(a), tu = end && g.type !== 'once' && g.type !== 'open' ? PL.totalUntil(PE.actWeekMin(a, PE.mondayOf(TODAY)), PE.mondayOf(TODAY), end) : null;   // F-072: read-only total
+    if (tu) h += `<div class="info">≈ ${fmtD(tu.min)} in total until ${niceD(end)} <span class="muted">(${tu.weeks} week${tu.weeks === 1 ? '' : 's'}, a part week counts whole)</span></div>`; }
   h += `<div class="lbl">Goal type</div><div class="types">${GTY.map(t => `<button type="button" data-gtype="${t[0]}"${at} aria-pressed="${g.type === t[0]}"><i>${t[1]}</i>${t[2]}</button>`).join('')}</div><p class="hint">${ty[3]}</p>`;
   if (g.type === 'once') {
     const evs = calDates.filter(c => !c.deleted && c.date >= TODAY).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : x.start - y.start);
@@ -1691,9 +1700,9 @@ function gDelCame(id) {
 // pool / Unplanned math in the engine.
 function gActSet(key, v, dir) {
   const [eid, sub] = key.split('|'), e = EN.find(x => x.id === eid), a = e && (e.acts || []).find(x => x.sub === sub); if (!a) return false;
-  const want = v != null ? v : PL.actStep(a.min, dir);
+  const dayV = gDay(), want = v != null ? v : (dayV ? PL.actStepDay(a.min, dir) : PL.actStep(a.min, dir));
   if (a.lock) { toast('Locked: unlock it first.'); return false; }
-  const W = gWeek(), r = PE.setActivity(EN, eid, sub, want, gOpts(W, eid, gTapped(W))), na = (r.entries.find(x => x.id === eid).acts || []).find(x => x.sub === sub);
+  const W = gWeek(), r = PE.setActivity(EN, eid, sub, want, Object.assign(gOpts(W, eid, gTapped(W)), dayV ? { step: 5 } : {})), na = (r.entries.find(x => x.id === eid).acts || []).find(x => x.sub === sub);
   if (na.min !== want && want > a.min) toast("Can't go higher: the other activities have no free time left (it is tapped or locked). Raise the goal with + instead.");
   else if (na.min !== want && want < a.min) toast("Can't go lower: tapped time or locked parts hold it.");
   gSave(r.entries); gReopen(); return na.min === want;
@@ -1756,10 +1765,12 @@ function goalsClick(ev) {
     gSave(PL.addEntry(EN, k, kind, gSubs(), id), `${TITLE[k]} added to ${SECN[kind]}.`); gOpen[id] = true; gAddSec = null; gReopen(); render(); return true;
   }
   if ((e = q('[data-ggoal]'))) {
-    const W = gWeek(), id = e.dataset.ggoal, r = PE.stepGoal(EN, id, +e.dataset.n, gOpts(W, id, gTapped(W)));
+    const W = gWeek(), id = e.dataset.ggoal, ee = EN.find(x => x.id === id);
+    const r = gDay() ? PE.setGoal(EN, id, Math.max(0, PL.dayOf(Math.max(PE.goalOf(ee), PE.floorOf(W, id))) + (+e.dataset.n < 0 ? -5 : 5)) * 7, Object.assign(gOpts(W, id, gTapped(W)), { step: 5 })) : PE.stepGoal(EN, id, +e.dataset.n, gOpts(W, id, gTapped(W)));
     if (!r.change && +e.dataset.n < 0) toast("Can't go lower: locked parts, calendar dates or tapped time hold it."); else { gSave(r.entries); gReopen(); }
     render(); return true;
   }
+  if ((e = q('[data-gview]'))) { writing = true; try { TBData.setSetting('goalview', e.dataset.gview); } finally { writing = false; } render(); return true; }
   if ((e = q('[data-gmode]'))) { const v = e.dataset.gmode; writing = true; try { TBData.setSetting('slider', v); } finally { writing = false; } SET = PE.settingsOf(Object.assign({}, SET, { slider: v })); render(); return true; }
   if ((e = q('[data-glock]'))) { const [id, sub] = e.dataset.glock.split('|'); gSave(PL.toggleLock(EN, id, sub)); render(); return true; }
   if ((e = q('[data-gtog]')) && !q('.arrows') && !q('details.mini')) { const id = e.dataset.gtog; gOpen[id] = !gOpen[id]; render(); return true; }
@@ -1793,13 +1804,14 @@ document.addEventListener('focusout', ev => {   // Goals: typed goal per week (t
     render(); return;
   }
   if (w.dataset.gactf != null) {   // v0.11: the activity's typed time (h + min, rounds to 15) = the same save as the slider
-    const v = PL.actFromBoxes(w.querySelector('.lh').value, w.querySelector('.lm').value);
+    const dv = gDay(), v = dv ? PL.actFromBoxesDay(w.querySelector('.lh').value, w.querySelector('.lm').value) : PL.actFromBoxes(w.querySelector('.lh').value, w.querySelector('.lm').value);
     if (v == null) { toast('Could not read that. Type hours and minutes, e.g. 1 h 30 min.'); render(); return; }
-    if (v !== +w.dataset.cur) gActSet(w.dataset.gactf, v, 0); render(); return;
+    if ((dv ? v / 7 : v) !== +w.dataset.cur) gActSet(w.dataset.gactf, v, 0); render(); return;   // per day: data-cur is the shown per-day value
   }
   if (w.dataset.ggoalf == null) return;
-  const v = lenOf(w); if (v == null) { toast('Could not read that. Type hours and minutes, e.g. 7 h 30 min.'); render(); return; }
+  let v = lenOf(w); if (v == null) { toast('Could not read that. Type hours and minutes, e.g. 7 h 30 min.'); render(); return; }
   const id = w.dataset.ggoalf; if (v === +w.dataset.cur) return;
+  if (gDay()) v = Math.min(1440, v) * 7;   // per day typed: saved x 7 per week
   const W = gWeek(), r = PE.setGoal(EN, id, v, Object.assign(gOpts(W, id, gTapped(W)), { step: 5 }));   // typed values stay exact (5 min)
   if (PE.goalOf(r.entries.find(e => e.id === id)) !== v) toast("That is below what locked parts, calendar dates or tapped time hold: set to the lowest it can be.");
   gSave(r.entries); gReopen(); render();
@@ -1817,14 +1829,14 @@ function gPaintSl(eid) {   // in place: bars, knobs and numbers of one tile
     if (f) f.style.width = Math.min(100, a.min / gSl.tot * 100) + '%';
     if (kn) kn.style.left = Math.min(100, a.min / gSl.tot * 100) + '%';
     const tp = el.querySelector('.tpd'); if (tp) tp.style.width = Math.min(100, t / gSl.tot * 100) + '%';
-    if (sv) { const lh = sv.querySelector('.lh'), lm = sv.querySelector('.lm'), v = PL.actView(a.min, gSl.tot); if (lh) lh.value = v.h; if (lm) lm.value = String(v.m).padStart(2, '0'); const sp = el.closest('.gsub').querySelector('.gfold .stepper span'); if (sp) sp.textContent = fmtD(a.min); }
+    if (sv) { const lh = sv.querySelector('.lh'), lm = sv.querySelector('.lm'), v = PL.actView(gShow(a.min), 1); if (lh) lh.value = v.h; if (lm) lm.value = String(v.m).padStart(2, '0'); const sp = el.closest('.gsub').querySelector('.gfold .stepper span'); if (sp) sp.textContent = fmtD(gShow(a.min)); }
     el.setAttribute('aria-valuenow', a.min);
   });
 }
 function gMoveSl(x) {
   const s = gSl, el = document.querySelector(`[data-gssl="${s.eid}|${s.sub}"]`); if (!el) return;
   const r = el.getBoundingClientRect(), v = Math.max(0, Math.min(1, (x + s.off - r.left) / r.width)) * s.tot;
-  s.want = v; EN = PE.setActivity(s.base, s.eid, s.sub, v, gOpts(s.W, s.eid, s.tapped)).entries; gPaintSl(s.eid);
+  s.want = v; EN = PE.setActivity(s.base, s.eid, s.sub, v, Object.assign(gOpts(s.W, s.eid, s.tapped), gDay() ? { step: 35 } : {})).entries; gPaintSl(s.eid);
 }
 document.addEventListener('pointerdown', ev => {
   if (tab !== 'goals' || !ev.target.closest) return;
@@ -2050,6 +2062,25 @@ function tBlock(x, i) {
     <div class="tpr small">${lenField(x.dur, `data-tlen="${i}"`, 'Length')} <button type="button" class="chip" data-tlock="${i}">🔒 Lock it</button></div>${tNew === 'b:' + i ? tNewRow(x.k) : ''}</div><button type="button" class="x" data-tbdel="${i}" aria-label="delete this block">×</button></div>`;
 }
 function tcardMark(x) { const m = PL.dayMark(x); return m.kind === 'none' ? '' : `<span class="tmark">${esc(m.text)}</span>`; }   // F-059: no tile picture on a day type; show its emoji / short name
+// v0.11 F-071: Autofill row of a day type: t.fill = { mode: 'all'|'some'|'none', off: ['cat:<id>' | 'sub:<id>'] } (missing = all)
+let tfOpen = {};   // category ids unfolded in the Autofill row
+function tFillRow(t) {
+  const f = t.fill || { mode: 'all' }, mode = f.mode === 'some' || f.mode === 'none' ? f.mode : 'all', off = new Set(f.off || []);
+  const MODES = [['all', 'All'], ['some', 'Only chosen'], ['none', 'None']];
+  let h = `<div class="tlab">Autofill</div><div class="chips" role="radiogroup" aria-label="Autofill">${MODES.map(m => `<button type="button" class="chip${mode === m[0] ? ' on' : ''}" role="radio" aria-checked="${mode === m[0]}" data-tfmode="${m[0]}">${m[1]}</button>`).join('')}</div>`;
+  h += `<div class="small muted" style="margin-top:4px">${mode === 'all' ? 'Goal time fills every free spot of this day type, as the Settings switch "Autofill days" says.' : mode === 'none' ? 'Days of this type start empty; Days shows Suggest for them.' : 'Only the ticked categories and activities are filled in on days of this type. Unticked ones stay empty on these days; their time is not moved to other days.'}</div>`;
+  if (mode === 'some') {
+    h += `<div class="tfl">${ALL8.map(k => {
+      const subs = SUBS[k] || [], cOn = !off.has('cat:' + k), open = !!tfOpen[k];
+      let r = `<div class="tfcat"><label class="tfrow"><input type="checkbox" data-tfcat="${k}"${cOn ? ' checked' : ''}> <b>${esc(TITLE[k] || k)}</b></label>`;
+      if (subs.length) r += `<button type="button" class="textlink" style="font-size:13px" data-tfopen="${k}" aria-expanded="${open}">${open ? '▾ activities' : '▸ activities'}</button>`;
+      if (open) r += subs.map(s => `<label class="tfrow tfsub"><input type="checkbox" data-tfsub="${s.id}"${cOn && !off.has('sub:' + s.id) ? ' checked' : ''}${cOn ? '' : ' disabled'}> ${esc(s.name)}</label>`).join('');
+      return r + '</div>';
+    }).join('')}</div>`;
+  }
+  return h;
+}
+function tFillSet(t, mode, off) { t.fill = { mode, off: mode === 'some' ? off : [] }; if (mode === 'all') delete t.fill; render(); }
 function renderTpl() {
   const ids = tplIds(); if (!TPLS[selTpl]) selTpl = ids[0];
   const t = TPLS[selTpl];
@@ -2064,6 +2095,7 @@ function renderTpl() {
     h += `<div class="tlab">Short name on calendar days <span class="cnt">${PL.cleanShort(t.short).length} / ${PL.SHORT_MAX}</span></div><input type="text" class="gin" id="tplShort" maxlength="${PL.SHORT_MAX}" value="${esc(PL.cleanShort(t.short))}" aria-label="Day type short name" placeholder="optional, max ${PL.SHORT_MAX} characters" style="width:100%"><div class="small muted">If both are filled, the emoji is shown. If neither, only the colour.</div>`;
     h += `<div class="tlab">Colour</div><div class="palette">${PALETTE.map(c => `<button type="button" aria-label="colour ${c}" class="${c === t.color ? 'on' : ''}" data-tcolor="${c}" style="background:${c}"></button>`).join('')}</div>`;
     h += `<div class="tlab">Wake up · bedtime</div><div class="afrow">☀ <input class="tin" type="text" inputmode="numeric" maxlength="5" data-t24 data-tclock="wake" value="${fmtT(t.wake)}" aria-label="Wake up"> ☾ <input class="tin" type="text" inputmode="numeric" maxlength="5" data-t24 data-tclock="bed" value="${fmtT(t.bed)}" aria-label="Bedtime"><span class="small muted">awake ${fmtD(t.bed - t.wake)}</span></div>`;
+    h += tFillRow(t);
     h += `<div class="tlab">🔒 Locked parts</div><div class="small muted" style="margin-bottom:4px">At least this long, placed inside its range (empty = any time). Days can move one for a day; a calendar date pushes it. To delete one, unlock it first.</div>`;
     const lk = bl.filter(o => isLk(o.x));
     if (!lk.length) h += '<div class="small muted">None.</div>';
@@ -2145,6 +2177,8 @@ function tplClick(ev) {
   }
   if (!t) return false;
   if ((e = q('[data-tcolor]'))) { t.color = e.dataset.tcolor; render(); return true; }
+  if ((e = q('[data-tfmode]'))) { const m = e.dataset.tfmode, was = t.fill || {}; tFillSet(t, m, m === 'some' ? (was.off || []).slice() : []); return true; }
+  if ((e = q('[data-tfopen]'))) { const k = e.dataset.tfopen; tfOpen[k] = !tfOpen[k]; render(); return true; }
   if ((e = q('[data-tadd]'))) {
     const lock = e.dataset.tadd === 'lock', k = lock ? 'a06' : 'a03', s = (SUBS[k] || [])[0];
     t.blocks = (t.blocks || []).concat(Object.assign({ k, d: s ? s.name : null, sub: s ? s.id : null, dur: lock ? 30 : 60, pin: null }, lock ? { lock: {} } : {}));
@@ -2200,6 +2234,11 @@ document.addEventListener('change', ev => {
   const el = ev.target, ds = el.dataset || {}, t = TPLS[selTpl];
   if (el.id === 'tplName') { render(); return; }
   if (!t) return;
+  if (ds.tfcat != null || ds.tfsub != null) {   // F-071: tick / untick a category or an activity in "Only chosen"
+    const off = new Set((t.fill && t.fill.off) || []), key = ds.tfcat != null ? 'cat:' + ds.tfcat : 'sub:' + ds.tfsub;
+    if (el.checked) off.delete(key); else off.add(key);
+    tFillSet(t, 'some', [...off]); return;
+  }
   if (ds.tclock) {
     const v = PL.parseClock(el.value, ds.tclock === 'bed' ? t.wake : undefined);
     if (v == null) toast('Could not read that. Type e.g. 07:30.');
@@ -2279,7 +2318,7 @@ const BAR_LBL = [   // data attribute → what the bar says
   ['gup', 'Category moved up'], ['gdn', 'Category moved down'], ['gsup', 'Activity moved up'], ['gsdn', 'Activity moved down'], ['gmoveto', 'Category moved'], ['gaddent', 'Category added'],
   ['ggoal', 'Goal per week'], ['ggoalf', 'Goal per week'], ['gssl', 'Activity slider'], ['gmh', 'Buffer / Unplanned'], ['glock', 'Lock'], ['gsug', 'Suggest'],
   ['gfkeep', 'New activity kept'], ['gfdrop', 'New activity dropped'], ['gcdel', 'Item deleted'], ['gcok', 'New item'], ['gchange', 'Week opened again'],
-  ['gtype', 'Goal type'], ['gname', 'Activity renamed'], ['gastep', 'Activity time'], ['gactf', 'Activity time'], ['gattach', 'Goal: calendar date'], ['gevery', 'Goal: every'], ['gunit', 'Goal: every'], ['gfx', 'Goal: fixed'], ['gat', 'Goal: time'], ['guntil', 'Goal: until'], ['guntild', 'Goal: until date'],
+  ['gtype', 'Goal type'], ['gname', 'Activity renamed'], ['gastep', 'Activity time'], ['gview', 'Goals view'], ['gactf', 'Activity time'], ['gattach', 'Goal: calendar date'], ['gevery', 'Goal: every'], ['gunit', 'Goal: every'], ['gfx', 'Goal: fixed'], ['gat', 'Goal: time'], ['guntil', 'Goal: until'], ['guntild', 'Goal: until date'],
   ['cdefault', 'Default days'], ['capply', 'Day changed'], ['copen', 'Day changed'],
   ['tbdel', 'Part removed'], ['tdelok', 'Part removed'], ['tadd', 'Block added'], ['tnorm', 'Part'], ['tlock', 'Part'], ['tk', 'Part'], ['tsub', 'Part'], ['tnewok', 'Part'], ['tfrom', 'Part range'], ['tto', 'Part range'], ['tlen', 'Part length'],
   ['tnewtype', 'Day type added'], ['tdeltype', 'Day type deleted'], ['tcolor', 'Colour'], ['tclock', 'Wake up / bedtime'],
