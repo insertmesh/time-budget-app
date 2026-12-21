@@ -376,6 +376,14 @@
     const v = (+h || 0) * 60 + (+m || 0);
     return Math.min(1440, snap5(v));
   }
+  /* v0.11 (F-058): Goals activity row. Typed boxes (h, min) snap to 15 min (like the slider and the - / +); null = can't read it. */
+  function actFromBoxes(h, m) { const v = lenFromBoxes(h, m); return v == null ? null : Math.min(1440, Math.round(v / 15) * 15); }
+  // one 15-min step for the fold-out - / + (never below 0)
+  function actStep(min, dir) { return Math.max(0, Math.round(((+min || 0) + (dir < 0 ? -15 : 15)) / 15) * 15); }
+  // the boxes and the slider show the SAME minutes: one function gives both views
+  function actView(min, tot) { min = Math.max(0, Math.round(+min || 0)); return { h: Math.floor(min / 60), m: min % 60, pct: Math.min(100, min / Math.max(1, tot || 1) * 100) }; }
+  // minutes a slider drag at fraction f (0..1) of its scale would give: 15-min snap, same as the boxes
+  function actFromSlider(f, tot) { return Math.round(Math.max(0, Math.min(1, f)) * tot / 15) * 15; }
   // a day record as saved by the Days tab: only the fields that carry something (so "no change" compares equal)
   const DAY_FIELDS = ['base', 'wake', 'bed', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord', 'gapAt'];   // 04s: ord = the day's own block order (▲ / ▼) · 04u: gapAt = unplanned time kept right after an entry
   function cleanDay(rec) {
@@ -645,7 +653,7 @@
     return { ok: need <= 0, entries: es, who };
   }
 
-  const api = { STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, cleanDay, DAY_FIELDS, addDays,
+  const api = { STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, actView, actFromSlider, cleanDay, DAY_FIELDS, addDays,
     chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, defaultDays,
     entryDiff, goalDiff, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,

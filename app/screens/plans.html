@@ -392,6 +392,17 @@ body { padding: 0; }
 .chip .lki { display: inline; vertical-align: middle; width: 16px; height: 16px; }
 .blk .row .arrows button { width: 26px; height: 22px; }
 .gl .gsub .arrows button { width: 28px; height: 16px; font-size: 9px; }
+.gl .gsub .nmb { text-align: left; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; min-width: 0; font: inherit; }
+.gl .gsub .nmb b { display: block; overflow-wrap: anywhere; line-height: 1.25; } .gl .gsub .nmb .sub { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+.gl .gsub .sv { display: inline-flex; align-items: center; gap: 4px; }
+.gl .gsub .arw { width: 30px; height: 30px; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 0; transition: transform .15s; }
+.gl .gsub .arw.on { transform: rotate(90deg); background: var(--accent-soft); }
+.gl .gfold { background: var(--bg); } .gl .gfold input.gname { width: 100%; font-weight: 700; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 14px; }
+.gl .gfold .stepper span { min-width: 64px; }
+.gl .types { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.gl .types button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 8px 6px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 14px; }
+.gl .types button[aria-pressed=true] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.gl .types i { font-style: normal; } .gl .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .gl .gsub .info { grid-column: 2 / 5; font-size: 12px; color: var(--muted); }
 .gl .ssl { grid-column: 2 / 5; position: relative; height: 14px; border-radius: 7px; background: var(--line); touch-action: none; cursor: ew-resize; margin: 6px 0 4px; }
 .gl .ssl .f { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: repeating-linear-gradient(45deg, var(--accent) 0 4px, color-mix(in srgb, var(--accent) 35%, transparent) 4px 8px); }
@@ -487,7 +498,7 @@ body { padding: 0; }
 .tl .ctot { margin: 0 0 4px 14px; padding: 2px 8px; font-size: 12px; border-left: 3px solid var(--accent); color: var(--muted); }
 .tl .tnewrow { margin-top: 4px; } .tl .tnewrow .gin { flex: 1 1 140px; font-size: 14px; }
 </style>
-<script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="../data/plan_engine.js"></script><script src="../data/time24.js"></script><script src="../data/sleep.js"></script><script src="yes_check.logic.js"></script><script src="abar.js"></script>
+<script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="categories.logic.js"></script><script src="../data/plan_engine.js"></script><script src="../data/time24.js"></script><script src="../data/sleep.js"></script><script src="yes_check.logic.js"></script><script src="abar.js"></script>
 <script src="../sync/google.js"></script><script src="../calendar/calendar.logic.js"></script><script src="../calendar/calendar.js"></script>   <!-- 05b: calendar sync -->
 </head>
 <body class="idle-2 shadow-drop">
@@ -1396,9 +1407,10 @@ function gTile(W, e, tapped, now) {
   h += `<div class="givesw"><span>More time for one activity comes from</span><span class="seg">${[['low', 'lowest first'], ['equal', 'all equally'], ['off', 'off']].map(([v, l]) => `<button type="button" data-gmode="${v}" aria-pressed="${mode === v}">${l}</button>`).join('')}</span><span class="small muted">${mode === 'off' ? 'Off: more raises the goal (from Unplanned, or red overtime).' : 'Less always goes to Unplanned.'}</span></div>`;
   const tot = Math.max(1, gSl && gSl.eid === e.id ? gSl.tot : gScale(e, mode));
   (e.acts || []).forEach((a, i) => {
-    const t = tp[a.sub] || 0;
-    h += `<div class="gsub" data-gse="${e.id}" data-gsi="${i}"><span class="arrows"><button type="button" data-gsup="${e.id}|${i}" aria-label="${esc(a.d || '')}: higher priority"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-gsdn="${e.id}|${i}" aria-label="${esc(a.d || '')}: lower priority"${i === (e.acts || []).length - 1 ? ' disabled' : ''}>▼</button></span><span class="sn">${esc(SUBNAME[a.sub] || a.d || '')}${a.until ? ' <span class="tag new">this week</span>' : ''}</span><span class="sv">${N(a.min)}</span><button type="button" class="lk${a.lock ? ' on' : ''}" data-glock="${e.id}|${a.sub}" title="${a.lock ? 'locked (red): never gives time. Tap to unlock' : 'unlocked (yellow). Tap to lock'}" aria-pressed="${!!a.lock}" aria-label="${a.lock ? 'unlock' : 'lock'} ${esc(a.d || '')}">${LOCKI(!!a.lock)}</button>`;
-    h += `<div class="ssl${a.lock ? ' locked' : ''}" data-gssl="${e.id}|${a.sub}" role="slider" aria-label="${esc(a.d || '')} minutes a week" aria-valuenow="${a.min}"><span class="f" style="width:${Math.min(100, a.min / tot * 100)}%"></span><span class="tpd" style="width:${Math.min(100, t / tot * 100)}%"></span><span class="kn" style="left:${Math.min(100, a.min / tot * 100)}%"></span></div>`;
+    if (gArchivedAct(a)) return;   // v0.11: archived activities stay hidden here
+    const t = tp[a.sub] || 0, key = e.id + '|' + a.sub, op = !!gSet[key], v = PL.actView(a.min, tot), nm = esc(SUBNAME[a.sub] || a.d || '');
+    h += `<div class="gsub" data-gse="${e.id}" data-gsi="${i}"><span class="arrows"><button type="button" data-gsup="${e.id}|${i}" aria-label="${esc(a.d || '')}: higher priority"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-gsdn="${e.id}|${i}" aria-label="${esc(a.d || '')}: lower priority"${i === (e.acts || []).length - 1 ? ' disabled' : ''}>▼</button></span><button type="button" class="sn nmb" data-gset="${key}" aria-expanded="${op}"><b>${nm}</b>${a.until ? ' <span class="tag new">this week</span>' : ''}<span class="sub">${esc(gtLabel(a))}</span></button><span class="sv">${SET.numbers ? lenField(a.min, `data-gactf="${key}" data-cur="${a.min}"`, (a.d || 'Activity') + ' per week') : ''}<button type="button" class="arw${op ? ' on' : ''}" data-gset="${key}" aria-expanded="${op}" aria-label="${op ? 'Close' : 'Open'} ${esc(a.d || '')}">▶</button></span><button type="button" class="lk${a.lock ? ' on' : ''}" data-glock="${e.id}|${a.sub}" title="${a.lock ? 'locked (red): never gives time. Tap to unlock' : 'unlocked (yellow). Tap to lock'}" aria-pressed="${!!a.lock}" aria-label="${a.lock ? 'unlock' : 'lock'} ${esc(a.d || '')}">${LOCKI(!!a.lock)}</button>`;
+    h += `<div class="ssl${a.lock ? ' locked' : ''}" data-gssl="${e.id}|${a.sub}" role="slider" aria-label="${esc(a.d || '')} minutes a week" aria-valuenow="${a.min}"><span class="f" style="width:${v.pct}%"></span><span class="tpd" style="width:${Math.min(100, t / tot * 100)}%"></span><span class="kn" style="left:${v.pct}%"></span></div>`;
     if (SET.numbers && t) h += `<span class="info">${fmtD(t)} tapped so far</span>`;
     h += gSetHtml(e, a);
     h += '</div>';
@@ -1420,18 +1432,24 @@ function gtLabel(a) {
   if (g.until && (g.type === 'regular' || g.type === 'custom')) s += ' · until ' + niceD(g.until);
   return s;
 }
+const GTY = [['open', '∞', 'Open ended', 'No time goal needed. With a time it is a rough goal.'], ['once', '📍', 'One time', 'Happens once.'], ['regular', '🔁', 'Regular', 'A time every week, you choose when.'], ['custom', '🗓️', 'Custom', 'Every N days / weeks / months.'], ['fixed', '📌', 'Fixed', 'Same time each day / week / month.']];
+const gArchivedAct = a => { const s = gSubsAll().find(x => x.id === a.sub); return !!(s && s.archived); };
+// v0.11 (F-057/F-058): the fold-out = the same parts as More → Categories (Name, Time per week - / +, Goal type buttons) + the type's settings.
+// Move / Remove stay on Categories only.
 function gSetHtml(e, a) {
   const key = e.id + '|' + a.sub, g = gtOf(a), open = !!gSet[key], at = ` data-gk="${key}"`;
-  let h = `<button type="button" class="gset" data-gset="${key}" aria-expanded="${open}"><span>⚙ ${gtLabel(a)}</span><i>${open ? '▾' : '›'}</i></button>`;
-  if (!open) return h;
-  h += `<div class="gpanel"><div class="lbl">Goal type</div><div class="seg">${Object.entries(GT).map(([v, l]) => `<button type="button" data-gtype="${v}"${at} aria-pressed="${g.type === v}">${l}</button>`).join('')}</div>`;
+  if (!open) return '';
+  const ty = GTY.find(t => t[0] === g.type) || GTY[2];
+  let h = `<div class="gpanel gfold"><div class="lbl">Name</div><input type="text" class="gname" data-gname="${key}" value="${esc(SUBNAME[a.sub] || a.d || '')}" aria-label="Rename the activity" maxlength="30">`;
+  h += `<div class="lbl">Time per week</div><span class="stepper"><button type="button" data-gastep="${key}" data-n="-1" aria-label="15 min less">−</button><span>${fmtD(a.min)}</span><button type="button" data-gastep="${key}" data-n="1" aria-label="15 min more">+</button></span>`;
+  h += `<div class="lbl">Goal type</div><div class="types">${GTY.map(t => `<button type="button" data-gtype="${t[0]}"${at} aria-pressed="${g.type === t[0]}"><i>${t[1]}</i>${t[2]}</button>`).join('')}</div><p class="hint">${ty[3]}</p>`;
   if (g.type === 'once') {
     const evs = calDates.filter(c => !c.deleted && c.date >= TODAY).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : x.start - y.start);
     h += `<div class="info">${g.on ? 'Only on that calendar date.' : 'Only this week (no calendar date attached).'}</div><div class="iq">Attach to a calendar date <select data-gattach="1"${at}><option value="">none</option>${evs.map(c => `<option value="${c.id}"${g.cal === c.id ? ' selected' : ''}>${esc(c.d || TITLE[c.k] || '')} · ${niceD(c.date)}</option>`).join('')}</select></div>`;
   }
-  if (g.type === 'regular') h += '<div class="info">The same goal every week. The slider above is the amount.</div>';
+  if (g.type === 'regular') h += '<div class="info">The same goal every week. The time above is the amount.</div>';
   if (g.type === 'custom') h += `<div class="iq">Every <input type="number" min="1" max="99" value="${g.n}" data-gevery="1"${at} style="width:52px"> <select data-gunit="1"${at}>${['days', 'weeks', 'months'].map(u => `<option${g.unit === u ? ' selected' : ''}>${u}</option>`).join('')}</select></div><div class="info">The amount is <b>per round</b>: e.g. every 2 weeks, 4 h. One week may be 0 and the next 4 h, the goal is still met. Needs an end: set "until" below.</div>`;
-  if (g.type === 'fixed') h += `<div class="iq">Same time each <select data-gfx="1"${at}>${['day', 'week', 'month'].map(u => `<option${g.fx === u ? ' selected' : ''}>${u}</option>`).join('')}</select> at <input data-gat="1"${at} value="${esc(g.at)}" style="width:58px" inputmode="numeric" maxlength="5"></div><div class="info">Fixed items become calendar dates (press Add to calendar when you accept). The slider is the length.</div>`;
+  if (g.type === 'fixed') h += `<div class="iq">Same time each <select data-gfx="1"${at}>${['day', 'week', 'month'].map(u => `<option${g.fx === u ? ' selected' : ''}>${u}</option>`).join('')}</select> at <input data-gat="1"${at} value="${esc(g.at)}" style="width:58px" inputmode="numeric" maxlength="5"></div><div class="info">Fixed items become calendar dates (press Add to calendar when you accept). The time above is the length.</div>`;
   if (g.type === 'fixed') {   // 04u (04t open item 2): Fixed → calendar dates via "Add to calendar"
     const n = g.series ? calDates.filter(c => c.series === g.series && c.date >= TODAY).length : 0;
     h += `<div class="acts"><button type="button" class="btn small primary" data-gfxcal="${key}">Add to calendar</button>${n ? `<span class="small muted">${n} date${n > 1 ? 's' : ''} in your calendar</span>` : ''}</div><div class="info">${syncOn() ? 'Goes into the in-app calendar and your Google calendar "Time Budget plans" (calendar sync is on in Settings).' : 'Goes into the in-app calendar only (calendar sync is off in Settings).'}</div>`;
@@ -1668,6 +1686,34 @@ function gDelCame(id) {
   calDates = TBData.list('calendar_date'); delete gTry[id]; delete gYes[id];
   gDone.push({ k: c.k, text: `${c.name || TITLE[c.k]} · deleted${c.how === 'week' ? ' (its dates from today on too)' : ''}` });
 }
+// v0.11: set an activity's weekly minutes (typed boxes: v; - / +: dir = -1 / +1 from now). Same path as the slider: PE.setActivity with 15-min steps,
+// pool / Unplanned math in the engine.
+function gActSet(key, v, dir) {
+  const [eid, sub] = key.split('|'), e = EN.find(x => x.id === eid), a = e && (e.acts || []).find(x => x.sub === sub); if (!a) return false;
+  const want = v != null ? v : PL.actStep(a.min, dir);
+  if (a.lock) { toast('Locked: unlock it first.'); return false; }
+  const W = gWeek(), r = PE.setActivity(EN, eid, sub, want, gOpts(W, eid, gTapped(W))), na = (r.entries.find(x => x.id === eid).acts || []).find(x => x.sub === sub);
+  if (na.min !== want && want > a.min) toast("Can't go higher: the other activities have no free time left (it is tapped or locked). Raise the goal with + instead.");
+  else if (na.min !== want && want < a.min) toast("Can't go lower: tapped time or locked parts hold it.");
+  gSave(r.entries); gReopen(); return na.min === want;
+}
+// v0.11: Rename from Goals = the Categories rename (TBCatsLogic.rename: name changes in the activity, the goal entries, chains, templates, taps)
+function gRename(key, name) {
+  const sub = key.split('|')[1], D = { subs: gSubsAll(), entries: EN, templates: TBData.list('template'), chains: TBData.list('chain'), taps: (() => { try { return TBData.entries(); } catch (x) { return []; } })() };
+  const r = TBCatsLogic.rename(D, sub, name); if (!r.ok) { if (r.msg) toast(r.msg); return false; }
+  writing = true;
+  try {
+    Object.keys(r.put).forEach(t => r.put[t].forEach(rec => { const o = Object.assign({}, rec); delete o.u; TBData.put(t, o); }));
+    Object.keys(r.del).forEach(t => r.del[t].forEach(id => TBData.remove(t, id)));
+    r.taps.forEach(x => { try { TBData.updateEntry(x.id, x.patch); } catch (e) { /* tap gone */ } });
+    if (r.put.entry) {
+      const want = TBDefaults.legacyGoals(TBData.list('entry')), have = TBData.list('goal');
+      Object.values(want).forEach(g => { const o = have.find(x => x.id === g.id); if (!o || JSON.stringify(Object.assign({}, o, g)) !== JSON.stringify(o)) { const c = Object.assign({}, o || {}, g); delete c.u; TBData.put('goal', c); } });
+      have.forEach(g => { if (!want[g.id]) TBData.remove('goal', g.id); });
+    }
+  } finally { writing = false; }
+  loadStatic(); EN = TBData.list('entry'); GOALS = TBData.list('goal'); return true;
+}
 function goalsClick(ev) {
   if (tab !== 'goals') return false;
   const q = s => ev.target.closest(s); let e;
@@ -1676,6 +1722,7 @@ function goalsClick(ev) {
   if ((e = q('[data-garch]'))) { gArch = !gArch; render(); return true; }
   if ((e = q('[data-gset]'))) { const k = e.dataset.gset; gSet[k] = !gSet[k]; render(); return true; }
   if ((e = q('[data-gfxcal]'))) { gFixedCal(e.dataset.gfxcal); render(); return true; }
+  if ((e = q('[data-gastep]'))) { gActSet(e.dataset.gastep, null, +e.dataset.n); render(); return true; }
   if ((e = q('[data-gtype]'))) { gSetGt(e.dataset.gk, { type: e.dataset.gtype }); render(); return true; }
   if ((e = q('[data-gup]'))) { gMoveEntry(e.dataset.gup, -1); render(); return true; }
   if ((e = q('[data-gdn]'))) { gMoveEntry(e.dataset.gdn, 1); render(); return true; }
@@ -1719,7 +1766,9 @@ function goalsClick(ev) {
 }
 document.addEventListener('click', ev => { if (goalsClick(ev)) ev.stopImmediatePropagation(); });
 document.addEventListener('change', ev => {   // 04t: goal settings (selects, number, date, checkbox, time)
-  if (tab !== 'goals') return; const el = ev.target, d = el.dataset || {}; if (!d.gk) return;
+  if (tab !== 'goals') return; const el = ev.target, d = el.dataset || {};
+  if (d.gname) { gRename(d.gname, el.value); render(); return; }
+  if (!d.gk) return;
   if (d.gattach) { const c = calDates.find(x => x.id === el.value); gSetGt(d.gk, c ? { on: c.date, cal: c.id, week: null } : { on: '', cal: '', week: gMon() }); }
   else if (d.gevery) gSetGt(d.gk, { n: Math.max(1, Math.min(99, Math.round(+el.value) || 1)) });
   else if (d.gunit) gSetGt(d.gk, { unit: el.value });
@@ -1742,6 +1791,11 @@ document.addEventListener('focusout', ev => {   // Goals: typed goal per week (t
     if (open) { gYes[c.id] = { st: 'ask' }; toast('Length changed: ask "Can I say yes?" again.'); }
     render(); return;
   }
+  if (w.dataset.gactf != null) {   // v0.11: the activity's typed time (h + min, rounds to 15) = the same save as the slider
+    const v = PL.actFromBoxes(w.querySelector('.lh').value, w.querySelector('.lm').value);
+    if (v == null) { toast('Could not read that. Type hours and minutes, e.g. 1 h 30 min.'); render(); return; }
+    if (v !== +w.dataset.cur) gActSet(w.dataset.gactf, v, 0); render(); return;
+  }
   if (w.dataset.ggoalf == null) return;
   const v = lenOf(w); if (v == null) { toast('Could not read that. Type hours and minutes, e.g. 7 h 30 min.'); render(); return; }
   const id = w.dataset.ggoalf; if (v === +w.dataset.cur) return;
@@ -1762,7 +1816,7 @@ function gPaintSl(eid) {   // in place: bars, knobs and numbers of one tile
     if (f) f.style.width = Math.min(100, a.min / gSl.tot * 100) + '%';
     if (kn) kn.style.left = Math.min(100, a.min / gSl.tot * 100) + '%';
     const tp = el.querySelector('.tpd'); if (tp) tp.style.width = Math.min(100, t / gSl.tot * 100) + '%';
-    if (sv) sv.textContent = N(a.min);
+    if (sv) { const lh = sv.querySelector('.lh'), lm = sv.querySelector('.lm'), v = PL.actView(a.min, gSl.tot); if (lh) lh.value = v.h; if (lm) lm.value = String(v.m).padStart(2, '0'); const sp = el.closest('.gsub').querySelector('.gfold .stepper span'); if (sp) sp.textContent = fmtD(a.min); }
     el.setAttribute('aria-valuenow', a.min);
   });
 }
@@ -2224,7 +2278,7 @@ const BAR_LBL = [   // data attribute → what the bar says
   ['gup', 'Category moved up'], ['gdn', 'Category moved down'], ['gsup', 'Activity moved up'], ['gsdn', 'Activity moved down'], ['gmoveto', 'Category moved'], ['gaddent', 'Category added'],
   ['ggoal', 'Goal per week'], ['ggoalf', 'Goal per week'], ['gssl', 'Activity slider'], ['gmh', 'Buffer / Unplanned'], ['glock', 'Lock'], ['gsug', 'Suggest'],
   ['gfkeep', 'New activity kept'], ['gfdrop', 'New activity dropped'], ['gcdel', 'Item deleted'], ['gcok', 'New item'], ['gchange', 'Week opened again'],
-  ['gtype', 'Goal type'], ['gattach', 'Goal: calendar date'], ['gevery', 'Goal: every'], ['gunit', 'Goal: every'], ['gfx', 'Goal: fixed'], ['gat', 'Goal: time'], ['guntil', 'Goal: until'], ['guntild', 'Goal: until date'],
+  ['gtype', 'Goal type'], ['gname', 'Activity renamed'], ['gastep', 'Activity time'], ['gactf', 'Activity time'], ['gattach', 'Goal: calendar date'], ['gevery', 'Goal: every'], ['gunit', 'Goal: every'], ['gfx', 'Goal: fixed'], ['gat', 'Goal: time'], ['guntil', 'Goal: until'], ['guntild', 'Goal: until date'],
   ['cdefault', 'Default days'], ['capply', 'Day changed'], ['copen', 'Day changed'],
   ['tbdel', 'Part removed'], ['tdelok', 'Part removed'], ['tadd', 'Block added'], ['tnorm', 'Part'], ['tlock', 'Part'], ['tk', 'Part'], ['tsub', 'Part'], ['tnewok', 'Part'], ['tfrom', 'Part range'], ['tto', 'Part range'], ['tlen', 'Part length'],
   ['tnewtype', 'Day type added'], ['tdeltype', 'Day type deleted'], ['tcolor', 'Colour'], ['tclock', 'Wake up / bedtime'],

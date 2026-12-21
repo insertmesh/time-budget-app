@@ -7,6 +7,8 @@
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
 <script src="abar.js"></script>
+<script src="plans.logic.js"></script>
+<script src="../data/plan_engine.js"></script>
 <script src="categories.logic.js"></script>
 <style>
 :root {
@@ -70,6 +72,12 @@ input[type=text], input:not([type]), select { border: 1px solid var(--line); bac
 .types { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .types button { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 6px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 14px; cursor: pointer; }
 .types button[aria-pressed=true] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.stepper { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.stepper button { width: 34px; height: 34px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; font-weight: 800; padding: 0; cursor: pointer; }
+.stepper > span.val { min-width: 64px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lenf { display: inline-flex; align-items: center; gap: 2px; }
+.lenf input { width: 34px; padding: 4px 2px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: inherit; font-size: 15px; }
+.lenf i { font-style: normal; font-size: 11px; color: var(--muted); margin-right: 2px; }
 .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .del { border: 0; background: none; color: var(--warn); text-decoration: underline; font-size: 13px; padding: 8px 0 0; cursor: pointer; }
 .confirm { background: var(--warn-soft); border-radius: 10px; padding: 8px 10px; font-size: 13px; margin: 4px 0; }
@@ -128,13 +136,27 @@ function tileArt(id, cls = '') {
 }
 
 // ---------- data (04t, 02r C7): activities = subcategory records; Categories is the one place to add, rename, move or delete them ----------
-const PL = TBCatsLogic, SECN = { must: 'Musts', need: 'Needs', want: 'Wants' };
-let CATS = [], TITLE = {}, D = null, saving = false;
+const PL = TBCatsLogic, PLG = TBPlansLogic, PE = TBPlanEngine, SECN = { must: 'Musts', need: 'Needs', want: 'Wants' };
+let CATS = [], TITLE = {}, D = null, saving = false, NUM = true;
 const S = { cat: null, del: null, open: null, arch: false };
 const TY = [['open', '∞', 'Open ended', 'No time goal needed. With a time it is a rough goal.'], ['once', '📍', 'One time', 'Happens once. Pick the date in Goals.'], ['regular', '🔁', 'Regular', 'A time every week, you choose when.'], ['custom', '🗓️', 'Custom', 'Every N days / weeks / months. Set it in Goals.'], ['fixed', '📌', 'Fixed', 'Same time each day / week / month. Set it in Goals.']];
 const $ = id => document.getElementById(id), $v = $('view');
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const hm = m => { m = Math.round(m || 0); const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}h ${r}` : `${h}h`) : `${r} min`; };
+// two-box time field [h] h [min] min (same markup and look as Goals); numbers off = no boxes (words only), like Goals' row
+function lenField(m, attrs, label) {
+  m = Math.max(0, Math.round(m || 0));
+  return `<span class="lenf" ${attrs}><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" class="lh" value="${Math.floor(m / 60)}" aria-label="${label}: hours"><i>h</i><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" class="lm" value="${String(m % 60).padStart(2, '0')}" aria-label="${label}: minutes"><i>min</i></span>`;
+}
+// the engine's week for the saved data (same input Goals builds in engIn / gWeek) → what setActivity needs: week, tapped time by entry, slider mode
+function timeEnv() {
+  const ex = PLG.engineCtx(TBData), SET = PE.settingsOf(ex.settings || { slider: TBData.setting('slider', PE.SETTINGS.slider) }), today = TBDefaults.dayKey();
+  const tpls = {}; TBData.list('template').forEach(t => { const x = JSON.parse(JSON.stringify(t)); delete x.u; tpls[t.id] = x; });
+  const sk = PLG.withSkips(tpls, TBData.list('day')), wr = TBData.get('week', PE.mondayOf(today));
+  const W = PE.planWeek({ date: today, types: sk.types, dayRecords: sk.dayRecords, calendar: TBData.list('calendar_date'), chains: D.chains, entries: D.entries, settings: SET, buffer: wr && wr.buffer != null ? wr.buffer : null });
+  let taps = []; try { taps = TBData.entries(); } catch (e) { taps = []; }
+  return { PE, week: W, mode: SET.slider, numbers: SET.numbers, tapped: PE.tappedByEntry(D.entries, D.subs.filter(s => !s.archived), taps, W.days, TBDefaults.dayKey) };
+}
 function weekStart() {   // this week's Monday, 04:00 (the app's day starts at 04:00)
   const d = new Date(TBDefaults.dayKey() + 'T04:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime();
 }
@@ -145,6 +167,7 @@ function load() {
   let taps = []; try { taps = TBData.entries(); } catch (e) { taps = []; }
   D = { subs: TBData.list('subcategory'), entries: TBData.list('entry'), templates: TBData.list('template'), chains: TBData.list('chain'), taps };
   if (!S.cat || !TITLE[S.cat]) S.cat = CATS[0] && CATS[0].id;
+  try { NUM = PE.settingsOf(PLG.engineCtx(TBData).settings || { numbers: TBData.setting('numbers', PE.SETTINGS.numbers) }).numbers; NUM = NUM !== false && NUM !== 'false'; } catch (e) { NUM = true; }
 }
 
 // ---------- the bar (02r A8): one change = what it changed in the records and taps; Undo puts back only those ----------
@@ -207,6 +230,7 @@ function render() {
     h += `<div class="act"><div class="actrow"><button type="button" class="nm" data-actopen="${s.id}" aria-expanded="${op}"><b>${nm}</b><span>${ty[1]} ${ty[2]} · ${u.entry ? 'goal ' + hm(u.min) : 'no goal time'}${u.week ? ' · tapped ' + hm(u.week) : ''}</span></button><button type="button" class="arrow" data-actopen="${s.id}" aria-expanded="${op}" aria-label="${op ? 'Close' : 'Open'} ${nm}">▶</button></div>`;
     if (op) {
       h += `<div class="open"><span class="lbl">Name</span><input data-actname="${s.id}" value="${nm}" aria-label="Rename the activity" maxlength="30">`
+        + `<span class="lbl">Time per week</span><span class="stepper"><button type="button" data-acttime="${s.id}" data-n="-1" aria-label="15 min less">−</button>${NUM ? lenField(u.min, `data-actf="${s.id}" data-cur="${u.min}"`, nm + ' per week') : `<span class="val">${hm(u.min)}</span>`}<button type="button" data-acttime="${s.id}" data-n="1" aria-label="15 min more">+</button></span>`
         + `<span class="lbl">Goal type</span><div class="types">${TY.map(t => `<button type="button" data-actty="${s.id}" data-v="${t[0]}" aria-pressed="${ty[0] === t[0]}"><i>${t[1]}</i>${t[2]}</button>`).join('')}</div><p class="hint">${ty[3]}</p>`
         + `<span class="lbl">Move to another category</span><select data-actmove="${s.id}" aria-label="move ${nm} to another category"><option value="">Move to…</option>${CATS.filter(c => c.id !== k).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>`
         + `<div><button type="button" class="del" data-actdelask="${s.id}">Remove this activity</button></div></div>`;
@@ -252,6 +276,13 @@ function moveAct(id, to) {
   apply(r, s.name + ' moved to ' + TITLE[to]);
   toast(`${s.name} now lives in ${TITLE[to]}. Its old goal time went back to Unplanned: set its time in Goals.`);
 }
+// v0.11 (F-058): Time per week = the same save as Goals (TBCatsLogic.setTime → PE.setActivity). v = typed minutes, dir = − / + step
+function setTime(id, v, dir) {
+  const s = PL.find(D, id); if (!s) return false;
+  const r = PL.setTime(D, id, v != null ? { v } : { dir }, timeEnv());
+  if (r.msg) toast(r.msg);
+  return r.ok ? apply(r, s.name + ' time') : false;
+}
 function toGoals(cat) {
   const hash = cat ? 'goals=' + cat : 'goals';
   try { if (window.parent && window.parent !== window) { TBDefaults.go('plans', hash); return; } } catch (e) { /* not in the frame */ }
@@ -266,6 +297,7 @@ document.addEventListener('click', ev => {
   if (d.gogoals) { toGoals(S.cat); return; }
   if (d.cat) { S.cat = d.cat; S.del = null; S.open = null; }
   else if (d.actopen) { S.open = S.open === d.actopen ? null : d.actopen; S.del = null; }
+  else if (d.acttime) { setTime(d.acttime, null, +d.n); }
   else if (d.actty) { const sb = PL.find(D, d.actty), r = PL.setType(D, d.actty, d.v); if (!r.ok) { if (r.msg) toast(r.msg); } else apply(r, sb.name + ' goal type'); }
   else if (d.actdelask) S.del = S.del === d.actdelask ? null : d.actdelask;
   else if (d.actdelno) S.del = null;
@@ -288,6 +320,16 @@ document.addEventListener('change', ev => {
   else return;
   render();
 });
+// typed time (two boxes, applied when focus leaves the pair): rounds to 15 min like Goals
+document.addEventListener('focusout', ev => {
+  const w = ev.target.closest && ev.target.closest('.lenf'); if (!w || w.dataset.actf == null) return;
+  if (ev.relatedTarget && w.contains(ev.relatedTarget)) return;
+  const v = PLG.actFromBoxes(w.querySelector('.lh').value, w.querySelector('.lm').value);
+  if (v == null) { toast('Could not read that. Type hours and minutes, e.g. 1 h 30 min.'); render(); return; }
+  if (v !== +w.dataset.cur) setTime(w.dataset.actf, v, 0);
+  render();
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.closest && ev.target.closest('.lenf')) ev.target.blur(); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'actNew') { ev.preventDefault(); document.querySelector('[data-actadd]').click(); } });
 // Entry points: Goals → "Add or change activities in Categories ›" (#cat=a09), More → Categories. Old links: #goals → Plans → Goals, #chains → Plans → Templates.
 function fromHash() {
