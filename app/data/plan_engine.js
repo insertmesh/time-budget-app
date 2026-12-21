@@ -96,13 +96,18 @@
   }
   /* v0.11 F-071: day type Autofill rule = { mode: 'all'|'some'|'none', off: ['cat:<categoryId>' | 'sub:<activityId>'] } (missing = all)
      'some' lets an entry be autofilled unless its category, its main activity, or all of its activities are unticked (in `off`). */
-  function fillAllows(rule, e) {
-    if (!rule || rule.mode !== 'some') return !rule || rule.mode !== 'none';
-    const off = new Set(rule.off || []);
+  // v0.11.004 F-071: the ticks (rule.off) apply in 'some' AND 'none' mode when a day is filled by Suggest
+  function tickAllows(rule, e) {
+    const off = new Set((rule && rule.off) || []);
     if (off.has('cat:' + e.cat)) return false;
     const acts = (e.acts || []).map(a => a.sub).filter(Boolean);
     if (acts.length && acts.every(s => off.has('sub:' + s))) return false;
     const ms = mainSub(e); return !(ms.sub && off.has('sub:' + ms.sub));
+  }
+  function fillAllows(rule, e) {
+    if (!rule || rule.mode === 'all') return true;
+    if (rule.mode === 'none') return false;
+    return tickAllows(rule, e);
   }
   function mainSub(e) {
     const s = (e.acts || []).filter(a => !a.lock).sort((a, b) => b.min - a.min)[0] || (e.acts || [])[0];
@@ -321,11 +326,12 @@
     });
     if (!set.autofill) days.forEach(d => { if (!fr[d].fill) perDay[d] = {}; });   // 04t: Days Suggest writes fill at once (no preview any more)
     // v0.11 F-071: a day type's Autofill row. The shares above were spread over ALL days as before; only now the shares a day type
-    // does not allow are set to 0 = dropped (never moved to other days). A day with `fill` (Suggest) is filled like "All".
+    // does not allow are set to 0 = dropped (never moved to other days). v0.11.004: a day with `fill` (Suggest) is filled with the
+    // ticked entries only (rule.off applies in 'some' and 'none'); without Suggest, 'none' stays empty.
     days.forEach(d => {
-      const rule = fr[d].fillRule; if (!rule || rule.mode === 'all' || fr[d].fill) return;
-      if (rule.mode === 'none') { perDay[d] = {}; return; }
-      entries.forEach(e => { if (perDay[d][e.id] && !fillAllows(rule, e)) perDay[d][e.id] = 0; });
+      const rule = fr[d].fillRule; if (!rule || rule.mode === 'all') return;
+      if (rule.mode === 'none' && !fr[d].fill) { perDay[d] = {}; return; }
+      entries.forEach(e => { if (perDay[d][e.id] && !tickAllows(rule, e)) perDay[d][e.id] = 0; });
     });
     days.forEach(d => { Object.keys(chainD[d]).forEach(id => { if (perDay[d][id]) perDay[d][id] = Math.max(0, perDay[d][id] - chainD[d][id]); }); });
     const blocks = {}; days.forEach(d => { blocks[d] = layDay(fr[d], perDay[d], order, entries); });
@@ -505,7 +511,7 @@
   const api = {
     STEP, MINGAP, MINCHUNK, GOAL_STEP, NAME_MAX, KINDS, SLIDER_MODES, SETTINGS,
     settingsOf, addDays, weekdayOf, mondayOf, weekOf,
-    goalOf, actEnd, actWeekMin, weekEntries, ordered, owner, mainSub, fillAllows, entryProblems, tileList, missingSubs, typeName,
+    goalOf, actEnd, actWeekMin, weekEntries, ordered, owner, mainSub, fillAllows, tickAllows, entryProblems, tileList, missingSubs, typeName,
     isLocked, lockedUnits, placeParts, chainTimeline, chainHome, chainsByTile, defaultType, frameDay, layDay,
     planWeek, floorOf, goalShown, plannedWeek, dayBlocks,
     tappedByEntry, tapSum, setActivity, setGoal, stepGoal, plannedSoFar, status, suggest, overdueNeeds

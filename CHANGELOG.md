@@ -1,0 +1,98 @@
+# Changelog
+All notable changes to this project. Newest first.
+Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
+
+## [Unreleased]
+
+## [v0.11.004] - 2026-12-22
+### Added
+- Suggest shows on every day that still has time left to plan.
+- Day types set to None also show the tick list, so Suggest knows what to fill.
+
+### Changed
+- Suggest fills only the categories and activities ticked for that day type.
+- Categories shows each activity's goal as a line of text with an "Edit in Goals" button; goal times are changed in Goals only.
+- With "Show numbers" on, the activity bars in Goals are progress bars only; with it off, a bar is dragged only by its knob and swiping up or down scrolls the page.
+
+### Fixed
+- Goal time boxes show a Done key on phone keyboards and keep exactly the value typed.
+
+## [v0.11.003] - 2026-12-21
+### Added
+- Each day type can fill in all, only chosen or no activities by itself (Autofill in Templates).
+
+### Changed
+- Goals and Categories can show goal times per day or per week; goals with an end date show the total until that date.
+
+## [v0.11.002] - 2026-12-21
+### Changed
+- After Change and Accept, the last activity you entered keeps running.
+- Remove is a button next to the Move to dropdown in Categories.
+
+### Fixed
+- Changing a day's type on the calendar now shows on the Days tab at once.
+- Refreshing the Tap screen no longer flashes the default theme.
+
+## [v0.11.001] - 2026-12-21
+### Added
+- Time boxes and a matching slider for activities in Goals and Categories.
+
+### Changed
+- Goals use the same fold-out and goal type buttons as Categories.
+
+## [v0.11] - 2026-12-21
+### Changed
+- The calendar legend shows a short name in quotes before the full name.
+- Removing an activity keeps its tapped time in an archive.
+
+### Removed
+- The picture choice in day types.
+- The overdue message on the Tap screen.
+
+## [v0.10.001] - 2026-12-21
+### Added
+- Type-in times and fold-out rows for activities, with rename and remove inside.
+
+### Changed
+- Calendar day cells have a fixed width; day types use a short name, an emoji or just a colour.
+
+### Fixed
+- Cancelling a picked chain goes back to the tile that was running before.
+
+### Removed
+- The running-tile line on all screens.
+
+## [v0.10] - 2026-12-20
+### Added
+- Change what you tapped: Undo for 10 minutes, then Change for up to 4 hours.
+- Undo after tapping sleep.
+- Sleep and the stuck tile can be picked when you come back to the app.
+- Sync now button for calendar sync.
+- Exact times in plans, in 5-minute steps.
+- Undo and Accept changes on the Tap screen, like in Plans.
+- Change can set a single activity, not only its category.
+
+### Changed
+- The Tap screen is more compact, with bigger Pick and Correct buttons and a quick way to add an activity.
+- Plans keep only the days row and time left fixed; the undo and plan buttons moved to the end of the page.
+- Long untapped stretches are handled as unplanned time and left out of reflection.
+- Wake-up and bedtime no longer move each other; sleep is a range of 5 to 10 hours.
+- Change and Pick can't be pressed at the same time and show when they are active.
+- The undo bar hides itself after about 10 seconds.
+- The undo bar stays at the bottom of the page.
+- The time-left box in Plans is smaller, with the day type on the same line.
+- Change is always shown on the Tap screen.
+- All themes are unlocked by default.
+- Chains are hidden in a fold-out section.
+- Only chains that start with the selected category are shown, below the activities, and a picked chain can be cancelled.
+- Accept has the same pressed look as Pick.
+- The Undo button on the Tap screen shows for 10 seconds.
+
+### Fixed
+- Bedtime messages now use your local time zone.
+- The activity list on the Tap screen shows the add entry again.
+- Tapping a chain no longer changes the list of chains under your finger.
+- Goals show the real default work time.
+
+### Removed
+- The running-tile line at the bottom of Plans.

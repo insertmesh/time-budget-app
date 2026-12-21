@@ -339,7 +339,7 @@ body { padding: 0; }
 .gl .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex-wrap: wrap; }
 .gl .seg button { border: 0; background: var(--surface); color: var(--ink); padding: 4px 10px; font-weight: 700; font-size: 12.5px; }
 .gl .seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
-.gl .msl { position: relative; height: 34px; border-radius: 10px; display: flex; margin: 10px 0 4px; user-select: none; touch-action: none; }
+.gl .msl { position: relative; height: 34px; border-radius: 10px; display: flex; margin: 10px 0 4px; user-select: none; touch-action: pan-y; }   /* F-080: swiping over the track scrolls the page; only the handle takes the finger */
 .gl .msl .part { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #fff; overflow: hidden; white-space: nowrap; }
 .gl .msl .part:first-child { border-radius: 10px 0 0 10px; } .gl .msl .part:last-of-type { border-radius: 0 10px 10px 0; }
 .gl .msl .part.buf { background: var(--bufc); } .gl .msl .part.bufx { background: repeating-linear-gradient(45deg, var(--bufc) 0 6px, var(--neutral) 6px 12px); } .gl .msl .part.unp { background: var(--neutral); }
@@ -347,6 +347,7 @@ body { padding: 0; }
 .gl .msl .part.full { width: 100%; background: var(--tl-green); border-radius: 10px; }
 .gl .msl.over .part { width: 100%; border-radius: 10px; background: repeating-linear-gradient(45deg, var(--tl-red) 0 8px, #D9776C 8px 16px); }
 .gl .msl .handle { position: absolute; top: -5px; bottom: -5px; width: 18px; margin-left: -9px; border-radius: 8px; background: var(--surface); border: 2px solid var(--ink); cursor: ew-resize; z-index: 2; padding: 0; touch-action: none; }
+.gl .msl .handle::before { content: ''; position: absolute; inset: -6px -10px; }
 .gl .mslrows { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
 .gl .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; } .gl .sw.buf { background: var(--bufc); } .gl .sw.unp { background: var(--neutral); }
 .gl .rw { font-size: 12.5px; margin-top: 8px; color: var(--muted); } .gl .rw.ok { color: var(--tl-green); font-weight: 700; }
@@ -404,10 +405,12 @@ body { padding: 0; }
 .gl .types button[aria-pressed=true] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
 .gl .types i { font-style: normal; } .gl .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .gl .gsub .info { grid-column: 2 / 5; font-size: 12px; color: var(--muted); }
-.gl .ssl { grid-column: 2 / 5; position: relative; height: 14px; border-radius: 7px; background: var(--line); touch-action: none; cursor: ew-resize; margin: 6px 0 4px; }
+.gl .ssl { grid-column: 2 / 5; position: relative; height: 14px; border-radius: 7px; background: var(--line); touch-action: pan-y; cursor: default; margin: 6px 0 4px; }   /* F-080: track = scroll; only the knob drags */
 .gl .ssl .f { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: repeating-linear-gradient(45deg, var(--accent) 0 4px, color-mix(in srgb, var(--accent) 35%, transparent) 4px 8px); }
 .gl .ssl .tpd { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: var(--accent); }
-.gl .ssl .kn { position: absolute; top: -5px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--ink); }
+.gl .ssl .kn { position: absolute; top: -5px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--ink); touch-action: none; cursor: ew-resize; }
+.gl .ssl .kn::before { content: ''; position: absolute; inset: -8px; }
+.gl.ro .ssl { touch-action: auto; cursor: default; } .gl.ro .ssl .kn { display: none; }   /* F-080: Show numbers on = read-only progress bars */
 .gl .ssl.locked { cursor: default; } .gl .ssl.locked .kn { display: none; } .gl .ssl.locked .tpd { background: var(--neutral); }
 .gl .addent { width: 100%; margin-top: 4px; border: 1px dashed var(--line); background: none; color: var(--muted); border-radius: 10px; padding: 6px; font-weight: 700; }
 .gl .grid8 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }
@@ -904,7 +907,7 @@ function bKey(b) {
 // two-box length field [h] h [min] min, digits keypad (Build note 02q); the value is read when focus leaves the pair
 function lenField(m, attrs, label) {
   m = Math.max(0, Math.round(m || 0));
-  return `<span class="lenf" ${attrs}><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" class="lh" value="${Math.floor(m / 60)}" aria-label="${label || 'Length'}: hours"><i>h</i><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" class="lm" value="${String(m % 60).padStart(2, '0')}" aria-label="${label || 'Length'}: minutes"><i>min</i></span>`;
+  return `<span class="lenf" ${attrs}><input type="text" inputmode="numeric" enterkeyhint="done" pattern="[0-9]*" maxlength="2" class="lh" value="${Math.floor(m / 60)}" aria-label="${label || 'Length'}: hours"><i>h</i><input type="text" inputmode="numeric" enterkeyhint="done" pattern="[0-9]*" maxlength="2" class="lm" value="${String(m % 60).padStart(2, '0')}" aria-label="${label || 'Length'}: minutes"><i>min</i></span>`;
 }
 const lenOf = w => PL.lenFromBoxes(w.querySelector('.lh').value, w.querySelector('.lm').value);
 function dayBarN(B, f, st) {
@@ -935,8 +938,8 @@ function renderDay() {
   const big = !SET.numbers ? (st.over ? `<span class="big over">Past bedtime</span>` : st.left ? `<span class="big left">Time left</span><span class="cap">to plan</span>` : `<span class="big zero">Day is full</span>`)   // 04r: numbers off
     : st.over ? `<span class="cap">Past bedtime</span><span class="big over">+${fmtD(st.over)}</span>`
     : `<span class="cap">Left to plan</span><span class="big ${st.left ? 'left' : 'zero'}">${st.left ? fmtD(st.left) : '0 min'}</span>`;
-  // F-071: a day type on Autofill None shows Suggest too
-  const sug = (SET.autofill && !(t.fill && t.fill.mode === 'none')) || rec.fill ? '' : st.left >= 15 ? `<button type="button" class="btn small" data-dsug="go">Suggest</button>` : '';   // 04t: Accept / Undo of a Suggest = the bar
+  // F-075: every day with 15 min or more left to plan shows Suggest (also with Autofill on); it fills with the ticked activities only
+  const sug = rec.fill ? '' : st.left >= 15 ? `<button type="button" class="btn small" data-dsug="go">Suggest</button>` : '';   // 04t: Accept / Undo of a Suggest = the bar
   stickyExtra = chips + `<div class="budget"><div class="sumrow2">${big}<span class="pill" style="background:${t.color}">${esc(t.name)}</span>${sug ? `<span class="sugb">${sug}</span>` : ''}</div>
     <div class="barline"><span title="wake up">☀ ${fmtT(f.wake)}</span>${dayBarN(B, f, st)}<span title="bedtime">☾ ${fmtT(f.bed)}</span></div></div>`;
   h += nightBox('last', cur, f);
@@ -1225,7 +1228,13 @@ function daysClick(ev) {
   if ((e = q('[data-askdel]'))) { askK = e.dataset.askdel; render(); const o = document.querySelector('.delover'); if (o) o.scrollIntoView({ block: 'center', behavior: 'smooth' }); return true; }
   if ((e = q('[data-dsug]'))) {
     const v = e.dataset.dsug;
-    if (v === 'go') { editRec(cur).fill = true; sugNew[cur] = true; render(); }   // 04t: applies at once (dashed until Accept changes)
+    if (v === 'go') {
+      const before = PL.dayStats((weekFor(cur).blocks[cur] || []).filter(b => b.dur > 0)).left;
+      editRec(cur).fill = true; sugNew[cur] = true;
+      const after = PL.dayStats((weekFor(cur).blocks[cur] || []).filter(b => b.dur > 0)).left;
+      render();
+      if (after >= before) toast('Nothing more to add: the ticked goals are already planned this week.');   // F-075
+    }   // 04t: applies at once (dashed until Accept changes)
     return true;
   }
   if ((e = q('[data-bopen]'))) { const k = e.dataset.bopen; openK = openK === k ? null : k; lsp = null; render(); return true; }
@@ -1290,7 +1299,7 @@ document.addEventListener('focusout', ev => {
   if (w.dataset.lsf != null) { if (lsp) lsp.a = Math.max(15, Math.min(lsp.total - 15, PL.r5(w.dataset.lsf === 'a' ? v : lsp.total - v))); render(); return; }
   if (w.dataset.evdur != null) { if (v >= PL.STEP) calEdit(w.dataset.evdur, { dur: v }); else render(); return; }
 });
-document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.closest && ev.target.closest('.lenf')) ev.target.blur(); });
+document.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.keyCode === 13) && ev.target.closest && ev.target.closest('.lenf, [data-gat], [data-gevery]')) { ev.preventDefault(); ev.target.blur(); } });   // Enter / Done = leave the box = save
 // ---------- 04q3: GOALS tab (rules: mockup\02q_plan_rethink\PLAN_RETHINK_NOTES.md → "Rules (final)" 3–8, 11, 16, 17; design = that folder's plans.html v5) ----------
 // Goals save right away (records entry + the old goal records via TBDefaults.legacyGoals, week, came); they are not part of the Days draft.
 // "Something came up": 1 New (activities added on the tap screen = subcategory.fresh; remembered items = record `came`; "Can I say yes?")
@@ -1378,7 +1387,7 @@ function gArchive() {   // 04t (02r v3): finished goals (one time after its week
 function renderGoals() {
   gArchive();
   const W = gWeek(gBufLive), tapped = gTapped(W), now = gNow(W);
-  let h = '<div class="gl">' + gCameBox(W, tapped, now);
+  let h = `<div class="gl${SET.numbers ? ' ro' : ''}">` + gCameBox(W, tapped, now);
   h += `<div class="weekline"><button type="button" class="wknav" data-gshift="-7" aria-label="previous week">‹</button><span>Week ${PL.isoWeek ? PL.isoWeek(W.days[0]) + ' · ' : ''}${dname(W.days[0])} – ${dname(W.days[6])}${W.days.includes(TODAY) ? ' · this week' : ''}</span><button type="button" class="wknav" data-gshift="7" aria-label="next week">›</button></div>`;
   h += `<div class="givesw"><span>Show goals</span><span class="seg">${[['day', 'Per day'], ['week', 'Per week']].map(([v, l]) => `<button type="button" data-gview="${v}" aria-pressed="${(gDay() ? 'day' : 'week') === v}">${l}</button>`).join('')}</span><span class="small muted">${gDay() ? 'Per day: a value you type is saved ×7 as the week\'s goal.' : 'Switching only changes the view, no goal changes.'}</span></div>`;
   // C7: activities are added, renamed, moved and deleted only in Categories
@@ -1458,8 +1467,8 @@ function gSetHtml(e, a) {
     h += `<div class="info">${g.on ? 'Only on that calendar date.' : 'Only this week (no calendar date attached).'}</div><div class="iq">Attach to a calendar date <select data-gattach="1"${at}><option value="">none</option>${evs.map(c => `<option value="${c.id}"${g.cal === c.id ? ' selected' : ''}>${esc(c.d || TITLE[c.k] || '')} · ${niceD(c.date)}</option>`).join('')}</select></div>`;
   }
   if (g.type === 'regular') h += '<div class="info">The same goal every week. The time above is the amount.</div>';
-  if (g.type === 'custom') h += `<div class="iq">Every <input type="number" min="1" max="99" value="${g.n}" data-gevery="1"${at} style="width:52px"> <select data-gunit="1"${at}>${['days', 'weeks', 'months'].map(u => `<option${g.unit === u ? ' selected' : ''}>${u}</option>`).join('')}</select></div><div class="info">The amount is <b>per round</b>: e.g. every 2 weeks, 4 h. One week may be 0 and the next 4 h, the goal is still met. Needs an end: set "until" below.</div>`;
-  if (g.type === 'fixed') h += `<div class="iq">Same time each <select data-gfx="1"${at}>${['day', 'week', 'month'].map(u => `<option${g.fx === u ? ' selected' : ''}>${u}</option>`).join('')}</select> at <input data-gat="1"${at} value="${esc(g.at)}" style="width:58px" inputmode="numeric" maxlength="5"></div><div class="info">Fixed items become calendar dates (press Add to calendar when you accept). The time above is the length.</div>`;
+  if (g.type === 'custom') h += `<div class="iq">Every <input type="number" min="1" max="99" value="${g.n}" data-gevery="1"${at} inputmode="numeric" enterkeyhint="done" style="width:52px"> <select data-gunit="1"${at}>${['days', 'weeks', 'months'].map(u => `<option${g.unit === u ? ' selected' : ''}>${u}</option>`).join('')}</select></div><div class="info">The amount is <b>per round</b>: e.g. every 2 weeks, 4 h. One week may be 0 and the next 4 h, the goal is still met. Needs an end: set "until" below.</div>`;
+  if (g.type === 'fixed') h += `<div class="iq">Same time each <select data-gfx="1"${at}>${['day', 'week', 'month'].map(u => `<option${g.fx === u ? ' selected' : ''}>${u}</option>`).join('')}</select> at <input data-gat="1"${at} value="${esc(g.at)}" style="width:58px" inputmode="numeric" enterkeyhint="done" maxlength="5"></div><div class="info">Fixed items become calendar dates (press Add to calendar when you accept). The time above is the length.</div>`;
   if (g.type === 'fixed') {   // 04u (04t open item 2): Fixed → calendar dates via "Add to calendar"
     const n = g.series ? calDates.filter(c => c.series === g.series && c.date >= TODAY).length : 0;
     h += `<div class="acts"><button type="button" class="btn small primary" data-gfxcal="${key}">Add to calendar</button>${n ? `<span class="small muted">${n} date${n > 1 ? 's' : ''} in your calendar</span>` : ''}</div><div class="info">${syncOn() ? 'Goes into the in-app calendar and your Google calendar "Time Budget plans" (calendar sync is on in Settings).' : 'Goes into the in-app calendar only (calendar sync is off in Settings).'}</div>`;
@@ -1791,7 +1800,22 @@ document.addEventListener('change', ev => {   // 04t: goal settings (selects, nu
   else return;
   render();
 });
-document.addEventListener('focusout', ev => {   // Goals: typed goal per week (two boxes, applied when focus leaves the pair)
+// F-077: Android "Weiter" (Next) moves focus from this pair to the NEXT activity's box. The save below re-draws the page, which destroyed that
+// next box (and fired focusout again on it, re-entering this handler). Now: no re-entry while saving, and focus goes back to the same box after the draw.
+let gFoBusy = false;
+const gLenKey = w => w.dataset.gactf != null ? 'a' + w.dataset.gactf : w.dataset.ggoalf != null ? 'g' + w.dataset.ggoalf : w.dataset.gcdur != null ? 'c' + w.dataset.gcdur : null;
+document.addEventListener('focusout', ev => {
+  if (gFoBusy || tab !== 'goals') return;
+  const w = ev.target.closest && ev.target.closest('.lenf'); if (!w) return;
+  if (ev.relatedTarget && w.contains(ev.relatedTarget)) return;
+  const rt = ev.relatedTarget, rw = rt && rt.closest && rt.closest('.lenf'), want = rw && gLenKey(rw) ? { key: gLenKey(rw), cls: rt.classList.contains('lm') ? 'lm' : 'lh' } : null;
+  gFoBusy = true; try { gLenFocusOut(ev); } finally { gFoBusy = false; }
+  if (want && !rt.isConnected) {
+    const nw = Array.from(document.querySelectorAll('.lenf')).find(x => gLenKey(x) === want.key), ni = nw && nw.querySelector('.' + want.cls);
+    if (ni) { try { ni.focus(); ni.select(); } catch (x) { /* ignore */ } }
+  }
+});
+function gLenFocusOut(ev) {   // Goals: typed goal per week (two boxes, applied when focus leaves the pair)
   const w = ev.target.closest && ev.target.closest('.lenf'); if (!w || tab !== 'goals') return;
   if (ev.relatedTarget && w.contains(ev.relatedTarget)) return;
   if (w.dataset.gcdur != null) {   // 04u (A12): the length of an irregular item; a change puts every goal back and the check starts again
@@ -1815,7 +1839,7 @@ document.addEventListener('focusout', ev => {   // Goals: typed goal per week (t
   const W = gWeek(), r = PE.setGoal(EN, id, v, Object.assign(gOpts(W, id, gTapped(W)), { step: 5 }));   // typed values stay exact (5 min)
   if (PE.goalOf(r.entries.find(e => e.id === id)) !== v) toast("That is below what locked parts, calendar dates or tapped time hold: set to the lowest it can be.");
   gSave(r.entries); gReopen(); render();
-});
+}
 // Goals: activity sliders and the Buffer handle (no drag-to-sort any more: ▲ / ▼, 04s)
 // 04s: the slider under the finger is NEVER rebuilt while it is dragged (the old code re-drew the page on every move, so on a phone the
 // browser lost the finger → pointercancel → everything jumped back). Now the bars are updated in place, the pointer is captured, the scale
@@ -1840,7 +1864,8 @@ function gMoveSl(x) {
 }
 document.addEventListener('pointerdown', ev => {
   if (tab !== 'goals' || !ev.target.closest) return;
-  const ss = ev.target.closest('[data-gssl]'); if (ss && !ss.classList.contains('locked')) {
+  const ss = ev.target.closest('[data-gssl]'); if (ss && SET.numbers) return;   // F-080: Show numbers on = read-only bars (change times with the boxes and - / +)
+  if (ss && !ss.classList.contains('locked') && ev.target.closest('.kn')) {   // F-080: a drag starts only on the knob
     ev.preventDefault(); const [eid, sub] = ss.dataset.gssl.split('|'), e = EN.find(x => x.id === eid); if (!e) return;
     const W = gWeek(), kn = ss.querySelector('.kn'), kr = kn ? kn.getBoundingClientRect() : null, cx = kr ? kr.left + kr.width / 2 : 0;
     const off = kr && Math.abs(ev.clientX - cx) <= 30 ? cx - ev.clientX : 0;   // grabbed the knob: no jump to the finger
@@ -2068,8 +2093,8 @@ function tFillRow(t) {
   const f = t.fill || { mode: 'all' }, mode = f.mode === 'some' || f.mode === 'none' ? f.mode : 'all', off = new Set(f.off || []);
   const MODES = [['all', 'All'], ['some', 'Only chosen'], ['none', 'None']];
   let h = `<div class="tlab">Autofill</div><div class="chips" role="radiogroup" aria-label="Autofill">${MODES.map(m => `<button type="button" class="chip${mode === m[0] ? ' on' : ''}" role="radio" aria-checked="${mode === m[0]}" data-tfmode="${m[0]}">${m[1]}</button>`).join('')}</div>`;
-  h += `<div class="small muted" style="margin-top:4px">${mode === 'all' ? 'Goal time fills every free spot of this day type, as the Settings switch "Autofill days" says.' : mode === 'none' ? 'Days of this type start empty; Days shows Suggest for them.' : 'Only the ticked categories and activities are filled in on days of this type. Unticked ones stay empty on these days; their time is not moved to other days.'}</div>`;
-  if (mode === 'some') {
+  h += `<div class="small muted" style="margin-top:4px">${mode === 'all' ? 'Goal time fills every free spot of this day type, as the Settings switch "Autofill days" says.' : mode === 'none' ? 'Days of this type start empty and wait for Suggest in Days. Suggest then fills only the ticked categories and activities.' : 'Only the ticked categories and activities are filled in on days of this type. Unticked ones stay empty on these days; their time is not moved to other days.'}</div>`;
+  if (mode !== 'all') {
     h += `<div class="tfl">${ALL8.map(k => {
       const subs = SUBS[k] || [], cOn = !off.has('cat:' + k), open = !!tfOpen[k];
       let r = `<div class="tfcat"><label class="tfrow"><input type="checkbox" data-tfcat="${k}"${cOn ? ' checked' : ''}> <b>${esc(TITLE[k] || k)}</b></label>`;
@@ -2080,7 +2105,7 @@ function tFillRow(t) {
   }
   return h;
 }
-function tFillSet(t, mode, off) { t.fill = { mode, off: mode === 'some' ? off : [] }; if (mode === 'all') delete t.fill; render(); }
+function tFillSet(t, mode, off) { t.fill = { mode, off: mode === 'all' ? [] : off }; if (mode === 'all') delete t.fill; render(); }
 function renderTpl() {
   const ids = tplIds(); if (!TPLS[selTpl]) selTpl = ids[0];
   const t = TPLS[selTpl];
@@ -2177,7 +2202,7 @@ function tplClick(ev) {
   }
   if (!t) return false;
   if ((e = q('[data-tcolor]'))) { t.color = e.dataset.tcolor; render(); return true; }
-  if ((e = q('[data-tfmode]'))) { const m = e.dataset.tfmode, was = t.fill || {}; tFillSet(t, m, m === 'some' ? (was.off || []).slice() : []); return true; }
+  if ((e = q('[data-tfmode]'))) { const m = e.dataset.tfmode, was = t.fill || {}; tFillSet(t, m, (was.off || []).slice()); return true; }
   if ((e = q('[data-tfopen]'))) { const k = e.dataset.tfopen; tfOpen[k] = !tfOpen[k]; render(); return true; }
   if ((e = q('[data-tadd]'))) {
     const lock = e.dataset.tadd === 'lock', k = lock ? 'a06' : 'a03', s = (SUBS[k] || [])[0];
@@ -2237,7 +2262,7 @@ document.addEventListener('change', ev => {
   if (ds.tfcat != null || ds.tfsub != null) {   // F-071: tick / untick a category or an activity in "Only chosen"
     const off = new Set((t.fill && t.fill.off) || []), key = ds.tfcat != null ? 'cat:' + ds.tfcat : 'sub:' + ds.tfsub;
     if (el.checked) off.delete(key); else off.add(key);
-    tFillSet(t, 'some', [...off]); return;
+    tFillSet(t, (t.fill && t.fill.mode) === 'none' ? 'none' : 'some', [...off]); return;
   }
   if (ds.tclock) {
     const v = PL.parseClock(el.value, ds.tclock === 'bed' ? t.wake : undefined);

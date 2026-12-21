@@ -117,46 +117,26 @@
     const e = (data.entries || []).find(x => (x.acts || []).some(a => a.sub === subId)); if (!e) return 'open';
     const a = e.acts.find(x => x.sub === subId); return (a.gt && a.gt.type) || (a.until ? 'once' : 'regular');
   }
-  // no goal entry holds the activity yet → it joins the category's first goal entry with 0 min (stays "Unplanned"-neutral); no entry in the category → not ok
-  function setType(data, subId, type) {
-    const s = find(data, subId); if (!s || TYPES.indexOf(type) < 0) return { ok: false, msg: '' };
-    let e = (data.entries || []).find(x => (x.acts || []).some(a => a.sub === s.id));
-    if (!e) e = (data.entries || []).filter(x => x.cat === s.cat).sort((a, b) => (a.order ?? 99) - (b.order ?? 99))[0];
-    if (!e) return { ok: false, msg: 'Give ' + s.name + ' goal time in Goals first.' };
-    const o = cp(e); o.acts = o.acts || [];
-    let a = o.acts.find(x => x.sub === s.id);
-    if (!a) { a = { sub: s.id, d: s.name, min: 0 }; o.acts.push(a); }
-    if (typeOf(data, s.id) === type && a.gt) return { ok: false, msg: '' };
-    a.gt = Object.assign({}, a.gt || {}, { type });
-    const r = empty(); add(r, 'entry', o); return r;
+  // v0.11.004 (F-079): Categories is structure only. Goal time and type are edited in Goals; here one read-only line shows them.
+  //   view = 'day' | 'week' (setting goalview): per day = week / 7 rounded to 5 min (same as Goals). Custom shows its amount per round.
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const NAME = { open: 'Open ended', once: 'One time', regular: 'Regular', custom: 'Custom', fixed: 'Fixed' };
+  const fmtD = m => { m = Math.round(m); if (m < 60) return m + ' min'; const h = Math.floor(m / 60), r = m % 60; return r ? h + ' h ' + String(r).padStart(2, '0') + ' min' : h + ' h'; };
+  const niceD = iso => iso ? (+iso.slice(8)) + ' ' + MON[+iso.slice(5, 7) - 1] : '';
+  function goalLine(data, subId, view) {
+    const e = (data.entries || []).find(x => (x.acts || []).some(a => a.sub === subId)), a = e && e.acts.find(x => x.sub === subId);
+    const type = typeOf(data, subId), min = a ? Math.max(0, Math.round(a.min || 0)) : 0, g = (a && a.gt) || {};
+    let s = NAME[type] || NAME.regular;
+    if (!a || !min) return s + ' · no goal time';
+    if (type === 'custom') s += ' · ' + fmtD(min) + ' per ' + (g.n || 2) + ' ' + (+(g.n || 2) === 1 ? String(g.unit || 'weeks').replace(/s$/, '') : (g.unit || 'weeks'));
+    else if (view === 'day') s += ' · ' + fmtD(Math.max(0, Math.round(min / 7 / 5) * 5)) + ' per day';
+    else s += ' · ' + fmtD(min) + ' per week';
+    const until = g.until || a.until;
+    if (until && type !== 'open' && type !== 'once' && type !== 'fixed') s += ' · until ' + niceD(until);
+    return s;
   }
 
-  // v0.11 (F-058): "Time per week" of an activity = the SAME save as Plans → Goals (PE.setActivity: 15-min steps, pool / Unplanned rules).
-  //   req = { v } (typed minutes, already rounded by actFromBoxes) or { dir: -1 | +1 } (− / +: one 15-min step from now)
-  //   env = { PE, week, tapped, mode } (the engine's planning week, tapped time by entry, slider mode). No goal entry holds the activity yet
-  //   → it joins the category's first goal entry with 0 min (like setType). Returns { ok, put: { entry: [..] }, msg?, min, want }.
-  const plansLogic = () => (typeof module !== 'undefined' && module.exports) ? require('./plans.logic.js') : root.TBPlansLogic;
-  function setTime(data, subId, req, env) {
-    const s = find(data, subId), PLG = plansLogic(), PE = env && env.PE;
-    if (!s || !PE || !PLG) return { ok: false, msg: '' };
-    let e = (data.entries || []).find(x => (x.acts || []).some(a => a.sub === s.id));
-    if (!e) e = (data.entries || []).filter(x => x.cat === s.cat).sort((a, b) => (a.order ?? 99) - (b.order ?? 99))[0];
-    if (!e) return { ok: false, msg: 'Give ' + s.name + ' goal time in Goals first.' };
-    const cur = (e.acts || []).find(x => x.sub === s.id), now = cur ? cur.min || 0 : 0;
-    if (cur && cur.lock) return { ok: false, msg: 'Locked: unlock it first.' };
-    const want = req.v != null ? req.v : (req.perDay ? PLG.actStepDay(now, req.dir) : PLG.actStep(now, req.dir));
-    const es = cp(data.entries || []);
-    if (!cur) { const o = es.find(x => x.id === e.id); o.acts = o.acts || []; o.acts.push({ sub: s.id, d: s.name, min: 0 }); }
-    const r = PE.setActivity(es, e.id, s.id, want, { mode: env.mode, tapped: env.tapped || {}, floor: env.week ? PE.floorOf(env.week, e.id) : 0, step: req.perDay ? 5 : 15 });
-    const ne = r.entries.find(x => x.id === e.id), na = ne.acts.find(x => x.sub === s.id);
-    let msg = '';
-    if (na.min !== want && want > now) msg = "Can't go higher: the other activities have no free time left (it is tapped or locked). Raise the goal with + instead.";
-    else if (na.min !== want && want < now) msg = "Can't go lower: tapped time or locked parts hold it.";
-    if (na.min === now && cur) return { ok: false, msg, min: now, want };
-    const r2 = empty(); add(r2, 'entry', ne); r2.msg = msg; r2.min = na.min; r2.want = want; return r2;
-  }
-
-  const api = { setTime, usage, listOf, find, add: add_, rename, remove, restore, archivedOf, move, nameTaken, setType, typeOf, TYPES };
+  const api = { usage, listOf, find, add: add_, rename, remove, restore, archivedOf, move, nameTaken, typeOf, goalLine, TYPES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBCatsLogic = api;
 })(typeof self !== 'undefined' ? self : this);
