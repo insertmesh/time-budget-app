@@ -373,7 +373,16 @@ function tileArt(tid) {
   });
   return h;
 }
-let THEME = 'felt';   // 04l: Settings "Tile theme" (felt default · chalk · riso); falls back to felt for any tile a theme lacks
+// 05 (F-067): the selected tile theme is read from the stored setting (records → setting → theme) BEFORE the first render and its CSS is
+// injected at once, so a pull-to-refresh never flashes the default felt tiles (links() used to set it only after the first paint).
+function earlyTheme() {
+  try {
+    const r = JSON.parse(localStorage.getItem('sam10.timeBudget.records') || '{}'), x = r.setting && r.setting.theme;
+    return window.TBThemes ? TBThemes.norm(x && !x.deleted ? x.value : 'felt') : 'felt';
+  } catch (e) { return 'felt'; }
+}
+let THEME = earlyTheme();   // 04l: Settings "Tile theme" (felt default · chalk · riso); falls back to felt for any tile a theme lacks
+if (window.TBThemes && !document.getElementById('themeCss')) { const s = document.createElement('style'); s.id = 'themeCss'; s.textContent = TBThemes.CSS; document.head.appendChild(s); }
 const art = tid => (THEME !== 'felt' && window.TBThemes && TBThemes.has(THEME, tid)) ? TBThemes.art(THEME, tid)
   : `<span class="art" data-art="${tid}"><span class="press">${tileArt(tid)}</span></span>`;
 function playArt(root) {
@@ -854,6 +863,7 @@ function doUndo(t) {
   }
   const back = u.kind === 'tap';
   clearChange(); F.pending = null; F.review = null; F.up = u.up !== undefined ? u.up : F.up;
+  if (u.pend) { F.pending = u.pend; rewardMsg = 'Undone.'; return; }   // 05 (F-068): the grey tile that waited before the Change comes back
   if (back) {                                    // 04x (02t rule 3): the tap is taken back: the tile waits grey again with a new bar,
     const r = running();                         // counting from the undone tap (another tile picked now takes that start)
     F.run = null;
@@ -936,13 +946,15 @@ function sliderSave(rows) {
   const t = now(), F = S.flow, mode_ = ed.mode;
   const parts = TBSlider.toParts(rows);
   const from = parts[0].from;
-  const rec = remember(from, 'change');
+  // 05 (F-068): Change + Accept while a grey tile waits: the last activity of the changes runs on (up to now) and the grey tile is dropped;
+  // Undo gives the grey tile back (pend).
+  const pend = mode_ === 'change' && F.pending ? JSON.parse(JSON.stringify(F.pending)) : null;
+  const rec = remember(from, 'change', pend ? { pend } : null);
   const firstTap = rows[0].tap, keepsRunning = parts.length === 1 && !!parts[0].tap && parts[0].tap === firstTap;
-  const to = mode_ === 'change' ? ed.to : null;
+  const to = mode_ === 'change' && !pend ? ed.to : null;
   const ids = M.replaceSpan(S, from, to, parts, { now: t, newId: uid });
   if (mode_ === 'change' && rows[0].tap && !rows[0].changed) M.rejoinTap(S, from, rows[0].tap);   // the tile before started over 4 h ago: same tap
   const last = S.entries.find(e => e.id === ids[0]), f = last && tapFirst(last);
-  if (mode_ === 'change' && F.pending) { clearChange(); rewardMsg = 'Saved.'; return; }   // 04v: Change while a grey tile waits: the grey tile keeps waiting
   clearChange(); F.pending = null; F.review = null;
   if (!f) return;
   if (!M.isUnplanned(last) && f.tile !== 'sleep' && f.tile !== 'stuck' && !f.pmin) { const pm = M.planPmin(ENV, f.tile, f.start); if (pm) f.pmin = pm; }

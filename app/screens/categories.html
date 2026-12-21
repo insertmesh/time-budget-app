@@ -79,6 +79,9 @@ input[type=text], input:not([type]), select { border: 1px solid var(--line); bac
 .lenf input { width: 34px; padding: 4px 2px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: inherit; font-size: 15px; }
 .lenf i { font-style: normal; font-size: 11px; color: var(--muted); margin-right: 2px; }
 .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.mvrow { display: flex; gap: 8px; align-items: center; }
+.mvrow select { flex: 1 1 0; min-width: 0; }
+.mvrow .mvdel { flex: 0 0 auto; white-space: nowrap; }
 .del { border: 0; background: none; color: var(--warn); text-decoration: underline; font-size: 13px; padding: 8px 0 0; cursor: pointer; }
 .confirm { background: var(--warn-soft); border-radius: 10px; padding: 8px 10px; font-size: 13px; margin: 4px 0; }
 .confirm .acts { display: flex; gap: 6px; margin-top: 6px; }
@@ -232,8 +235,8 @@ function render() {
       h += `<div class="open"><span class="lbl">Name</span><input data-actname="${s.id}" value="${nm}" aria-label="Rename the activity" maxlength="30">`
         + `<span class="lbl">Time per week</span><span class="stepper"><button type="button" data-acttime="${s.id}" data-n="-1" aria-label="15 min less">−</button>${NUM ? lenField(u.min, `data-actf="${s.id}" data-cur="${u.min}"`, nm + ' per week') : `<span class="val">${hm(u.min)}</span>`}<button type="button" data-acttime="${s.id}" data-n="1" aria-label="15 min more">+</button></span>`
         + `<span class="lbl">Goal type</span><div class="types">${TY.map(t => `<button type="button" data-actty="${s.id}" data-v="${t[0]}" aria-pressed="${ty[0] === t[0]}"><i>${t[1]}</i>${t[2]}</button>`).join('')}</div><p class="hint">${ty[3]}</p>`
-        + `<span class="lbl">Move to another category</span><select data-actmove="${s.id}" aria-label="move ${nm} to another category"><option value="">Move to…</option>${CATS.filter(c => c.id !== k).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>`
-        + `<div><button type="button" class="del" data-actdelask="${s.id}">Remove this activity</button></div></div>`;
+        + `<span class="lbl">Move to another category</span><div class="mvrow"><select data-actmove="${s.id}" aria-label="move ${nm} to another category"><option value="">Move to…</option>${CATS.filter(c => c.id !== k).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>`
+        + `<button type="button" class="btn small red mvdel" data-actdelask="${s.id}" aria-label="Remove ${nm}">Remove</button></div></div>`;
     }
     if (S.del === s.id) {
       const parts = (u.parts || u.steps) ? (u.parts ? u.parts + ' day-type part' + (u.parts > 1 ? 's' : '') : '') + (u.parts && u.steps ? ' and ' : '') + (u.steps ? u.steps + ' chain step' + (u.steps > 1 ? 's' : '') : '') + ' switch to "Other". ' : '';

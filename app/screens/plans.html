@@ -745,7 +745,8 @@ function planDone(scopes, alsoDays) {
     ch.forEach(d => {
       const sv = normDay(Object.assign(cp(savedRec(d) || {}), { id: d })), dr = normDay(nd[d] || editRec(d));
       let out = doD && doC ? dr : doD ? Object.assign({}, dr, pickF(sv, CAL_F)) : Object.assign({}, sv, pickF(dr, CAL_F));
-      if (doC && !doD && dr.base !== sv.base) { delete out.at; delete out.skip; Object.assign(out, pickF(dr, ['at', 'skip'])); }   // a new day type drops the old type's moved / left-out parts
+      if (doD && !doC && dr.base !== sv.base) ['wake', 'bed', 'at', 'skip', 'ord'].forEach(f => { if (out[f] == null && sv[f] != null) out[f] = sv[f]; });   // day type change still waiting on Calendar: the saved day keeps the old type's timing until then
+      if (doC && !doD && dr.base !== sv.base) out = PL.retypeDay(sv, dr.base);   // F-066: the new day type wins: the old type's wake-up / bedtime / moved / left-out parts go (Days edits made after the change are written by Days' own Accept)
       if (same(out, sv) && !(doC && nd[d] && nd[d]._cal && !savedRec(d)) && !(alsoDays || []).includes(d)) return;
       TBData.put('day', Object.assign(out, { doneAt: at })); wrote.push(d);
     });
@@ -1270,7 +1271,7 @@ function daysClick(ev) {
   if ((e = q('[data-dwake]'))) { const r = editRec(cur); r.wake = frameOf(cur).wake + +e.dataset.dwake; render(); return true; }
   if ((e = q('[data-dbed]'))) { const r = editRec(cur); r.bed = frameOf(cur).bed + +e.dataset.dbed; render(); return true; }
   if ((e = q('[data-dnwake]'))) { const n = PL.addDays(cur, 1), r = editRec(n); r.wake = ((frameOf(n).wake + +e.dataset.dnwake) % 1440 + 1440) % 1440; render(); return true; }
-  if ((e = q('[data-dtype]'))) { const r = editRec(cur); r.base = e.dataset.dtype; delete r.at; delete r.skip; render(); return true; }
+  if ((e = q('[data-dtype]'))) { setBase(editRec(cur), e.dataset.dtype); render(); return true; }
   if (hadAsk && !askK) { render(); return true; }   // clicked somewhere else → close the question
   return false;
 }
@@ -1865,11 +1866,11 @@ document.addEventListener('pointercancel', () => { if (gSl) { EN = gSl.base; gSl
 let cPaint = null, cPaintOn = false;   // day type being painted · finger / mouse down
 let cPanel = null;      // open date { d, type? = picked, not applied yet }
 const shownType = d => PL.explicitType(recOf(d), TPLS);
+function setBase(r, id) { const n = PL.retypeDay(r, id); Object.keys(r).forEach(k => { if (!(k in n)) delete r[k]; }); Object.assign(r, n); }
 function cSetType(d, id) {
   if (!TPLS[id]) return false;
   const r = editRec(d), was = shownType(d);
-  if (r.base !== id) { delete r.at; delete r.skip; }   // moved / left-out parts belong to the old day type
-  r.base = id; r._cal = true;
+  setBase(r, id); r._cal = true;   // F-066: the old type's wake-up / bedtime / moved / left-out parts go with it
   return was !== id;
 }
 // F-022: colour always; plus the type's emoji, else its short name (max 4 characters), else nothing

@@ -575,6 +575,21 @@
     return '';
   }
   // a day type explicitly given to a date (Calendar shows only these; empty = the default type is used)
+  /* F-066: a day record with a NEW day type (Calendar, Days "Day type" chips). The type's own timing belongs to the old type, so it goes:
+     wake / bed (the new type's wake-up and bedtime show), at / skip (moved / left-out parts), ord and the t<index> parts of adj / gapAt
+     (they name the old type's blocks). The day's own additions stay: extra, chains, fill, goal-time changes (adj by entry), gapAt by entry. */
+  function retypeDay(rec, base) {
+    const o = cp(rec || {});
+    if (o.base === base) return o;
+    o.base = base;
+    ['wake', 'bed', 'at', 'skip', 'ord'].forEach(f => { delete o[f]; });
+    ['adj', 'gapAt'].forEach(f => {
+      if (!o[f]) return;
+      const n = {}; Object.keys(o[f]).forEach(k => { if (!/^t\d+$/.test(k)) n[k] = o[f][k]; });
+      if (Object.keys(n).length) o[f] = n; else delete o[f];
+    });
+    return o;
+  }
   const explicitType = (rec, types) => (rec && !rec.deleted && rec.base && types && types[rec.base] ? rec.base : null);
   // "Default days": every date of the list without its own day type gets Workday (Mon–Fri) / Weekend (Sat, Sun)
   function defaultDays(dates, recOf, types) {
@@ -654,7 +669,7 @@
   }
 
   const api = { STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, actView, actFromSlider, cleanDay, DAY_FIELDS, addDays,
-    chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, defaultDays,
+    chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, retypeDay, defaultDays,
     entryDiff, goalDiff, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,
     layoutDay, perTile, isFlex, resizeEntry, addInGap, cutGap, splitEntry, yesCheck, yesTake, gapOf, extraIx,
