@@ -4,6 +4,22 @@ Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 
 ## [Unreleased]
 
+## [v0.11.005] - 2026-12-22
+### Added
+- Settings shows Undo and Accept all at the bottom after a change.
+- Activities without a goal time show in Goals at 0 h inside their category; "Edit in Goals" in Categories opens Goals at that activity.
+- The Buffer has its own time box with − / +.
+
+### Changed
+- Goals has no sliders any more: times change only with the boxes and − / +.
+
+### Removed
+- The "Show numbers" setting: times always show.
+
+### Fixed
+- A time typed into a Goals box stays after pressing OK or tapping elsewhere.
+- Labels in Goals no longer get selected as text on a tap.
+
 ## [v0.11.004] - 2026-12-22
 ### Added
 - Suggest shows on every day that still has time left to plan.

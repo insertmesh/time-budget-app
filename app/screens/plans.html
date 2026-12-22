@@ -318,6 +318,9 @@ body { padding: 0; }
 .afrow .tin { width: 56px; padding: 3px 4px; text-align: center; font-weight: 700; }
 /* 04q3: Goals tab (design = mockup\02q_plan_rethink\plans.html v5); everything scoped under .gl */
 .gl { --tl-red: #C0453A; --tl-yellow: #D6A21E; --tl-green: #3E9A5A; --tl-blue: #3F78A8; --bufc: #8A77BC; }
+/* F-084 (v0.11.005): a tap on a label / row title must not select text and open the phone's copy / explain popup; typed fields stay editable */
+.gl, .lenf, .lenf i { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.gl input, .gl textarea, .gl select, .lenf input { -webkit-user-select: text; user-select: text; }
 .gl .came { border: 1px solid var(--line); border-radius: 14px; margin: 4px 0 10px; background: var(--bg); overflow: hidden; }
 .gl .came > .csum { width: 100%; border: 0; background: none; color: var(--ink); cursor: pointer; padding: 10px 12px; display: flex; align-items: center; gap: 8px; font: inherit; font-weight: 800; text-align: left; }
 .gl .came > .csum .chev { margin-left: auto; color: var(--muted); transition: transform .2s; }
@@ -346,8 +349,6 @@ body { padding: 0; }
 .gl .msl .part.try { background: repeating-linear-gradient(45deg, var(--tl-yellow) 0 6px, #E8C462 6px 12px); color: #3A2A00; }
 .gl .msl .part.full { width: 100%; background: var(--tl-green); border-radius: 10px; }
 .gl .msl.over .part { width: 100%; border-radius: 10px; background: repeating-linear-gradient(45deg, var(--tl-red) 0 8px, #D9776C 8px 16px); }
-.gl .msl .handle { position: absolute; top: -5px; bottom: -5px; width: 18px; margin-left: -9px; border-radius: 8px; background: var(--surface); border: 2px solid var(--ink); cursor: ew-resize; z-index: 2; padding: 0; touch-action: none; }
-.gl .msl .handle::before { content: ''; position: absolute; inset: -6px -10px; }
 .gl .mslrows { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
 .gl .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; } .gl .sw.buf { background: var(--bufc); } .gl .sw.unp { background: var(--neutral); }
 .gl .rw { font-size: 12.5px; margin-top: 8px; color: var(--muted); } .gl .rw.ok { color: var(--tl-green); font-weight: 700; }
@@ -379,6 +380,9 @@ body { padding: 0; }
 .gl .fxnote { font-size: 12px; color: var(--muted); }
 .gl .givesw { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12.5px; padding: 4px 0 6px; }
 .gl .gsub { display: grid; grid-template-columns: 28px 1fr auto 32px; gap: 0 6px; align-items: center; padding: 4px 0; font-size: 13.5px; border-top: 1px dashed var(--line); }
+.gl .gsub.hl { animation: gunhl 2.4s ease-out 1; }
+@keyframes gunhl { 0%, 55% { background: color-mix(in srgb, var(--accent) 28%, transparent); } 100% { background: transparent; } }
+.gl .gsub.gunp .sv .arw { width: 30px; font-size: 16px; font-weight: 700; }
 .gl .gsub.dropbefore { box-shadow: inset 0 3px 0 var(--accent); }
 .gl .gsub.dragging { opacity: .4; }
 
@@ -395,6 +399,7 @@ body { padding: 0; }
 .gl .gsub .arrows button { width: 28px; height: 16px; font-size: 9px; }
 .gl .gsub .nmb { text-align: left; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; min-width: 0; font: inherit; }
 .gl .gsub .nmb b { display: block; overflow-wrap: anywhere; line-height: 1.25; } .gl .gsub .nmb .sub { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+.gl .gsub.gunp .sn b { display: block; overflow-wrap: anywhere; line-height: 1.25; } .gl .gsub.gunp .sn .sub { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
 .gl .gsub .sv { display: inline-flex; align-items: center; gap: 4px; }
 .gl .gsub .arw { width: 30px; height: 30px; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 0; transition: transform .15s; }
 .gl .gsub .arw.on { transform: rotate(90deg); background: var(--accent-soft); }
@@ -405,13 +410,6 @@ body { padding: 0; }
 .gl .types button[aria-pressed=true] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
 .gl .types i { font-style: normal; } .gl .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .gl .gsub .info { grid-column: 2 / 5; font-size: 12px; color: var(--muted); }
-.gl .ssl { grid-column: 2 / 5; position: relative; height: 14px; border-radius: 7px; background: var(--line); touch-action: pan-y; cursor: default; margin: 6px 0 4px; }   /* F-080: track = scroll; only the knob drags */
-.gl .ssl .f { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: repeating-linear-gradient(45deg, var(--accent) 0 4px, color-mix(in srgb, var(--accent) 35%, transparent) 4px 8px); }
-.gl .ssl .tpd { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: var(--accent); }
-.gl .ssl .kn { position: absolute; top: -5px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--ink); touch-action: none; cursor: ew-resize; }
-.gl .ssl .kn::before { content: ''; position: absolute; inset: -8px; }
-.gl.ro .ssl { touch-action: auto; cursor: default; } .gl.ro .ssl .kn { display: none; }   /* F-080: Show numbers on = read-only progress bars */
-.gl .ssl.locked { cursor: default; } .gl .ssl.locked .kn { display: none; } .gl .ssl.locked .tpd { background: var(--neutral); }
 .gl .addent { width: 100%; margin-top: 4px; border: 1px dashed var(--line); background: none; color: var(--muted); border-radius: 10px; padding: 6px; font-weight: 700; }
 .gl .grid8 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }
 .gl .grid8 button { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 4px 2px; font-size: 11.5px; font-weight: 700; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -931,12 +929,11 @@ function renderDay() {
   // week strip: one tile per day, coloured by its day type, with what is left
   const chips = `<div class="daychips"><button type="button" class="wknav" data-shift="-7" aria-label="previous week">‹</button>${W.days.map((d, j) => {
     const s = PL.dayStats((W.blocks[d] || []).filter(b => b.dur > 0)), tt = TPLS[typeOf(d)] || {};
-    const fr = s.over ? `<span class="fr over" title="${fmtD(s.over)} past bedtime">+${SET.numbers ? fmtS(s.over) : ''}</span>` : s.left >= 15 ? `<span class="fr" title="${fmtD(s.left)} left to plan">${SET.numbers ? fmtS(s.left) : 'open'}</span>` : '<span class="fr">full</span>';   // 04r: Settings "Show numbers" off → words only
+    const fr = s.over ? `<span class="fr over" title="${fmtD(s.over)} past bedtime">+${fmtS(s.over)}</span>` : s.left >= 15 ? `<span class="fr" title="${fmtD(s.left)} left to plan">${fmtS(s.left)}</span>` : '<span class="fr">full</span>';
     return `<button type="button" data-day="${d}" aria-pressed="${d === cur}" class="${d === TODAY ? 'today' : ''}${j >= 5 ? ' we' : ''}">${d === TODAY ? 'Today' : d === TMRW() ? 'Tmrw' : DAYN[j]}<small>${dnum(d)} ${MON[+d.slice(5, 7) - 1]}</small>${fr}<span class="ty" style="background:${tt.color || '#ccc'}"></span></button>`;
   }).join('')}<button type="button" class="wknav" data-shift="7" aria-label="next week">›</button></div>`;
   // budget box (04w, S27): label + amount + day type name on one line (+ Suggest when auto-fill is off), then the coloured bar
-  const big = !SET.numbers ? (st.over ? `<span class="big over">Past bedtime</span>` : st.left ? `<span class="big left">Time left</span><span class="cap">to plan</span>` : `<span class="big zero">Day is full</span>`)   // 04r: numbers off
-    : st.over ? `<span class="cap">Past bedtime</span><span class="big over">+${fmtD(st.over)}</span>`
+  const big = st.over ? `<span class="cap">Past bedtime</span><span class="big over">+${fmtD(st.over)}</span>`
     : `<span class="cap">Left to plan</span><span class="big ${st.left ? 'left' : 'zero'}">${st.left ? fmtD(st.left) : '0 min'}</span>`;
   // F-075: every day with 15 min or more left to plan shows Suggest (also with Autofill on); it fills with the ticked activities only
   const sug = rec.fill ? '' : st.left >= 15 ? `<button type="button" class="btn small" data-dsug="go">Suggest</button>` : '';   // 04t: Accept / Undo of a Suggest = the bar
@@ -1303,7 +1300,7 @@ document.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.keyCo
 // ---------- 04q3: GOALS tab (rules: mockup\02q_plan_rethink\PLAN_RETHINK_NOTES.md → "Rules (final)" 3–8, 11, 16, 17; design = that folder's plans.html v5) ----------
 // Goals save right away (records entry + the old goal records via TBDefaults.legacyGoals, week, came); they are not part of the Days draft.
 // "Something came up": 1 New (activities added on the tap screen = subcategory.fresh; remembered items = record `came`; "Can I say yes?")
-//                      2 Unplanned time (Buffer | Unplanned slider → Suggest → Accept → "✓ Every hour has purpose"; Change reopens it).
+//                      2 Unplanned time (Buffer | Unplanned bar + Buffer box → Suggest → Accept → "✓ Every hour has purpose"; Change reopens it).
 // week record { id: Monday, buffer, accepted: ms, sig } · sig = PL.weekSig (goals + plannable time): a different sig = changed after Accept.
 // came record { id, name, k, how: 'week' | 'irregular', date?, start?, dur, series?, at }   ('week' = a repeating date added in Days)
 let gOpen = {};        // open tiles (entry id → true)
@@ -1313,12 +1310,10 @@ let gSug = false;      // 04t: Suggest used since the last Accept changes (Accep
 let gAddSec = null;    // section whose category picker is open
 let gSet = {};         // 04t: open goal settings ("⚙ <type>") per 'entryId|sub'
 let gArch = false;     // 04t: Archived section open
-let gTry = {};         // came ids previewed in the Unplanned slider (Can I say yes?)
+let gTry = {};         // came ids previewed in the Unplanned bar (Can I say yes?)
 let gYes = {};         // 04u (A12): open checks { cameId: { st: 'ask' | 'sure2' | 'sorry', pre: entries before "Not yet…", why } }
 let gDone = [];        // finished "Something came up" rows of this visit { k, text }
-let gSl = null;        // activity slider drag { eid, sub, tot, base, tapped, floor }
-let gMDrag = null, gBufLive = null, gRaf = 0, gX = 0;
-const N = m => (SET.numbers ? fmtD(m) : '');
+const N = m => fmtD(m);
 const SECN = { must: 'Musts', need: 'Needs', want: 'Wants' };
 const SECS = [['must', 'Musts', 'locked times'], ['need', 'Needs', 'regular'], ['want', 'Wants', 'optional']];
 const cleanName = s => String(s || '').replace(/["<>]/g, '').trim().slice(0, 40).trim();
@@ -1367,7 +1362,7 @@ function gPutWeek(fields) {
 const gDay = () => TBData.setting('goalview', 'week') === 'day';
 const gShow = wk => gDay() ? PL.dayOf(wk) : Math.max(0, Math.round(wk || 0));   // what the boxes / steppers show
 const gUnit = () => gDay() ? 'day' : 'week';
-const gOpts = (W, eid, tapped, mode) => ({ mode: mode || SET.slider, tapped, floor: PE.floorOf(W, eid), step: 15 });   // 04s: sliders and the − / + snap to 15 min
+const gOpts = (W, eid, tapped, mode) => ({ mode: mode || SET.slider, tapped, floor: PE.floorOf(W, eid), step: 15 });   // 04s: the boxes and the − / + snap to 15 min
 // the entry a tile's new activity joins: the tile's Must, else its first entry; none → a new Want
 function gHome(k, es) {
   const o = PE.owner(es, k, null); if (o) return { es, id: o.id };
@@ -1386,15 +1381,15 @@ function gArchive() {   // 04t (02r v3): finished goals (one time after its week
 
 function renderGoals() {
   gArchive();
-  const W = gWeek(gBufLive), tapped = gTapped(W), now = gNow(W);
-  let h = `<div class="gl${SET.numbers ? ' ro' : ''}">` + gCameBox(W, tapped, now);
+  const W = gWeek(), tapped = gTapped(W), now = gNow(W);
+  let h = `<div class="gl">` + gCameBox(W, tapped, now);
   h += `<div class="weekline"><button type="button" class="wknav" data-gshift="-7" aria-label="previous week">‹</button><span>Week ${PL.isoWeek ? PL.isoWeek(W.days[0]) + ' · ' : ''}${dname(W.days[0])} – ${dname(W.days[6])}${W.days.includes(TODAY) ? ' · this week' : ''}</span><button type="button" class="wknav" data-gshift="7" aria-label="next week">›</button></div>`;
   h += `<div class="givesw"><span>Show goals</span><span class="seg">${[['day', 'Per day'], ['week', 'Per week']].map(([v, l]) => `<button type="button" data-gview="${v}" aria-pressed="${(gDay() ? 'day' : 'week') === v}">${l}</button>`).join('')}</span><span class="small muted">${gDay() ? 'Per day: a value you type is saved ×7 as the week\'s goal.' : 'Switching only changes the view, no goal changes.'}</span></div>`;
   // C7: activities are added, renamed, moved and deleted only in Categories
   h += `<button type="button" class="pagelink" data-gcats="1"><span>📂 Categories &amp; activities<small>add, rename, move or delete activities</small></span><span>›</span></button>`;
   SECS.forEach(([kind, label, sub]) => {
     const es = PE.ordered(EN).filter(e => e.kind === kind);
-    h += `<div class="gsec" data-gsec="${kind}"><div class="sechead"><span>${label} · ${sub}</span><span>${SET.numbers ? fmtD(es.reduce((a, e) => a + (W.target[e.id] || 0), 0)) + ' / week' : ''}</span></div>`;
+    h += `<div class="gsec" data-gsec="${kind}"><div class="sechead"><span>${label} · ${sub}</span><span>${fmtD(es.reduce((a, e) => a + (W.target[e.id] || 0), 0)) + ' / week'}</span></div>`;
     es.forEach(e => { h += gTile(W, e, tapped, now); });
     h += gAddSec === kind
       ? `<div class="small muted" style="margin-top:6px">Which category? (it can be in other sections too)</div><div class="grid8">${ALL8.map(k => `<button type="button" data-gaddent="${k}" data-kind="${kind}">${art(k, 'xs')}<span>${esc(TITLE[k])}</span></button>`).join('')}</div><button type="button" class="btn small" data-gaddsec="">cancel</button>`
@@ -1402,38 +1397,51 @@ function renderGoals() {
     h += '</div>';
   });
   h += gArchived();
-  h += `<div class="glegend"><span><i class="tl-red"></i>won't reach it at this rate</span><span><i class="tl-yellow"></i>off your plan, still OK</span><span><i class="tl-green"></i>on your plan</span><span><i class="tl-blue"></i>reached</span><span><i class="lg-tap"></i>tapped</span><span><i class="lg-plan"></i>planned, not tapped yet</span><span>▲ ▼ set priority: higher up = gives time last. Tapped time can't be slid away. Sliders move in 15 min steps. <span class="lgl">${LOCKI(true)} locked: never gives time</span> <span class="lgl">${LOCKI(false)} unlocked</span></span></div>`;
+  h += `<div class="glegend"><span><i class="tl-red"></i>won't reach it at this rate</span><span><i class="tl-yellow"></i>off your plan, still OK</span><span><i class="tl-green"></i>on your plan</span><span><i class="tl-blue"></i>reached</span><span><i class="lg-tap"></i>tapped</span><span><i class="lg-plan"></i>planned, not tapped yet</span><span>▲ ▼ set priority: higher up = gives time last. Tapped time can't be taken away. Times move in 15 min steps. <span class="lgl">${LOCKI(true)} locked: never gives time</span> <span class="lgl">${LOCKI(false)} unlocked</span></span></div>`;
   return h + '</div>';
 }
 
+// v0.11.005 F-079: activities of a category that no goal entry lists (e.g. just added in Categories). Shown under the tile's home entry at 0 h;
+// the entry row is created (PL.addAct, Regular goal type by default) only when the time becomes more than 0.
+let gFocusSub = null;   // #goals=<cat>:<activity>: highlighted once
+function gUnplanned(e) {
+  const o = PE.owner(EN, e.cat, null); if (!o || o.id !== e.id) return [];
+  const have = new Set(); EN.filter(x => x.cat === e.cat).forEach(x => (x.acts || []).forEach(a => have.add(a.sub)));
+  return gSubs().filter(s => s.cat === e.cat && !s.fresh && !have.has(s.id)).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9));
+}
+const gIsUnplanned = (e, sub) => !!e && gUnplanned(e).some(s => s.id === sub);
 function gTile(W, e, tapped, now) {
-  const st = PE.status(W, e, tapped, now), tl = PL.tlLine(st, fmtD, SET.numbers), open = !!gOpen[e.id], dl = gDelta[e.id];
+  const st = PE.status(W, e, tapped, now), tl = PL.tlLine(st, fmtD, true), open = !!gOpen[e.id], dl = gDelta[e.id];
   const twin = EN.filter(x => x.cat === e.cat).length > 1, mode = SET.slider;
   let h = `<div class="gcat${open ? ' open' : ''}" data-gcat="${e.id}"><div class="gsum" data-gtog="${e.id}">${gArrows(e)}${art(e.cat, 'xs')}`;
   h += `<span class="nm">${esc(TITLE[e.cat] || e.cat)}${twin ? `<span class="muted small" style="font-weight:600"> · ${esc((e.acts || []).map(a => SUBNAME[a.sub] || a.d).slice(0, 2).join(', '))}</span>` : ''}${dl ? `<span class="delta ${dl > 0 ? 'up' : 'down'}">${dl > 0 ? '+' : '−'}${N(Math.abs(dl))}</span>` : ''}</span>`;
-  h += `<span class="amt">${SET.numbers ? `${fmtD(st.tap)} <span class="muted">/ ${fmtD(st.target)}</span>` : ''}</span><span class="chev">▶</span>`;
+  h += `<span class="amt">${`${fmtD(st.tap)} <span class="muted">/ ${fmtD(st.target)}</span>`}</span><span class="chev">▶</span>`;
   h += `<div class="gbw"><div class="gb" title="solid = tapped · hatched = planned"><span class="f tl-${tl.cls}" style="width:${Math.min(100, st.tap / Math.max(1, st.target) * 100)}%"></span></div></div>`;
   h += `<span class="pl"><span class="tlt-${tl.cls}">●</span> ${esc(tl.word)}</span></div>`;
   if (!open) return h + '</div>';
   const fx = W.fixedE[e.id] || 0, sk = (W.skipE || {})[e.id] || 0, goal = PE.goalShown(W, e), tp = tapped[e.id] || {};   // 04w (S28): same number as the header
   h += '<div class="gbody">';
-  h += `<div class="catedit"><span class="lbl0">Goal per ${gUnit()}</span><span class="stepper"><button type="button" data-ggoal="${e.id}" data-n="-1" aria-label="${gDay() ? '5' : '30'} min less">−</button>${SET.numbers ? lenField(gShow(goal), `data-ggoalf="${e.id}" data-cur="${gShow(goal)}"`, 'Goal per ' + gUnit()) : ''}<button type="button" data-ggoal="${e.id}" data-n="1" aria-label="${gDay() ? '5' : '30'} min more">+</button></span>`;
-  // C7: ⋯ menu at the top, far from the sliders: move the category to another section (it cannot be taken out)
+  h += `<div class="catedit"><span class="lbl0">Goal per ${gUnit()}</span><span class="stepper"><button type="button" data-ggoal="${e.id}" data-n="-1" aria-label="${gDay() ? '5' : '30'} min less">−</button>${lenField(gShow(goal), `data-ggoalf="${e.id}" data-cur="${gShow(goal)}"`, 'Goal per ' + gUnit())}<button type="button" data-ggoal="${e.id}" data-n="1" aria-label="${gDay() ? '5' : '30'} min more">+</button></span>`;
+  // C7: ⋯ menu at the top: move the category to another section (it cannot be taken out)
   h += `<details class="mini"><summary aria-label="more">⋯</summary><div class="pop"><div class="lbl">Move to</div><div class="seg">${SECS.map(([kd, lb]) => `<button type="button" data-gmoveto="${e.id}" data-v="${kd}" aria-pressed="${e.kind === kd}">${lb}</button>`).join('')}</div><div class="info">A category cannot be taken out: move it to another section.</div></div></details></div>`;
   if (fx || sk) h += `<div class="fxnote">${fx ? `🔒 ${N(fx)} locked parts / 📌 calendar dates this week: the goal can't go lower.` : ''}${sk ? ` ${N(sk)} left out this week (Days) · the week's goal is that much lower.` : ''}</div>`;
   h += `<div class="givesw"><span>More time for one activity comes from</span><span class="seg">${[['low', 'lowest first'], ['equal', 'all equally'], ['off', 'off']].map(([v, l]) => `<button type="button" data-gmode="${v}" aria-pressed="${mode === v}">${l}</button>`).join('')}</span><span class="small muted">${mode === 'off' ? 'Off: more raises the goal (from Unplanned, or red overtime).' : 'Less always goes to Unplanned.'}</span></div>`;
-  const tot = Math.max(1, gSl && gSl.eid === e.id ? gSl.tot : gScale(e, mode));
   (e.acts || []).forEach((a, i) => {
     if (gArchivedAct(a)) return;   // v0.11: archived activities stay hidden here
-    const t = tp[a.sub] || 0, key = e.id + '|' + a.sub, op = !!gSet[key], v = PL.actView(a.min, tot), sh = gShow(a.min), nm = esc(SUBNAME[a.sub] || a.d || '');
-    h += `<div class="gsub" data-gse="${e.id}" data-gsi="${i}"><span class="arrows"><button type="button" data-gsup="${e.id}|${i}" aria-label="${esc(a.d || '')}: higher priority"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-gsdn="${e.id}|${i}" aria-label="${esc(a.d || '')}: lower priority"${i === (e.acts || []).length - 1 ? ' disabled' : ''}>▼</button></span><button type="button" class="sn nmb" data-gset="${key}" aria-expanded="${op}"><b>${nm}</b>${a.until ? ' <span class="tag new">this week</span>' : ''}<span class="sub">${esc(gtLabel(a))}</span></button><span class="sv">${SET.numbers ? lenField(sh, `data-gactf="${key}" data-cur="${sh}"`, (a.d || 'Activity') + ' per ' + gUnit()) : ''}<button type="button" class="arw${op ? ' on' : ''}" data-gset="${key}" aria-expanded="${op}" aria-label="${op ? 'Close' : 'Open'} ${esc(a.d || '')}">▶</button></span><button type="button" class="lk${a.lock ? ' on' : ''}" data-glock="${e.id}|${a.sub}" title="${a.lock ? 'locked (red): never gives time. Tap to unlock' : 'unlocked (yellow). Tap to lock'}" aria-pressed="${!!a.lock}" aria-label="${a.lock ? 'unlock' : 'lock'} ${esc(a.d || '')}">${LOCKI(!!a.lock)}</button>`;
-    h += `<div class="ssl${a.lock ? ' locked' : ''}" data-gssl="${e.id}|${a.sub}" role="slider" aria-label="${esc(a.d || '')} minutes a ${gUnit()}" aria-valuenow="${a.min}"><span class="f" style="width:${v.pct}%"></span><span class="tpd" style="width:${Math.min(100, t / tot * 100)}%"></span><span class="kn" style="left:${v.pct}%"></span></div>`;
-    if (SET.numbers && t) h += `<span class="info">${fmtD(t)} tapped so far</span>`;
+    const t = tp[a.sub] || 0, key = e.id + '|' + a.sub, op = !!gSet[key], sh = gShow(a.min), nm = esc(SUBNAME[a.sub] || a.d || '');
+    h += `<div class="gsub${gFocusSub === a.sub ? ' hl' : ''}" id="gunp_${esc(a.sub)}" data-gse="${e.id}" data-gsi="${i}"><span class="arrows"><button type="button" data-gsup="${e.id}|${i}" aria-label="${esc(a.d || '')}: higher priority"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-gsdn="${e.id}|${i}" aria-label="${esc(a.d || '')}: lower priority"${i === (e.acts || []).length - 1 ? ' disabled' : ''}>▼</button></span><button type="button" class="sn nmb" data-gset="${key}" aria-expanded="${op}"><b>${nm}</b>${a.until ? ' <span class="tag new">this week</span>' : ''}<span class="sub">${esc(gtLabel(a))}</span></button><span class="sv">${lenField(sh, `data-gactf="${key}" data-cur="${sh}"`, (a.d || 'Activity') + ' per ' + gUnit())}<button type="button" class="arw${op ? ' on' : ''}" data-gset="${key}" aria-expanded="${op}" aria-label="${op ? 'Close' : 'Open'} ${esc(a.d || '')}">▶</button></span><button type="button" class="lk${a.lock ? ' on' : ''}" data-glock="${e.id}|${a.sub}" title="${a.lock ? 'locked (red): never gives time. Tap to unlock' : 'unlocked (yellow). Tap to lock'}" aria-pressed="${!!a.lock}" aria-label="${a.lock ? 'unlock' : 'lock'} ${esc(a.d || '')}">${LOCKI(!!a.lock)}</button>`;
+    if (t) h += `<span class="info">${fmtD(t)} tapped so far</span>`;
     h += gSetHtml(e, a);
     h += '</div>';
   });
+  gUnplanned(e).forEach(s => {   // v0.11.005 F-079: activities of this category that are in no goal entry yet: 0 h, an entry is made when they get time
+    const key = e.id + '|' + s.id, t = tp[s.id] || 0, nm = esc(SUBNAME[s.id] || s.name || '');
+    h += `<div class="gsub gunp${gFocusSub === s.id ? ' hl' : ''}" data-gunp="${key}" id="gunp_${esc(s.id)}"><span></span><span class="sn"><b>${nm}</b><span class="sub">No goal time yet</span></span><span class="sv">${lenField(0, `data-gactf="${key}" data-cur="0"`, (s.name || 'Activity') + ' per ' + gUnit())}<button type="button" class="arw" data-gunstep="${key}" data-n="-1" aria-label="less time for ${nm}">−</button><button type="button" class="arw" data-gunstep="${key}" data-n="1" aria-label="more time for ${nm}">+</button></span><span></span>`;
+    if (t) h += `<span class="info">${fmtD(t)} tapped so far</span>`;
+    h += '</div>';
+  });
   if (tp.other) h += `<div class="small muted" style="margin:4px 0">Other (no activity picked): ${N(tp.other)} tapped.</div>`;
-  // C7: no ＋ activity and no take-out next to the sliders (slider at 0 = its time goes to Unplanned)
+  // C7: no ＋ activity and no take-out here (an activity at 0 = its time goes to Unplanned)
   h += `<div class="acts"><button type="button" class="textlink" style="font-size:13px;padding:0" data-gcats="${e.cat}">Add or change activities in Categories ›</button></div>`;
   return h + '</div></div>';
 }
@@ -1532,8 +1540,6 @@ function gMoveTo(id, to) {   // ⋯ menu: to the end of another section
   gSave(PE.ordered(PL.moveEntry(EN, id, to, null))); gReopen();
   toast(`${TITLE[x.cat]} is in ${SECN[to]} now.${to === 'must' ? ' Give it locked parts in Templates.' : ''}`);
 }
-// slider scale: the goal (min 1 h); with "off" 2 h more so an activity can grow past the goal
-const gScale = (e, mode) => Math.max(60, PE.goalOf(e)) + (mode === 'off' ? 120 : 0);
 
 function gItemsOpen() { return gSubs().filter(s => s.fresh).length + gCame().length; }
 function gCameBox(W, tapped, now) {
@@ -1553,7 +1559,7 @@ function gCameBox(W, tapped, now) {
   if (!fresh.length && !came.length && !gDone.length) h += `<div class="small muted" style="margin:2px 0 4px">Nothing new ✓</div>`;
   fresh.forEach(s => {
     const t = gTapsOf(W, s);
-    h += `<div class="item">${art(s.cat, 'xs')}<div class="ib"><b>${esc(s.name)}</b><div class="small muted">New activity added in ${esc(TITLE[s.cat] || s.cat)} (tap screen)${SET.numbers && t ? ' · ' + fmtD(t) + ' tapped this week' : ''}</div>
+    h += `<div class="item">${art(s.cat, 'xs')}<div class="ib"><b>${esc(s.name)}</b><div class="small muted">New activity added in ${esc(TITLE[s.cat] || s.cat)} (tap screen)${t ? ' · ' + fmtD(t) + ' tapped this week' : ''}</div>
       <div class="acts"><button type="button" class="btn small primary" data-gfkeep="${s.id}">Keep</button><button type="button" class="btn small" data-gfdrop="${s.id}">Drop</button></div></div></div>`;
   });
   came.forEach(c => { h += gItem(c); });
@@ -1584,7 +1590,7 @@ function gYesHtml(c) {
   else if (y.st === 'sure2') { main = `<button type="button" class="btn small green" data-gyeskeep="${c.id}">Sure!</button>`; text = `<span class="who">${esc(y.why)}</span>`; }
   else {
     const ev = PL.yesCheck(gWeek(), c.dur || 60, SET.buffer);
-    if (ev.st === 'sure') { main = `<button type="button" class="btn small green" data-gyeskeep="${c.id}">Sure!</button>`; text = `You still have ${SET.numbers ? fmtD(ev.left) + ' of ' : ''}${ev.from === 'unplanned' ? 'unplanned time' : 'buffer'} available.`; }
+    if (ev.st === 'sure') { main = `<button type="button" class="btn small green" data-gyeskeep="${c.id}">Sure!</button>`; text = `You still have ${fmtD(ev.left) + ' of '}${ev.from === 'unplanned' ? 'unplanned time' : 'buffer'} available.`; }
     else { main = `<button type="button" class="btn small yellow" data-gyesadj="${c.id}">Not yet…</button>`; text = 'Only if you take time off other activities in your goals. Do it manually or click "Not yet…" and it will be auto-adjusted.'; }
   }
   return `<div class="acts">${main}<button type="button" class="btn small hatch" data-gyeslater="${c.id}">Decide later</button></div><div class="yestext">${text}</div>`;
@@ -1596,7 +1602,7 @@ function gYesAdjust(id) {   // "Not yet…": like Suggest, lowest Wants first (1
   if (!r.ok) { y.st = 'sorry'; y.why = 'Even with all your Wants it does not fit. It would have to take time from your Needs or from locked goals.'; return; }
   y.pre = cp(EN); gSave(r.entries); y.st = 'sure2';
   const by = {}; r.who.forEach(w => { const e = EN.find(x => x.id === w.eid), nm = `${TITLE[(e || {}).cat] || ''} · ${SUBNAME[w.sub] || w.sub}`; by[nm] = (by[nm] || 0) + w.min; });
-  y.why = 'Taken from: ' + (Object.keys(by).map(n => n + (SET.numbers ? ' ' + fmtD(by[n]) : '')).join(', ') || 'your lowest Wants') + '.';
+  y.why = 'Taken from: ' + (Object.keys(by).map(n => n + (' ' + fmtD(by[n]))).join(', ') || 'your lowest Wants') + '.';
 }
 function gYesBack(id) { const y = gYes[id]; if (y && y.st === 'sure2' && y.pre) gSave(y.pre); delete gYes[id]; delete gTry[id]; }   // Decide later: every goal back
 function gSplit(W, wr, accepted) {
@@ -1604,17 +1610,18 @@ function gSplit(W, wr, accepted) {
   const p = PL.tryPreview(W, tryM, W.buffer);
   let h = '';
   if (p.left < 0) {
-    h += `<div class="msl over"><span class="part">${SET.numbers ? '+' + fmtD(p.over) + ' over' : 'over'}</span></div>`;
-    h += tryM ? `<div class="small"><b class="red">With ${tryN} your week is ${SET.numbers ? fmtD(p.over) + ' ' : ''}over.</b></div>`
-      : `<div class="small"><b class="red">${SET.numbers ? fmtD(p.over) + ' more' : 'More'} goals than your week has.</b> Suggest takes it back, or lower goals below until this is zero.</div>`;
+    h += `<div class="msl over"><span class="part">${'+' + fmtD(p.over) + ' over'}</span></div>`;
+    h += tryM ? `<div class="small"><b class="red">With ${tryN} your week is ${fmtD(p.over) + ' '}over.</b></div>`
+      : `<div class="small"><b class="red">${fmtD(p.over) + ' more'} goals than your week has.</b> Suggest takes it back, or lower goals below until this is zero.</div>`;
   } else {
     const tot = Math.max(p.left + tryM, 1), bOk = Math.min(p.buffer, SET.plannedmax), bX = p.buffer - bOk, u = p.unplanned;
     h += `<div class="msl" id="gmsl" data-total="${p.left + tryM}" data-off="${tryM}">${tryM ? `<span class="part try" style="width:${tryM / tot * 100}%">${tryM / tot > .25 ? tryN : ''}</span>` : ''}`;
-    h += p.left ? `<span class="part buf" style="width:${bOk / tot * 100}%">${bOk / tot > .2 ? 'Buffer' : ''}</span>${bX ? `<span class="part bufx" style="width:${bX / tot * 100}%"></span>` : ''}<span class="part unp" style="width:${u / tot * 100}%">${u / tot > .25 ? 'Unplanned' : ''}</span><button type="button" class="handle" data-gmh="1" style="left:${(tryM + p.buffer) / tot * 100}%" aria-label="Buffer: drag to change"></button>`
+    h += p.left ? `<span class="part buf" style="width:${bOk / tot * 100}%">${bOk / tot > .2 ? 'Buffer' : ''}</span>${bX ? `<span class="part bufx" style="width:${bX / tot * 100}%"></span>` : ''}<span class="part unp" style="width:${u / tot * 100}%">${u / tot > .25 ? 'Unplanned' : ''}</span>`
       : (tryM ? '' : '<span class="part full">every hour has a job</span>');
     h += '</div>';
-    if (tryM) h += `<div class="small"><b>Yes fits:</b> ${tryN}${SET.numbers ? ' (' + fmtD(tryM) + ')' : ''} comes out of your Buffer and Unplanned time.</div>`;
-    h += `<div class="mslrows"><span><i class="sw buf"></i>Buffer${SET.numbers ? ' <b>' + fmtD(p.buffer) + '</b>' : ''}</span><span><i class="sw unp"></i>Unplanned${SET.numbers ? ' <b>' + fmtD(u) + '</b>' : ''}</span></div>`;
+    if (tryM) h += `<div class="small"><b>Yes fits:</b> ${tryN}${' (' + fmtD(tryM) + ')'} comes out of your Buffer and Unplanned time.</div>`;
+    h += `<div class="mslrows"><span><i class="sw buf"></i>Buffer <b>${fmtD(p.buffer)}</b></span><span><i class="sw unp"></i>Unplanned <b>${fmtD(u)}</b></span></div>`;
+    h += `<div class="catedit bufedit"><span class="lbl0">Buffer</span><span class="stepper"><button type="button" data-gbuf="-1" aria-label="15 min less buffer">−</button>${lenField(p.buffer, `data-gbuff="1" data-cur="${p.buffer}"`, 'Buffer')}<button type="button" data-gbuf="1" aria-label="15 min more buffer">+</button></span></div>`;
   }
   const ok = p.left >= 0 && p.unplanned === 0 && p.buffer <= SET.plannedmax;
   h += `<div class="rw${ok ? ' ok' : ''}">${ok ? '★ Counts as a planned week' : `☆ Planned week: nothing over, nothing unplanned, buffer up to ${fmtD(SET.plannedmax)}`}</div>`;
@@ -1634,9 +1641,9 @@ function gSuggest() {
   gDelta = {}; Object.keys(r.delta).forEach(id => { const was = (pre.find(e => e.id === id) || {}); const now = EN.find(e => e.id === id); const d = PE.goalOf(now || {}) - PE.goalOf(was); if (d) gDelta[id] = d; });
   const ch = Object.entries(gDelta);
   // 04s (C5): numbers off → names only, no minutes. Still over → say where the rest sits (Suggest cannot touch it)
-  let msg = ch.length ? 'Suggested: ' + ch.map(([id, v]) => `${TITLE[(EN.find(e => e.id === id) || {}).cat] || id} ${SET.numbers ? (v > 0 ? '+' : '−') + fmtD(Math.abs(v)) : (v > 0 ? 'more' : 'less')}`).join(', ') + '.' : 'Nothing to change: Accept changes, or move the Buffer handle.';
+  let msg = ch.length ? 'Suggested: ' + ch.map(([id, v]) => `${TITLE[(EN.find(e => e.id === id) || {}).cat] || id} ${(v > 0 ? '+' : '−') + fmtD(Math.abs(v))}`).join(', ') + '.' : 'Nothing to change: Accept changes, or change the Buffer.';
   if (r.mustCut) msg += ' A Must was lowered too (above its locked time).';
-  if (r.over > 0) msg += ` Still over${SET.numbers ? ' by ' + fmtD(r.over) : ''}: the rest is locked parts, calendar dates and time you already tapped. Suggest cannot take those back: move or shorten them in Days, or let something go in Templates.`;
+  if (r.over > 0) msg += ` Still over${' by ' + fmtD(r.over)}: the rest is locked parts, calendar dates and time you already tapped. Suggest cannot take those back: move or shorten them in Days, or let something go in Templates.`;
   toast(msg);
 }
 // the Goals bar's "Accept changes" (02r A8 rule 4): Suggest used and nothing over → the week is accepted and "Something came up" folds
@@ -1662,7 +1669,7 @@ function gKeepFresh(id) {
   loadStatic();
   const got = ((EN.find(e => e.id === hm.id) || {}).acts || []).find(a => a.sub === s.id);
   gOpen[hm.id] = true; gDone.push({ k: s.cat, text: `${s.name} · kept in ${TITLE[s.cat]}${got ? ' · ' + fmtD(got.min) + ' a week' : ''}` });
-  toast(`${s.name} kept. Drag its slider in ${TITLE[s.cat]} to change it.`);
+  toast(`${s.name} kept. Change its time in ${TITLE[s.cat]} (Goals) with the boxes or − / +.`);
 }
 function gDropFresh(id) {
   const s = gSubs().find(x => x.id === id); if (!s) return;
@@ -1680,7 +1687,7 @@ function gRegular(F) {   // "Regular, no fixed time": a new activity with F.dur 
   if (nbBack && nb && nb.d === nbBack.d) { nb.k = F.k; nb.sub = s.id; nbBack.ready = true; toast(`${name} is now an activity of ${TITLE[F.k]}. Back in Days only its length is left.`); }   // 04u D3
   addF = null; gReopen();
 }
-function gIrregular(F) {   // "Irregular: this week" → a came item previewed in the Unplanned slider (Can I say yes?)
+function gIrregular(F) {   // "Irregular: this week" → a came item previewed in the Unplanned bar (Can I say yes?)
   const rec = { id: 'came_' + TBData.uid(), name: cleanName(F.what) || TITLE[F.k], k: F.k, how: 'irregular', dur: F.dur, at: Date.now() };
   writing = true; try { TBData.put('came', rec); } finally { writing = false; }
   gTry[rec.id] = true; gYes[rec.id] = { st: 'ask' }; addF = null;   // 04u: its button was "Can I say yes?", so the check is open
@@ -1705,10 +1712,19 @@ function gDelCame(id) {
   calDates = TBData.list('calendar_date'); delete gTry[id]; delete gYes[id];
   gDone.push({ k: c.k, text: `${c.name || TITLE[c.k]} · deleted${c.how === 'week' ? ' (its dates from today on too)' : ''}` });
 }
-// v0.11: set an activity's weekly minutes (typed boxes: v; - / +: dir = -1 / +1 from now). Same path as the slider: PE.setActivity with 15-min steps,
+// v0.11: set an activity's weekly minutes (typed boxes: v; - / +: dir = -1 / +1 from now). Same path for the typed box and - / +: PE.setActivity with 15-min steps,
 // pool / Unplanned math in the engine.
 function gActSet(key, v, dir) {
-  const [eid, sub] = key.split('|'), e = EN.find(x => x.id === eid), a = e && (e.acts || []).find(x => x.sub === sub); if (!a) return false;
+  const [eid, sub] = key.split('|');
+  let e = EN.find(x => x.id === eid), a = e && (e.acts || []).find(x => x.sub === sub);
+  if (!a && gIsUnplanned(e, sub)) {   // F-079: an activity with no goal entry yet: it gets one now (only when it gets time)
+    const dv = gDay(), w0 = v != null ? v : (dv ? PL.actStepDay(0, dir) : PL.actStep(0, dir));
+    if (!(w0 > 0)) return false;
+    const s = gSubsAll().find(x => x.id === sub);
+    gSave(PL.addAct(EN, eid, sub, (s && s.name) || '', 0)); gOpen[eid] = true;
+    e = EN.find(x => x.id === eid); a = e && (e.acts || []).find(x => x.sub === sub);
+  }
+  if (!a) return false;
   const dayV = gDay(), want = v != null ? v : (dayV ? PL.actStepDay(a.min, dir) : PL.actStep(a.min, dir));
   if (a.lock) { toast('Locked: unlock it first.'); return false; }
   const W = gWeek(), r = PE.setActivity(EN, eid, sub, want, Object.assign(gOpts(W, eid, gTapped(W)), dayV ? { step: 5 } : {})), na = (r.entries.find(x => x.id === eid).acts || []).find(x => x.sub === sub);
@@ -1741,6 +1757,7 @@ function goalsClick(ev) {
   if ((e = q('[data-garch]'))) { gArch = !gArch; render(); return true; }
   if ((e = q('[data-gset]'))) { const k = e.dataset.gset; gSet[k] = !gSet[k]; render(); return true; }
   if ((e = q('[data-gfxcal]'))) { gFixedCal(e.dataset.gfxcal); render(); return true; }
+  if ((e = q('[data-gunstep]'))) { gActSet(e.dataset.gunstep, null, +e.dataset.n); render(); return true; }
   if ((e = q('[data-gastep]'))) { gActSet(e.dataset.gastep, null, +e.dataset.n); render(); return true; }
   if ((e = q('[data-gtype]'))) { gSetGt(e.dataset.gk, { type: e.dataset.gtype }); render(); return true; }
   if ((e = q('[data-gup]'))) { gMoveEntry(e.dataset.gup, -1); render(); return true; }
@@ -1773,6 +1790,7 @@ function goalsClick(ev) {
     const id = 'e_' + TBData.uid(), k = e.dataset.gaddent, kind = e.dataset.kind;
     gSave(PL.addEntry(EN, k, kind, gSubs(), id), `${TITLE[k]} added to ${SECN[kind]}.`); gOpen[id] = true; gAddSec = null; gReopen(); render(); return true;
   }
+  if ((e = q('[data-gbuf]'))) { gBufSet(null, +e.dataset.gbuf); render(); return true; }
   if ((e = q('[data-ggoal]'))) {
     const W = gWeek(), id = e.dataset.ggoal, ee = EN.find(x => x.id === id);
     const r = gDay() ? PE.setGoal(EN, id, Math.max(0, PL.dayOf(Math.max(PE.goalOf(ee), PE.floorOf(W, id))) + (+e.dataset.n < 0 ? -5 : 5)) * 7, Object.assign(gOpts(W, id, gTapped(W)), { step: 5 })) : PE.stepGoal(EN, id, +e.dataset.n, gOpts(W, id, gTapped(W)));
@@ -1803,7 +1821,70 @@ document.addEventListener('change', ev => {   // 04t: goal settings (selects, nu
 // F-077: Android "Weiter" (Next) moves focus from this pair to the NEXT activity's box. The save below re-draws the page, which destroyed that
 // next box (and fired focusout again on it, re-entering this handler). Now: no re-entry while saving, and focus goes back to the same box after the draw.
 let gFoBusy = false;
-const gLenKey = w => w.dataset.gactf != null ? 'a' + w.dataset.gactf : w.dataset.ggoalf != null ? 'g' + w.dataset.ggoalf : w.dataset.gcdur != null ? 'c' + w.dataset.gcdur : null;
+let gRenders = 0, gLast = null;
+// F-077 (v0.11.005): a typed box is remembered at once (input event) and saved ONCE from whichever happens first: Enter / OK, focus leaving the pair,
+// or any tap / touch elsewhere. On an Android phone the keyboard's OK can hide the keyboard WITHOUT blurring the box and without an Enter key event
+// (v0.11.004 saved only on blur): the number stayed in the box, was never saved, and the next draw put the old value back. Now the next tap saves it first.
+const gShownOf = (k, id) => {   // the value the box shows now (per day in the day view), read from the MODEL, not from the DOM
+  if (k === 'a') { const [eid, sub] = id.split('|'), e = EN.find(x => x.id === eid), a = e && (e.acts || []).find(x => x.sub === sub); return a ? gShow(a.min) : gIsUnplanned(e, sub) ? 0 : null; }
+  if (k === 'b') return gBufShown();
+  const e = EN.find(x => x.id === id); return e ? gShow(PE.goalShown(gWeek(), e)) : null;
+};
+// F-080 (v0.11.005): the Buffer box. Shown = the Buffer of the bar (after the "Can I say yes?" preview); saved like the old handle: week.buffer, free time is the cap.
+const gTryMin = () => gCame().filter(c => gTry[c.id]).reduce((a, c) => a + (c.dur || 0), 0);
+const gBufShown = () => PL.tryPreview(gWeek(), gTryMin(), gWeek().buffer).buffer;
+function gBufSet(v, dir) {   // v = typed minutes (5 min) · dir = -1 / +1: one 15 min step
+  const W = gWeek(), p = PL.tryPreview(W, gTryMin(), W.buffer); if (p.left < 0) return false;
+  const want = v != null ? v : Math.max(0, Math.round((p.buffer + (dir < 0 ? -15 : 15)) / 15) * 15), got = Math.max(0, Math.min(p.left, want));
+  if (got < want) toast("Can't go higher: there is no more free time to take (it is planned in goals).");
+  if (got !== W.buffer) { gPutWeek({ buffer: got }); gReopen(); }
+  return true;
+}
+function gApplyLen(t) {   // save what was typed in ONE Goals box -> true when the page should be drawn again
+  const cur = gShownOf(t.kind, t.id); if (cur == null) return false;
+  if (t.kind === 'b') {
+    const v = PL.lenFromBoxes(t.h, t.m); if (v == null) { toast('Could not read that. Type hours and minutes, e.g. 1 h 30 min.'); return true; }
+    if (v === cur) return ((+t.h || 0) * 60 + (+t.m || 0)) !== cur;
+    gBufSet(v, 0); return true;
+  }
+  const r = PL.typedLen(t.kind, t.h, t.m, gDay(), cur);
+  if (r.st === 'bad') { toast('Could not read that. Type hours and minutes, e.g. 1 h 30 min.'); return true; }
+  if (r.st === 'save') {
+    if (t.kind === 'a') gActSet(t.id, r.v, 0);
+    else {
+      const W = gWeek(), r2 = PE.setGoal(EN, t.id, r.v, Object.assign(gOpts(W, t.id, gTapped(W)), { step: 5 }));   // typed values stay exact (5 min)
+      if (PE.goalOf(r2.entries.find(e => e.id === t.id)) !== r.v) toast("That is below what locked parts, calendar dates or tapped time hold: set to the lowest it can be.");
+      gSave(r2.entries); gReopen();
+    }
+    return true;
+  }
+  return ((+t.h || 0) * 60 + (+t.m || 0)) !== cur;   // same value: only draw again if the box shows something else (e.g. 1 h 20 -> 1 h 15)
+}
+const gTrk = PL.lenTracker(t => { gLast = t; return gApplyLen(t); });
+function gSyncBox(t) {   // put the saved value into the box on screen without drawing the page (a draw would destroy the control that was just tapped)
+  if (!t) return; const key = t.kind + t.id, cur = gShownOf(t.kind, t.id); if (cur == null) return;
+  const w = Array.from(document.querySelectorAll('.lenf')).find(x => gLenKey(x) === key); if (!w) return;
+  w.querySelector('.lh').value = Math.floor(cur / 60); w.querySelector('.lm').value = String(cur % 60).padStart(2, '0'); w.dataset.cur = cur;
+}
+document.addEventListener('input', ev => {
+  if (tab !== 'goals') return; const w = ev.target.closest && ev.target.closest('.lenf'), k = w && gLenKey(w); if (!k || k[0] === 'c') return;
+  gTrk.input(k[0], k.slice(1), w.querySelector('.lh').value, w.querySelector('.lm').value);
+});
+document.addEventListener('pointerdown', ev => {   // a tap anywhere else saves a typed box first (focus may never have left it)
+  if (tab !== 'goals' || gFoBusy || !gTrk.pending()) return;
+  const w = ev.target.closest && ev.target.closest('.lenf'), ex = w && gLenKey(w);
+  gFoBusy = true; let did = false; try { did = gTrk.flush(ex ? ex : null); } finally { gFoBusy = false; }
+  if (!did) return;
+  gSyncBox(gLast);
+  const n = gRenders;   // the tapped control draws the page itself; if it did not, draw once after a moment (not while another box is being typed in)
+  setTimeout(() => { const f = document.activeElement; if (tab === 'goals' && gRenders === n && !(f && f.closest && f.closest('.lenf'))) render(); }, 450);
+}, true);
+document.addEventListener('keyup', ev => {   // some Android keyboards send OK without a keydown Enter: leave the box here, which saves it
+  if (tab !== 'goals' || !(ev.key === 'Enter' || ev.keyCode === 13) || !ev.target.closest || !ev.target.closest('.lenf')) return;
+  ev.target.blur();
+  if (gTrk.pending() && !gFoBusy) { gFoBusy = true; let did = false; try { did = gTrk.flush(null); } finally { gFoBusy = false; } if (did) render(); }
+});
+const gLenKey = w => w.dataset.gactf != null ? 'a' + w.dataset.gactf : w.dataset.ggoalf != null ? 'g' + w.dataset.ggoalf : w.dataset.gbuff != null ? 'bbuf' : w.dataset.gcdur != null ? 'c' + w.dataset.gcdur : null;
 document.addEventListener('focusout', ev => {
   if (gFoBusy || tab !== 'goals') return;
   const w = ev.target.closest && ev.target.closest('.lenf'); if (!w) return;
@@ -1827,73 +1908,14 @@ function gLenFocusOut(ev) {   // Goals: typed goal per week (two boxes, applied 
     if (open) { gYes[c.id] = { st: 'ask' }; toast('Length changed: ask "Can I say yes?" again.'); }
     render(); return;
   }
-  if (w.dataset.gactf != null) {   // v0.11: the activity's typed time (h + min, rounds to 15) = the same save as the slider
-    const dv = gDay(), v = dv ? PL.actFromBoxesDay(w.querySelector('.lh').value, w.querySelector('.lm').value) : PL.actFromBoxes(w.querySelector('.lh').value, w.querySelector('.lm').value);
-    if (v == null) { toast('Could not read that. Type hours and minutes, e.g. 1 h 30 min.'); render(); return; }
-    if ((dv ? v / 7 : v) !== +w.dataset.cur) gActSet(w.dataset.gactf, v, 0); render(); return;   // per day: data-cur is the shown per-day value
+  if (w.dataset.gactf != null || w.dataset.ggoalf != null || w.dataset.gbuff != null) {   // v0.11 / v0.11.005: the activity's typed time (rounds to 15) or the category goal (rounds to 5); same save as - / +
+    const act = w.dataset.gactf != null, buf = w.dataset.gbuff != null, kind = act ? 'a' : buf ? 'b' : 'g', id = act ? w.dataset.gactf : buf ? 'buf' : w.dataset.ggoalf, p = gTrk.pending();
+    if (p && p.kind === kind && p.id === id) gTrk.clear();   // this focusout IS the save: nothing left for a later flush
+    const bx = [w.querySelector('.lh').value, w.querySelector('.lm').value];
+    gLast = { kind, id, h: bx[0], m: bx[1] };
+    if (gApplyLen(gLast)) render();
   }
-  if (w.dataset.ggoalf == null) return;
-  let v = lenOf(w); if (v == null) { toast('Could not read that. Type hours and minutes, e.g. 7 h 30 min.'); render(); return; }
-  const id = w.dataset.ggoalf; if (v === +w.dataset.cur) return;
-  if (gDay()) v = Math.min(1440, v) * 7;   // per day typed: saved x 7 per week
-  const W = gWeek(), r = PE.setGoal(EN, id, v, Object.assign(gOpts(W, id, gTapped(W)), { step: 5 }));   // typed values stay exact (5 min)
-  if (PE.goalOf(r.entries.find(e => e.id === id)) !== v) toast("That is below what locked parts, calendar dates or tapped time hold: set to the lowest it can be.");
-  gSave(r.entries); gReopen(); render();
 }
-// Goals: activity sliders and the Buffer handle (no drag-to-sort any more: ▲ / ▼, 04s)
-// 04s: the slider under the finger is NEVER rebuilt while it is dragged (the old code re-drew the page on every move, so on a phone the
-// browser lost the finger → pointercancel → everything jumped back). Now the bars are updated in place, the pointer is captured, the scale
-// is fixed when the drag starts, values snap to 15 min, and the page is drawn once when the finger lifts.
-function gFrame(fn) { if (gRaf) return; gRaf = requestAnimationFrame(() => { gRaf = 0; fn(); }); }
-function gPaintSl(eid) {   // in place: bars, knobs and numbers of one tile
-  const e = EN.find(y => y.id === eid); if (!e || !gSl) return;
-  (e.acts || []).forEach(a => {
-    const el = document.querySelector(`[data-gssl="${eid}|${a.sub}"]`); if (!el) return;
-    const t = (gSl.tapped[eid] || {})[a.sub] || 0, f = el.querySelector('.f'), kn = el.querySelector('.kn'), sv = el.closest('.gsub').querySelector('.sv');
-    if (f) f.style.width = Math.min(100, a.min / gSl.tot * 100) + '%';
-    if (kn) kn.style.left = Math.min(100, a.min / gSl.tot * 100) + '%';
-    const tp = el.querySelector('.tpd'); if (tp) tp.style.width = Math.min(100, t / gSl.tot * 100) + '%';
-    if (sv) { const lh = sv.querySelector('.lh'), lm = sv.querySelector('.lm'), v = PL.actView(gShow(a.min), 1); if (lh) lh.value = v.h; if (lm) lm.value = String(v.m).padStart(2, '0'); const sp = el.closest('.gsub').querySelector('.gfold .stepper span'); if (sp) sp.textContent = fmtD(gShow(a.min)); }
-    el.setAttribute('aria-valuenow', a.min);
-  });
-}
-function gMoveSl(x) {
-  const s = gSl, el = document.querySelector(`[data-gssl="${s.eid}|${s.sub}"]`); if (!el) return;
-  const r = el.getBoundingClientRect(), v = Math.max(0, Math.min(1, (x + s.off - r.left) / r.width)) * s.tot;
-  s.want = v; EN = PE.setActivity(s.base, s.eid, s.sub, v, Object.assign(gOpts(s.W, s.eid, s.tapped), gDay() ? { step: 35 } : {})).entries; gPaintSl(s.eid);
-}
-document.addEventListener('pointerdown', ev => {
-  if (tab !== 'goals' || !ev.target.closest) return;
-  const ss = ev.target.closest('[data-gssl]'); if (ss && SET.numbers) return;   // F-080: Show numbers on = read-only bars (change times with the boxes and - / +)
-  if (ss && !ss.classList.contains('locked') && ev.target.closest('.kn')) {   // F-080: a drag starts only on the knob
-    ev.preventDefault(); const [eid, sub] = ss.dataset.gssl.split('|'), e = EN.find(x => x.id === eid); if (!e) return;
-    const W = gWeek(), kn = ss.querySelector('.kn'), kr = kn ? kn.getBoundingClientRect() : null, cx = kr ? kr.left + kr.width / 2 : 0;
-    const off = kr && Math.abs(ev.clientX - cx) <= 30 ? cx - ev.clientX : 0;   // grabbed the knob: no jump to the finger
-    gSl = { eid, sub, tot: gScale(e, SET.slider), base: cp(EN), W, tapped: gTapped(W), off, want: null, id: ev.pointerId };
-    try { ss.setPointerCapture(ev.pointerId); } catch (x) { /* older browsers */ }
-    gMoveSl(ev.clientX); return;
-  }
-  if (ev.target.closest('[data-gmh]')) { ev.preventDefault(); gMDrag = true; }
-});
-document.addEventListener('pointermove', ev => {
-  gX = ev.clientX;   // the frame callback reads the LATEST finger position
-  if (gSl) gFrame(() => { if (gSl) gMoveSl(gX); });
-  if (gMDrag) gFrame(() => { const x = gX, m = $('gmsl'); if (!m || !gMDrag) return; const r = m.getBoundingClientRect(), tot = +m.dataset.total, off = +(m.dataset.off || 0); gBufLive = Math.round(Math.max(0, Math.min(tot - off, (x - r.left) / r.width * tot - off)) / 5) * 5; /* 04r: may reach 0 (PL.r5 floors at 5) */ render(); });
-});
-document.addEventListener('pointerup', () => {
-  if (gSl) {
-    const s = gSl; gSl = null; const next = cp(EN); EN = s.base;
-    const d = PL.entryDiff(s.base, next);
-    if (d.put.length) {
-      gSave(next); gReopen();
-      const a = (next.find(y => y.id === s.eid) || { acts: [] }).acts.find(y => y.sub === s.sub);
-      if (a && s.want != null && s.want - a.min >= 15 && SET.slider !== 'off') toast("Can't go higher: the other activities have no free time left (it is tapped or locked). Raise the goal with + instead.");
-    }
-    render();
-  }
-  if (gMDrag) { gMDrag = null; if (gBufLive != null) { gPutWeek({ buffer: gBufLive }); gReopen(); gBufLive = null; } render(); }
-});
-document.addEventListener('pointercancel', () => { if (gSl) { EN = gSl.base; gSl = null; } gMDrag = null; gBufLive = null; if (tab === 'goals') render(); });
 
 // ---------- 04q4: CALENDAR tab (rule 15; design = mockup\02q_plan_rethink\plans.html v5 → vCal / vPanel) ----------
 // Starts empty: a date shows a day type only when it got one (here, or a saved / changed day record). Empty = the default
@@ -1968,7 +1990,7 @@ function cWeekGoals(d) {
   let h = `<div class="gl"><div class="sechead" style="margin-top:12px"><span>Goals · week of ${dname(W.days[0])}</span></div>`;
   PE.ordered(EN).filter(e => e.kind !== 'must').forEach(e => {
     const st = PE.status(W, e, tapped, now), tl = PL.tlLine(st, fmtD), twin = EN.filter(x => x.cat === e.cat).length > 1;
-    h += `<div class="cwg">${art(e.cat, 'xs')}<span class="nm">${esc(TITLE[e.cat] || e.cat)}${twin ? `<span class="muted"> · ${SECN[e.kind]}</span>` : ''}</span><div class="gb"><span class="f tl-${tl.cls}" style="width:${Math.min(100, st.tap / Math.max(1, st.target) * 100)}%"></span></div><span class="v">${SET.numbers ? fmtD(st.tap) + ' / ' + fmtD(st.target) : ''}</span></div>`;
+    h += `<div class="cwg">${art(e.cat, 'xs')}<span class="nm">${esc(TITLE[e.cat] || e.cat)}${twin ? `<span class="muted"> · ${SECN[e.kind]}</span>` : ''}</span><div class="gb"><span class="f tl-${tl.cls}" style="width:${Math.min(100, st.tap / Math.max(1, st.target) * 100)}%"></span></div><span class="v">${fmtD(st.tap) + ' / ' + fmtD(st.target)}</span></div>`;
   });
   return h + `<button type="button" class="textlink small" data-tab="goals">All goals →</button></div>`;
 }
@@ -2341,7 +2363,7 @@ const BAR_LBL = [   // data attribute → what the bar says
   ['xsub', 'Activity'], ['pmv', 'Part start'], ['pauto', 'Part start'], ['chainpick', 'Chain placed'], ['chainrm', 'Chain removed'],
   ['dwake', 'Wake up'], ['dbed', 'Bedtime'], ['dnwake', 'Wake up'], ['dset', 'Time'], ['dtype', 'Day type'], ['caldel', 'Calendar item removed'], ['cdel', 'Calendar item removed'], ['afadd', 'Added to calendar'], ['calk', 'Calendar date approved'],
   ['gup', 'Category moved up'], ['gdn', 'Category moved down'], ['gsup', 'Activity moved up'], ['gsdn', 'Activity moved down'], ['gmoveto', 'Category moved'], ['gaddent', 'Category added'],
-  ['ggoal', 'Goal per week'], ['ggoalf', 'Goal per week'], ['gssl', 'Activity slider'], ['gmh', 'Buffer / Unplanned'], ['glock', 'Lock'], ['gsug', 'Suggest'],
+  ['ggoal', 'Goal per week'], ['ggoalf', 'Goal per week'], ['gbuf', 'Buffer'], ['gbuff', 'Buffer'], ['glock', 'Lock'], ['gsug', 'Suggest'],
   ['gfkeep', 'New activity kept'], ['gfdrop', 'New activity dropped'], ['gcdel', 'Item deleted'], ['gcok', 'New item'], ['gchange', 'Week opened again'],
   ['gtype', 'Goal type'], ['gname', 'Activity renamed'], ['gastep', 'Activity time'], ['gview', 'Goals view'], ['gactf', 'Activity time'], ['gattach', 'Goal: calendar date'], ['gevery', 'Goal: every'], ['gunit', 'Goal: every'], ['gfx', 'Goal: fixed'], ['gat', 'Goal: time'], ['guntil', 'Goal: until'], ['guntild', 'Goal: until date'],
   ['cdefault', 'Default days'], ['capply', 'Day changed'], ['copen', 'Day changed'],
@@ -2366,7 +2388,7 @@ let BASE = null;
 function barRebase() { BASE = barPic(); }
 // after a user action: whatever changed since the last check is one change on the current page's bar
 function barCheck(target, label) {
-  if (!BASE || gSl || gMDrag || cPaintOn || Object.values(gYes).some(y => y.st === 'sure2')) return;   // 04u: "Not yet…" + "Sure!" = ONE change
+  if (!BASE || cPaintOn || Object.values(gYes).some(y => y.st === 'sure2')) return;   // 04u: "Not yet…" + "Sure!" = ONE change
   const post = barPic(), d = TBBar.diff(BASE, post); BASE = post;
   if (!d) return;
   let txt = label;
@@ -2426,6 +2448,7 @@ document.addEventListener('click', ev => { if (ev.target.closest && ev.target.cl
 
 // ---------- render + sheets ----------
 function render() {
+  gRenders++;
   $('view').innerHTML = renderPlan();
   saveDraft();
 }
@@ -2496,7 +2519,11 @@ function applyHash() {   // #today / #tomorrow = plan-ahead flow (day type + Pla
   else if (['day', 'days', 'week'].includes(h)) tab = 'day';
   else if (['month', 'calendar'].includes(h)) tab = 'month';
   else if (['goals', 'templates'].includes(h)) tab = h;
-  else if (/^goals=a\d\d$/.test(h)) { tab = 'goals'; (EN || []).filter(e => e.cat === h.slice(6)).forEach(e => { gOpen[e.id] = true; }); }   // 04q3: from Categories / Overviews (#cat=…)
+  else if (/^goals=a\d\d(:.+)?$/.test(h)) {   // F-079: #goals=<cat>:<activity> also scrolls to that activity and highlights it
+    tab = 'goals'; const cat = h.slice(6, 9), sub = h.length > 10 ? h.slice(10) : null;
+    (EN || []).filter(e => e.cat === cat).forEach(e => { gOpen[e.id] = true; if (sub && (e.acts || []).some(a => a.sub === sub)) gSet[e.id + '|' + sub] = true; });
+    if (sub) { gFocusSub = sub; setTimeout(() => { const el = document.getElementById('gunp_' + sub); if (el) el.scrollIntoView({ block: 'center' }); }, 60); setTimeout(() => { gFocusSub = null; }, 3000); }
+  }   // 04q3: from Categories / Overviews (#cat=…)
   else return false;
   selDay = cur; return true;
 }
@@ -2512,7 +2539,7 @@ window.addEventListener('hashchange', () => { if (applyHash()) render(); });
 setInterval(() => { const t = TBDefaults.dayKey(); if (t !== TODAY) { TODAY = t; render(); } }, 60000);
 // sync or another screen changed records: refresh what was saved; keep the draft if there is one
 TBData.onChange(where => {
-  if (writing || where !== 'records') { if (where === 'entries' && (tab === 'month' || tab === 'goals') && !gSl && !gMDrag && !cPaintOn) render(); return; }
+  if (writing || where !== 'records') { if (where === 'entries' && (tab === 'month' || tab === 'goals') && !cPaintOn) render(); return; }
   if (!isDirty()) { reloadAll(); render(); barRebase(); return; }
   loadStatic(); loadEngineData();
   base.tpls = tplsFromRecords();

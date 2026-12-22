@@ -10,6 +10,7 @@
 <script src="../data/defaults.js"></script>
 <script src="../data/plan_engine.js"></script>   <!-- 04q6: plan setting defaults (TBPlanEngine.SETTINGS); precached by sw.js -->
 <script src="settings.logic.js"></script>
+<script src="abar.js"></script>   <!-- F-083: same bar look as Plans (TBBar.css) -->
 <script src="../haptics.js"></script>   <!-- 04l: vibration test -->
 <script src="../sync/google.js"></script>            <!-- 05b: calendar sync (same Google sign-in as Drive) -->
 <script src="../calendar/calendar.logic.js"></script>
@@ -177,6 +178,9 @@ select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; b
 .reset { display: block; margin: 18px auto 0; }
 
 .toast { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 20px); background: var(--ink); color: var(--surface); border-radius: 12px; padding: 8px 14px; font-size: 13px; opacity: 0; pointer-events: none; transition: .25s; max-width: 86%; text-align: center; z-index: 20; }
+.sbar { flex: none; margin: 0 12px 10px; }   /* F-083: at the bottom of the phone, outside the scrolling page */
+.sbar[hidden] { display: none; }
+.phone.hasbar .toast { bottom: 118px; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* v2: fake phone notification */
@@ -386,13 +390,9 @@ body { padding: 0; }
         </div>
         <div class="hint warn" id="workWarn" hidden></div>
       </div>
-      <div class="row" data-key="numbers">
-        <div class="top"><span class="name">Show numbers<span class="dot"></span></span><button class="sw" type="button" role="switch" data-sw="numbers" aria-label="Show numbers"></button></div>
-        <div class="hint">Hours and minutes on the Plans pages. Off = bars and sliders only.</div>
-      </div>
       <div class="row" data-key="slider">
-        <div class="top"><span class="name">Activity sliders<span class="dot"></span></span></div>
-        <div class="hint">When you raise one activity inside a tile, the time comes from … (also switchable at the top of an open tile). Lowering always sends time to Unplanned. 🔒 activities never give.</div>
+        <div class="top"><span class="name">More time for one activity<span class="dot"></span></span></div>
+        <div class="hint">When you raise one activity inside a Goals tile (box or +), the time comes from … (also switchable at the top of an open tile). Lowering always sends time to Unplanned. 🔒 activities never give.</div>
         <div class="opts" data-opts="slider">
           <button class="opt" type="button" data-v="low"><span class="t"><span class="radio"></span>Lowest first</span><span class="d">The lowest activity in the tile gives first.</span></button>
           <button class="opt" type="button" data-v="equal"><span class="t"><span class="radio"></span>All equally</span><span class="d">The other activities each give the same amount.</span></button>
@@ -509,6 +509,10 @@ body { padding: 0; }
     <button class="btn reset" type="button" data-reset="all">Reset all settings to defaults</button>
     <p class="small muted" style="text-align:center">Settings are saved on this device and synced with Google Drive when Sync is on.</p>
   </div>
+  <div class="abar sbar" id="sbar" role="region" aria-label="Undo and accept changes" hidden>
+    <button type="button" class="cnt" id="sbarCnt" disabled></button>
+    <div class="btns"><button type="button" class="btn undo" id="sbarUndo">Undo</button><button type="button" class="btn green" id="sbarAccept">Accept all</button></div>
+  </div>
   <div class="notif" id="notif" role="status"></div>
   <div class="toast" id="toast" role="status"></div>
 </div>
@@ -526,7 +530,7 @@ const DEF = {
   ...TBSleep.DEF,                     // 04o: sleep_min '5', sleep_max '10', sleep_after '16', sleep_notyet '60'
   untap: 'C', gap: '10', gapto: 'next',
   forget: 'BC', forget_min: '10',     // 04k: when I forget to tap (BC = Ask me, A = Autopilot)
-  ...TBSettingsLogic.planDefaults(window.TBPlanEngine && TBPlanEngine.SETTINGS),   // 04q6: slider, autofill, numbers, planday, workmin, workfrom, workto (engine types)
+  ...TBSettingsLogic.planDefaults(window.TBPlanEngine && TBPlanEngine.SETTINGS),   // 04q6: slider, autofill, planday, workmin, workfrom, workto (engine types)
   chains: true, chainwhen: 'unplanned',
   selfcare: 'log', toilet: false, bath: 'chill',
   comments: true, sounds: false, snd_good: true, snd_neutral: true, snd_bad: false, pack: 'felt', theme: 'felt', plain: false,
@@ -559,7 +563,7 @@ $('alerts').innerHTML = ALERTS.map(([k, n, h]) => `<div class="row" data-key="${
 const SECTIONS = {
   tap: ['colour', 'idle', 'shadow', 'mintap', 'bar_suggest', 'bar_morning', 'bar_first', 'bar_bed'],
   day: ['wake', 'bed', 'daystart', 'planahead', 'sleep_min', 'sleep_max', 'sleep_after', 'sleep_notyet', 'untap', 'gap', 'gapto', 'forget', 'forget_min'],
-  plans: ['workmin', 'workfrom', 'workto', 'numbers', 'slider', 'autofill', 'planday', 'chains', 'chainwhen'],
+  plans: ['workmin', 'workfrom', 'workto', 'slider', 'autofill', 'planday', 'chains', 'chainwhen'],
   cats: ['selfcare', 'toilet', 'bath'],
   check: ['comments', 'sounds', 'snd_good', 'snd_neutral', 'snd_bad', 'pack', 'theme', 'plain'],
   data: ['calsync', 'twoway'],
@@ -581,6 +585,8 @@ function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(
 function saveSettings() { const ch = Object.keys(DEF).filter(k => !eq(S[k], saved[k])).map(k => [k, S[k]]); ch.forEach(([k, v]) => { saved[k] = v; }); ch.forEach(([k, v]) => TBData.setSetting(k, v)); }
 function owned() { const o = new Set(['felt'].concat(TBDefaults.freeThemes ? TBDefaults.freeThemes() : []));   /* 04m row 14: free themes */ TBData.list('reward_unlock').forEach(r => { if (r.kind === 'theme') o.add(r.id.replace(/^theme_/, '')); }); return o; }
 loadSettings();
+if (window.TBBar) TBBar.css(document);
+let base = { ...S };   // F-083: values at page open / last "Accept all"; Undo goes back to these
 
 // ---------- bar rows ----------
 const BARS = [
@@ -694,7 +700,15 @@ function render() {
   Object.keys(DEF).forEach(k => { if (!eq(S[k], DEF[k])) changedRows.add(ROWKEY[k] || k); });
   document.querySelectorAll('.row[data-key]').forEach(r => r.classList.toggle('is-changed', changedRows.has(r.dataset.key)));
   $('changedCount').textContent = changedRows.size ? `${changedRows.size} changed` : '';
+  barShow();
 }
+function barShow() {   // F-083: Undo / Accept all bar for changes made since page open or the last Accept
+  const n = SL.pending(S, base).length;
+  $('sbar').hidden = !n; $('phone').classList.toggle('hasbar', !!n);
+  $('sbarCnt').textContent = SL.barText(n);
+}
+$('sbarUndo').addEventListener('click', () => { SL.pending(S, base).forEach(k => { S[k] = base[k]; }); render(); toast('Changes undone.'); });
+$('sbarAccept').addEventListener('click', () => { base = { ...S }; barShow(); toast('Changes accepted.'); });
 
 // ---------- v2: fake notification banner + own sound ----------
 let ownFile = '', nt;

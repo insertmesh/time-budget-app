@@ -212,7 +212,7 @@ function render() {
     h += `<div class="act"><div class="actrow"><button type="button" class="nm" data-actopen="${s.id}" aria-expanded="${op}"><b>${nm}</b><span>${ty[1]} ${ty[2]} · ${u.entry ? 'goal ' + hm(u.min) : 'no goal time'}${u.week ? ' · tapped ' + hm(u.week) : ''}</span></button><button type="button" class="arrow" data-actopen="${s.id}" aria-expanded="${op}" aria-label="${op ? 'Close' : 'Open'} ${nm}">▶</button></div>`;
     if (op) {
       h += `<div class="open"><span class="lbl">Name</span><input data-actname="${s.id}" value="${nm}" aria-label="Rename the activity" maxlength="30">`
-        + `<span class="lbl">Goal</span><div class="goalro"><span data-goalline="${s.id}">${esc(PL.goalLine(D, s.id, dayView() ? 'day' : 'week'))}</span> <button type="button" class="textlink" data-editgoals="1">Edit in Goals ›</button></div>`
+        + `<span class="lbl">Goal</span><div class="goalro"><span data-goalline="${s.id}">${esc(PL.goalLine(D, s.id, dayView() ? 'day' : 'week'))}</span> <button type="button" class="textlink" data-editgoals="${s.id}">Edit in Goals ›</button></div>`
         + `<span class="lbl">Move to another category</span><div class="mvrow"><select data-actmove="${s.id}" aria-label="move ${nm} to another category"><option value="">Move to…</option>${CATS.filter(c => c.id !== k).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>`
         + `<button type="button" class="btn small red mvdel" data-actdelask="${s.id}" aria-label="Remove ${nm}">Remove</button></div></div>`;
     }
@@ -257,8 +257,8 @@ function moveAct(id, to) {
   apply(r, s.name + ' moved to ' + TITLE[to]);
   toast(`${s.name} now lives in ${TITLE[to]}. Its old goal time went back to Unplanned: set its time in Goals.`);
 }
-function toGoals(cat) {
-  const hash = cat ? 'goals=' + cat : 'goals';
+function toGoals(cat, sub) {
+  const hash = cat ? 'goals=' + cat + (sub ? ':' + encodeURIComponent(sub) : '') : 'goals';
   try { if (window.parent && window.parent !== window) { TBDefaults.go('plans', hash); return; } } catch (e) { /* not in the frame */ }
   location.href = 'plans.html#' + hash;
 }
@@ -268,7 +268,7 @@ document.addEventListener('click', ev => {
   const t = ev.target.closest('button'); if (!t) return;
   const d = t.dataset;
   if (d.back) { toGoals(''); return; }
-  if (d.gogoals || d.editgoals) { toGoals(S.cat); return; }
+  if (d.gogoals || d.editgoals) { toGoals(S.cat, d.editgoals && d.editgoals !== '1' ? d.editgoals : ''); return; }
   if (d.cat) { S.cat = d.cat; S.del = null; S.open = null; }
   else if (d.actopen) { S.open = S.open === d.actopen ? null : d.actopen; S.del = null; }
   else if (d.actdelask) S.del = S.del === d.actdelask ? null : d.actdelask;

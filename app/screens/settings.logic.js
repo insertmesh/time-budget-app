@@ -25,9 +25,9 @@
   /* 04q6 (2026-12-03): plan settings the engine reads (app/data/plan_engine.js → TBPlanEngine.SETTINGS).
      PLAN_DEF is a copy for when the engine file is not loaded (tests check it still matches the engine).
      Stored types match the engine: numbers in minutes (workmin, workfrom, workto), planday 0 = Mon … 6 = Sun, booleans. */
-  const PLAN_KEYS = ['slider', 'autofill', 'numbers', 'planday', 'workmin', 'workfrom', 'workto'];
-  const PLAN_DEF = { slider: 'low', autofill: true, numbers: true, planday: 6, workmin: 480, workfrom: 540, workto: 1080 };
-  const NUM_KEYS = ['planday', 'workmin', 'workfrom', 'workto'], BOOL_KEYS = ['autofill', 'numbers'];
+  const PLAN_KEYS = ['slider', 'autofill', 'planday', 'workmin', 'workfrom', 'workto'];
+  const PLAN_DEF = { slider: 'low', autofill: true, planday: 6, workmin: 480, workfrom: 540, workto: 1080 };
+  const NUM_KEYS = ['planday', 'workmin', 'workfrom', 'workto'], BOOL_KEYS = ['autofill'];
   function planDefaults(engineSettings) {
     const src = engineSettings || PLAN_DEF, out = {};
     PLAN_KEYS.forEach(k => { out[k] = src[k] != null ? src[k] : PLAN_DEF[k]; });
@@ -59,7 +59,11 @@
     return { ok: true, span, warn: false, msg: '' };
   }
 
-  const api = { makeBackup, readBackup, applyBackup, PLAN_KEYS, PLAN_DEF, planDefaults, coerce, clock, minutes, lenParts, lenFrom, workCheck };
+  // F-083: pending changes = settings that differ from the values at page open / last "Accept all". Undo = put those back.
+  function pending(cur, base) { return Object.keys(base || {}).filter(k => String(cur[k]) !== String(base[k])); }
+  function barText(n) { return n ? `\u25CF ${n} change${n > 1 ? 's' : ''} not accepted` : ''; }
+
+  const api = { pending, barText, makeBackup, readBackup, applyBackup, PLAN_KEYS, PLAN_DEF, planDefaults, coerce, clock, minutes, lenParts, lenFrom, workCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBSettingsLogic = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -378,18 +378,35 @@
   }
   /* v0.11 (F-058): Goals activity row. Typed boxes (h, min) snap to 15 min (like the slider and the - / +); null = can't read it. */
   function actFromBoxes(h, m) { const v = lenFromBoxes(h, m); return v == null ? null : Math.min(1440, Math.round(v / 15) * 15); }
+  /* v0.11.005 (F-077): what a typed Goals time box (h + min) means. kind 'a' = activity (snaps to 15 min), 'g' = category goal (snaps to 5).
+     day = Per day view (typed value is per day; saved x 7). cur = the value the boxes show now (per day in the day view).
+     -> { st: 'bad' } can't read it | { st: 'same' } nothing to save | { st: 'save', v } minutes per WEEK to save. Pure: same input, same answer. */
+  function typedLen(kind, h, m, day, cur) {
+    if (kind === 'a') {
+      const v = day ? actFromBoxesDay(h, m) : actFromBoxes(h, m); if (v == null) return { st: 'bad' };
+      return (day ? v / 7 : v) === +cur ? { st: 'same' } : { st: 'save', v };
+    }
+    const v = lenFromBoxes(h, m); if (v == null) return { st: 'bad' };
+    return v === +cur ? { st: 'same' } : { st: 'save', v: day ? Math.min(1440, v) * 7 : v };
+  }
+  /* The typed-but-not-saved box. input() = remember what was typed (one box at a time); flush(except) = save it NOW (once), from any trigger:
+     Enter / OK, focus leaving the pair, a tap anywhere else, ... A second flush finds nothing: no double save, and no old value written back. */
+  function lenTracker(apply) {
+    let t = null;
+    return {
+      input(kind, id, h, m) { t = { kind, id, h, m }; },
+      pending() { return t; },
+      flush(except) { if (!t || (except && except === t.kind + t.id)) return false; const x = t; t = null; return apply(x); },
+      clear() { t = null; }
+    };
+  }
   // one 15-min step for the fold-out - / + (never below 0)
   function actStep(min, dir) { return Math.max(0, Math.round(((+min || 0) + (dir < 0 ? -15 : 15)) / 15) * 15); }
-  // the boxes and the slider show the SAME minutes: one function gives both views
-  function actView(min, tot) { min = Math.max(0, Math.round(+min || 0)); return { h: Math.floor(min / 60), m: min % 60, pct: Math.min(100, min / Math.max(1, tot || 1) * 100) }; }
-  // minutes a slider drag at fraction f (0..1) of its scale would give: 15-min snap, same as the boxes
-  function actFromSlider(f, tot) { return Math.round(Math.max(0, Math.min(1, f)) * tot / 15) * 15; }
   /* v0.11 (F-072): "Per day" view of a goal. Stored minutes stay per WEEK; per day = week / 7 rounded to 5 min, typed per-day value x 7 is saved.
      Only an edit saves: switching the view never changes a stored value. */
   const dayOf = wk => Math.max(0, Math.round((+wk || 0) / 7 / 5) * 5);
   function actFromBoxesDay(h, m) { const v = lenFromBoxes(h, m); return v == null ? null : Math.min(1440, v) * 7; }   // typed per day (snapped to 5) -> minutes per week
   function actStepDay(wk, dir) { return Math.max(0, dayOf(wk) + (dir < 0 ? -5 : 5)) * 7; }                            // one 5-min-per-day step -> minutes per week
-  function actFromSliderDay(f, tot) { return Math.round(Math.max(0, Math.min(1, f)) * tot / 35) * 35; }                // slider drag snaps to 35 min a week (= 5 min a day)
   /* "about X in total until <date>": weeks from the Monday of this week to the end date, a partial last week counts whole; null = no line */
   function totalUntil(weekMin, monday, end) {
     if (!end || !monday || end < monday) return null;
@@ -680,7 +697,7 @@
     return { ok: need <= 0, entries: es, who };
   }
 
-  const api = { STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, actView, actFromSlider, dayOf, actFromBoxesDay, actStepDay, actFromSliderDay, totalUntil, cleanDay, DAY_FIELDS, addDays,
+  const api = { typedLen, lenTracker, STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, dayOf, actFromBoxesDay, actStepDay, totalUntil, cleanDay, DAY_FIELDS, addDays,
     chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, retypeDay, defaultDays,
     entryDiff, goalDiff, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,
