@@ -30,6 +30,14 @@
   const diffDays = (a, b) => Math.round((toUTC(b) - toUTC(a)) / 864e5);          // b - a in days
   const weekdayOf = iso => (new Date(toUTC(iso)).getUTCDay() + 6) % 7;            // Mon = 0 … Sun = 6
   const isWeekend = iso => weekdayOf(iso) >= 5;
+  // v0.11.007 F-095: the Settings workdays ('01234' = Mon–Fri, weekday digits Mon = 0 … Sun = 6); missing / unreadable = Mon–Fri
+  function workdaysOf(wd) {
+    const src = Array.isArray(wd) ? wd.join('') : String(wd == null ? '01234' : wd);
+    const out = [...new Set(src.replace(/[^0-6]/g, '').split('').map(Number))].sort((a, b) => a - b);
+    return out.length ? out : [0, 1, 2, 3, 4];
+  }
+  const isWorkday = (iso, wd) => workdaysOf(wd).includes(weekdayOf(iso));
+  const wdOf = src => (src && src.settings ? src.settings.workdays : undefined);
   const weekOf = iso => { const mon = addDays(iso, -weekdayOf(iso)); return [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i)); };
   const monthOf = iso => { const first = iso.slice(0, 8) + '01', out = []; for (let d = first; d.slice(0, 7) === first.slice(0, 7); d = addDays(d, 1)) out.push(d); return out; };
   const addMonths = (iso, n) => { const [y, m] = iso.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1 + n, 1)); return fromUTC(t.getTime()); };
@@ -158,12 +166,12 @@
       if (!E) return planFor(iso, Object.assign({}, src, { day: (src.dayRecords || []).find(r => r && r.id === iso && !r.deleted) || null }));
       const mon = weekOf(iso)[0];
       if (!weeks[mon]) {
-        const x = withSkips(src.templates, src.dayRecords || []);
+        const x = withSkips(src.templates, src.dayRecords || [], wdOf(src));
         weeks[mon] = E.planWeek({ date: iso, types: x.types, dayRecords: x.dayRecords, calendar: src.calendar, chains: src.chains, entries: src.entries, settings: src.settings, buffer: src.buffer });
       }
       const d = E.dayBlocks(weeks[mon], iso); if (!d) return null;
       d.blocks = d.blocks.filter(b => b.dur > 0);
-      d.base = typeIdFor(iso, (src.dayRecords || []).find(r => r && r.id === iso && !r.deleted) || null, src.templates || {});
+      d.base = typeIdFor(iso, (src.dayRecords || []).find(r => r && r.id === iso && !r.deleted) || null, src.templates || {}, wdOf(src));
       return d;
     };
   }
@@ -176,7 +184,7 @@
     // locked parts in their range, calendar dates, picked chains, then goal time. Same { wake, bed, blocks } shape (pin = start).
     const E = src.entries && engine();
     if (E) {
-      const x = withSkips(src.templates, src.dayRecords || (src.day ? [src.day] : []));   // 04q2: locked parts left out for a day
+      const x = withSkips(src.templates, src.dayRecords || (src.day ? [src.day] : []), wdOf(src));   // 04q2: locked parts left out for a day
       const w = E.planWeek({ date: iso, types: x.types, dayRecords: x.dayRecords, calendar: src.calendar,
         chains: src.chains, entries: src.entries, settings: src.settings, buffer: src.buffer });
       const d = E.dayBlocks(w, iso);
@@ -333,19 +341,19 @@
   /* Day record field added by 04q2: skip = [partIndex] = a locked part left out for this day (unlock → Delete → "Stay hungry?").
      For the engine the part becomes a 0-minute normal block (skipped, was = its minimum) on a per-day copy of the
      day type (id '<type>~<date>'; part indexes stay the same, so `at` keeps working). Never saved; only engine input. */
-  function typeIdFor(iso, rec, types) {
+  function typeIdFor(iso, rec, types, workdays) {   // v0.11.007 F-095: workdays = the Settings workdays (default Mon–Fri)
     const t = types || {};
     if (rec && rec.base && t[rec.base]) return rec.base;
-    const w = weekdayOf(iso) < 5 ? 'work' : 'weekend';
+    const w = isWorkday(iso, workdays) ? 'work' : 'weekend';
     return t[w] ? w : Object.keys(t)[0] || null;
   }
-  function withSkips(types, dayRecords) {
+  function withSkips(types, dayRecords, workdays) {
     const list = Array.isArray(dayRecords) ? dayRecords : Object.values(dayRecords || {});
     if (!list.some(r => r && !r.deleted && r.skip && r.skip.length)) return { types: types || {}, dayRecords: list };
     const T = Object.assign({}, types);
     const recs = list.map(r => {
       if (!r || r.deleted || !r.skip || !r.skip.length) return r;
-      const base = typeIdFor(r.id, r, types); if (!base) return r;
+      const base = typeIdFor(r.id, r, types, workdays); if (!base) return r;
       const id = base + '~' + r.id, t = cp(types[base]);
       t.blocks = (t.blocks || []).map((b, i) => r.skip.includes(i) ? { k: b.k, d: b.d || null, sub: b.sub || null, dur: 0, pin: null, skipped: true, was: b.dur || 0, wasWork: !!b.work } : b);
       T[id] = t;
@@ -382,13 +390,17 @@
   /* v0.11.005 (F-077): what a typed Goals time box (h + min) means. kind 'a' = activity (snaps to 15 min), 'g' = category goal (snaps to 5).
      day = Per day view (typed value is per day; saved x 7). cur = the value the boxes show now (per day in the day view).
      -> { st: 'bad' } can't read it | { st: 'same' } nothing to save | { st: 'save', v } minutes per WEEK to save. Pure: same input, same answer. */
-  function typedLen(kind, h, m, day, cur) {
+  /* v0.11.007 F-085 / F-095: div = how many days a "per day" value counts for (7; Work: the number of workdays). A per-day value over 24 h
+     is { st: 'long' } (nothing saved): before, 40 typed in the Per day view became 24 h x 7 = 168 h a week without a word. */
+  function typedLen(kind, h, m, day, cur, div) {
+    div = div || 7;
+    if (day && (+String(h || '').trim() || 0) * 60 + (+String(m || '').trim() || 0) > 1440 && /^\d*$/.test(String(h || '').trim()) && /^\d*$/.test(String(m || '').trim())) return { st: 'long' };
     if (kind === 'a') {
-      const v = day ? actFromBoxesDay(h, m) : actFromBoxes(h, m, WEEK_MAX); if (v == null) return { st: 'bad' };
-      return (day ? v / 7 : v) === +cur ? { st: 'same' } : { st: 'save', v };
+      const v = day ? actFromBoxesDay(h, m, div) : actFromBoxes(h, m, WEEK_MAX); if (v == null) return { st: 'bad' };
+      return (day ? v / div : v) === +cur ? { st: 'same' } : { st: 'save', v };
     }
     const v = lenFromBoxes(h, m, day ? 1440 : WEEK_MAX); if (v == null) return { st: 'bad' };
-    return v === +cur ? { st: 'same' } : { st: 'save', v: day ? Math.min(1440, v) * 7 : v };
+    return v === +cur ? { st: 'same' } : { st: 'save', v: day ? Math.min(1440, v) * div : v };
   }
   /* The typed-but-not-saved box. input() = remember what was typed (one box at a time); flush(except) = save it NOW (once), from any trigger:
      Enter / OK, focus leaving the pair, a tap anywhere else, ... A second flush finds nothing: no double save, and no old value written back. */
@@ -405,9 +417,38 @@
   function actStep(min, dir) { return Math.max(0, Math.round(((+min || 0) + (dir < 0 ? -15 : 15)) / 15) * 15); }
   /* v0.11 (F-072): "Per day" view of a goal. Stored minutes stay per WEEK; per day = week / 7 rounded to 5 min, typed per-day value x 7 is saved.
      Only an edit saves: switching the view never changes a stored value. */
-  const dayOf = wk => Math.max(0, Math.round((+wk || 0) / 7 / 5) * 5);
-  function actFromBoxesDay(h, m) { const v = lenFromBoxes(h, m); return v == null ? null : Math.min(1440, v) * 7; }   // typed per day (snapped to 5) -> minutes per week
-  function actStepDay(wk, dir) { return Math.max(0, dayOf(wk) + (dir < 0 ? -5 : 5)) * 7; }                            // one 5-min-per-day step -> minutes per week
+  // div (v0.11.007 F-095): days the week is shared over: 7, or for Work the number of workdays (Work 40 h, 5 workdays -> 8 h a day)
+  const dayOf = (wk, div) => Math.max(0, Math.round((+wk || 0) / (div || 7) / 5) * 5);
+  function actFromBoxesDay(h, m, div) { const v = lenFromBoxes(h, m); return v == null ? null : Math.min(1440, v) * (div || 7); }   // typed per day (snapped to 5) -> minutes per week
+  function actStepDay(wk, dir, div) { return Math.max(0, dayOf(wk, div) + (dir < 0 ? -5 : 5)) * (div || 7); }                         // one 5-min-per-day step -> minutes per week
+  /* v0.11.007 F-095: what one "day" means in the Goals Per day view for a category. Work (a09) = per WORKday (weekly / workdays);
+     with "No fixed hours" Work has no per-day value (null = not typeable there: "Set Work per week"). Every other category = weekly / 7. */
+  function goalDayDiv(cat, settings) {
+    if (cat !== 'a09') return 7;
+    const s = settings || {};
+    if (s.workfixed === false || s.workfixed === 'false') return null;
+    return workdaysOf(s.workdays).length;
+  }
+  /* v0.11.007 F-085 (v0.11-46): the toast when a typed category goal is below what holds it. floor = the lowest it can be (minutes a week);
+     for Work with fixed hours it says where the number comes from: Work hours per workday x workdays (Settings -> Plans). */
+  function floorMsg(name, cat, floor, settings, fmt) {
+    const s = settings || {}, n = workdaysOf(s.workdays).length, wm = +s.workmin || 0, fixed = !(s.workfixed === false || s.workfixed === 'false');
+    if (cat === 'a09' && fixed && wm > 0) {
+      const lock = wm * n, extra = floor > lock ? ` plus ${fmt(floor - lock)} of calendar dates or tapped time` : '';
+      if (floor < lock) {   // a week with fewer Work days (holiday, other day types): name the days of THIS week
+        const d = floor % wm === 0 ? floor / wm : null, dd = d == null ? 'the Work days of this week' : `${d} Work day${d === 1 ? '' : 's'} this week`;
+        return `${name} can't go below ${fmt(floor)} this week: locked work time = Work hours per workday (${fmt(wm)}) × ${dd} (the other days are holidays or other day types). Set to ${fmt(floor)}.`;
+      }
+      return `${name} can't go below ${fmt(floor)} a week: locked work time = Work hours per workday (${fmt(wm)}) × ${n} workday${n === 1 ? '' : 's'} = ${fmt(lock)}${extra} (Settings → Plans). Set to ${fmt(floor)}.`;
+    }
+    return `${name} can't go below ${fmt(floor)} a week: locked parts, calendar dates or tapped time hold it. Set to ${fmt(floor)}.`;
+  }
+  /* v0.11.007 F-092: the categories "＋ Add" in a Goals section offers. Work is one tile only: not offered while a Work entry exists.
+     Every other category may sit in several sections. */
+  function addChoices(all, entries) {
+    const hasWork = (entries || []).some(e => e && e.cat === 'a09' && !e.deleted);
+    return (all || []).filter(k => !(k === 'a09' && hasWork));
+  }
   /* "about X in total until <date>": weeks from the Monday of this week to the end date, a partial last week counts whole; null = no line */
   function totalUntil(weekMin, monday, end) {
     if (!end || !monday || end < monday) return null;
@@ -641,8 +682,8 @@
   }
   const explicitType = (rec, types) => (rec && !rec.deleted && rec.base && types && types[rec.base] ? rec.base : null);
   // "Default days": every date of the list without its own day type gets Workday (Mon–Fri) / Weekend (Sat, Sun)
-  function defaultDays(dates, recOf, types) {
-    return (dates || []).filter(d => !explicitType(recOf(d), types)).map(d => [d, typeIdFor(d, null, types)]).filter(x => x[1]);
+  function defaultDays(dates, recOf, types, workdays) {
+    return (dates || []).filter(d => !explicitType(recOf(d), types)).map(d => [d, typeIdFor(d, null, types, workdays)]).filter(x => x[1]);
   }
 
 
@@ -717,7 +758,7 @@
     return { ok: need <= 0, entries: es, who };
   }
 
-  const api = { typedLen, lenTracker, STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, dayOf, actFromBoxesDay, actStepDay, totalUntil, cleanDay, DAY_FIELDS, addDays,
+  const api = { workdaysOf, isWorkday, goalDayDiv, floorMsg, addChoices, typedLen, lenTracker, STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, dayOf, actFromBoxesDay, actStepDay, totalUntil, cleanDay, DAY_FIELDS, addDays,
     chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, retypeDay, defaultDays,
     entryDiff, goalDiff, mergeDupEntries, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,

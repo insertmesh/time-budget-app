@@ -85,8 +85,9 @@ button { cursor: pointer; }
 .row .name { font-weight: 700; }
 .row .hint { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .row .ctl { margin-top: 6px; }
-.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); margin-left: 6px; vertical-align: 2px; visibility: hidden; }
-.row.is-changed .dot { visibility: visible; }
+/* v0.11.007 F-094: a small "default" label on each setting that is at its default (replaces the yellow "changed" dot) */
+.deflbl { display: none; font-size: 11px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; margin-left: 6px; vertical-align: 1px; }
+.row.is-default .deflbl { display: inline-block; }
 .sub { margin: 8px 0 2px; padding: 8px 10px; border-left: 3px solid var(--accent-soft); background: color-mix(in srgb, var(--accent-soft) 35%, transparent); border-radius: 0 10px 10px 0; }
 .sub[hidden] { display: none; }
 
@@ -230,22 +231,22 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
       </div>
 
       <div class="row" data-key="colour">
-        <div class="top"><span class="name">Colour on tap<span class="dot"></span></span></div>
+        <div class="top"><span class="name">Colour on tap<span class="deflbl">default</span></span></div>
         <div class="hint">When you tap a tile, its colour shows up a little.</div>
         <div class="ctl"><span class="seg" data-seg="colour"><button type="button" data-v="off">Off</button><button type="button" data-v="bg">A · background</button><button type="button" data-v="glow">B · glow</button><button type="button" data-v="both">A + B</button></span></div>
       </div>
       <div class="row" data-key="idle">
-        <div class="top"><span class="name">Idle motion<span class="dot"></span></span></div>
+        <div class="top"><span class="name">Idle motion<span class="deflbl">default</span></span></div>
         <div class="hint">How much the running tile moves while you wait.</div>
         <div class="ctl"><span class="seg" data-seg="idle"><button type="button" data-v="0">Off</button><button type="button" data-v="1">Low</button><button type="button" data-v="2">Medium</button><button type="button" data-v="3">Strong</button></span></div>
       </div>
       <div class="row" data-key="mintap">
-        <div class="top"><span class="name">Minimum time per tap<span class="dot"></span></span></div>
+        <div class="top"><span class="name">Minimum time per tap<span class="deflbl">default</span></span></div>
         <div class="hint">A tap replaced within this time is dropped, so quick mis-taps fix themselves.</div>
         <div class="ctl"><span class="seg" data-seg="mintap"><button type="button" data-v="0">Off</button><button type="button" data-v="15">15 s</button><button type="button" data-v="30">30 s</button><button type="button" data-v="60">1 min</button><button type="button" data-v="120">2 min</button><button type="button" data-v="300">5 min</button><button type="button" data-v="600">10 min</button></span></div>
       </div>
       <div class="row" data-key="shadow">
-        <div class="top"><span class="name">Tile shadow<span class="dot"></span></span></div>
+        <div class="top"><span class="name">Tile shadow<span class="deflbl">default</span></span></div>
         <div class="ctl"><span class="seg" data-seg="shadow"><button type="button" data-v="none">None</button><button type="button" data-v="soft">Soft oval</button><button type="button" data-v="drop">Drop shadow</button></span></div>
       </div>
     </div>
@@ -257,11 +258,11 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     <div class="sec" id="s-day"><h2>Day &amp; sleep</h2><button class="textlink small" type="button" data-reset="day">reset section</button></div>
     <div class="card">
       <div class="row" data-key="daystart">
-        <div class="top"><span class="name">New day starts at<span class="dot"></span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="daystart"></div>
+        <div class="top"><span class="name">New day starts at<span class="deflbl">default</span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="daystart"></div>
         <div class="hint">Staying up past midnight still counts as the evening before. Morning steps start at the first open after this time.</div>
       </div>
       <div class="row" data-key="planahead">
-        <div class="top"><span class="name">When to plan ahead<span class="dot"></span></span></div>
+        <div class="top"><span class="name">When to plan ahead<span class="deflbl">default</span></span></div>
         <div class="hint">When the app offers "Adjust the plan". You can always skip it.</div>
         <div class="opts" data-opts="planahead">
           <button class="opt" type="button" data-v="evening"><span class="t"><span class="radio"></span>Evening, after checkout</span><span class="d">Plan tomorrow while today is fresh.</span></button>
@@ -275,26 +276,26 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     <div class="sec"><h2 style="font-size:16px">Sleep</h2></div>
     <div class="card">
       <div class="row" data-key="sleeprange">
-        <div class="top"><span class="name">Sleep range<span class="dot"></span></span>
+        <div class="top"><span class="name">Sleep range<span class="deflbl">default</span></span>
           <span class="stp"><span class="stpv" data-stp="sleep_min" data-lo="2" data-hi="14"><button type="button" data-sd="-0.5" aria-label="half an hour less">−</button><b data-sv></b><button type="button" data-sd="0.5" aria-label="half an hour more">+</button></span> to
           <span class="stpv" data-stp="sleep_max" data-lo="2" data-hi="14"><button type="button" data-sd="-0.5" aria-label="half an hour less">−</button><b data-sv></b><button type="button" data-sd="0.5" aria-label="half an hour more">+</button></span></span></div>
         <div class="hint">Sleep = bedtime → the next wake-up. A night outside the range gets an orange line in Plans and a "Short night" line in the morning. Shown, not blocked.</div>
       </div>
       <div class="row" data-key="bed">
-        <div class="top"><span class="name">Usual bedtime<span class="dot"></span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="bed"></div>
+        <div class="top"><span class="name">Usual bedtime<span class="deflbl">default</span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="bed"></div>
         <div class="hint">Fills new plans and days without a plan. On a planned day the Sleep tile comes up at the plan's bedtime.</div>
       </div>
       <div class="row" data-key="wake">
-        <div class="top"><span class="name">Usual wake-up<span class="dot"></span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="wake"></div>
+        <div class="top"><span class="name">Usual wake-up<span class="deflbl">default</span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="wake"></div>
         <div class="hint">Not linked to bedtime. <span id="usualSleep"></span></div>
       </div>
       <div class="row" data-key="sleep_after">
-        <div class="top"><span class="name">Without a plan: suggest sleep after<span class="dot"></span></span></div>
+        <div class="top"><span class="name">Without a plan: suggest sleep after<span class="deflbl">default</span></span></div>
         <div class="ctl"><span class="seg" data-seg="sleep_after"><button type="button" data-v="14">14 h</button><button type="button" data-v="15">15 h</button><button type="button" data-v="16">16 h</button><button type="button" data-v="17">17 h</button><button type="button" data-v="18">18 h</button></span></div>
         <div class="hint">Counted from when you got up (the "I'm up" tap or the end of Sleep). A quiet line shows 1 h before.</div>
       </div>
       <div class="row" data-key="sleep_notyet">
-        <div class="top"><span class="name">"Not yet" asks again after<span class="dot"></span></span></div>
+        <div class="top"><span class="name">"Not yet" asks again after<span class="deflbl">default</span></span></div>
         <div class="ctl"><span class="seg" data-seg="sleep_notyet"><button type="button" data-v="15">15 min</button><button type="button" data-v="30">30 min</button><button type="button" data-v="60">1 h</button><button type="button" data-v="90">1 h 30</button></span></div>
       </div>
     </div>
@@ -340,7 +341,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     <div class="sec" id="s-alarm"><h2>Alarms &amp; notifications</h2><button class="textlink small" type="button" data-reset="alarm">reset section</button></div>
     <div class="card">
       <div class="row" data-key="notif">
-        <div class="top"><span class="name">Notifications<span class="dot"></span></span><button class="sw" type="button" role="switch" data-sw="notif" aria-label="Notifications"></button></div>
+        <div class="top"><span class="name">Notifications<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="notif" aria-label="Notifications"></button></div>
         <div class="hint">The phone asks once for permission. Off = the app only shows things while it is open.</div>
       </div>
     </div>
@@ -349,7 +350,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 
       <div class="card" style="margin-top:8px">
         <div class="row" data-key="alarmsound">
-          <div class="top"><span class="name">Alarm sound<span class="dot"></span></span><button class="textlink small" type="button" data-test="sound">▶ test</button></div>
+          <div class="top"><span class="name">Alarm sound<span class="deflbl">default</span></span><button class="textlink small" type="button" data-test="sound">▶ test</button></div>
           <div class="hint">Used for every line set to "Sound" or "Alarm".</div>
           <div class="opts" data-opts="alarmsound">
             <button class="opt" type="button" data-v="chime"><span class="t"><span class="radio"></span>Felt chime</span><span class="d">soft, from the Felt sound pack</span></button>
@@ -359,7 +360,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
           </div>
         </div>
         <div class="row" data-key="vibrate">
-          <div class="top"><span class="name">Vibrate when sound is off<span class="dot"></span></span><button class="sw" type="button" role="switch" data-sw="vibrate" aria-label="Vibrate when sound is off"></button></div>
+          <div class="top"><span class="name">Vibrate when sound is off<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="vibrate" aria-label="Vibrate when sound is off"></button></div>
           <div class="hint">Phone on silent → a vibration instead of the sound. Phones only (a PC can't vibrate).</div>
           <div class="sub" id="vibSub">
             <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span class="small"><b>Pattern</b></span>
@@ -375,9 +376,16 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     <div class="sec" id="s-plans"><h2>Plans</h2><button class="textlink small" type="button" data-reset="plans">reset section</button></div>
     <div class="card">
       <!-- 04q6 (2026-12-03, 02q rule 18): plan settings the engine reads (TBPlanEngine.SETTINGS keys). Week Auto-fix steps retired (rule 1). -->
+      <!-- v0.11.007 F-095: Workdays (5, 6, part-time …) + "No fixed hours" (freelance): locked Work minimum = hours per workday × workdays -->
+      <div class="row" data-key="workdays">
+        <div class="top"><span class="name">Workdays<span class="deflbl">default</span></span></div>
+        <div class="hint">Tick the days you work. A day without its own day type is a Workday on these days and a Weekend on the others.</div>
+        <div class="ctl"><span class="seg" data-wdays="1"><button type="button" data-wd="0">Mon</button><button type="button" data-wd="1">Tue</button><button type="button" data-wd="2">Wed</button><button type="button" data-wd="3">Thu</button><button type="button" data-wd="4">Fri</button><button type="button" data-wd="5">Sat</button><button type="button" data-wd="6">Sun</button></span></div>
+      </div>
       <div class="row" data-key="workhours">
-        <div class="top"><span class="name">Work hours per workday<span class="dot"></span></span></div>
-        <div class="hint">Sets when work happens each day: at least this long, placed inside the usual range. This also sets the lowest weekly Work goal (hours × workdays). One day can leave the range (move it in Days).</div>
+        <div class="top"><span class="name">Work hours per workday<span class="deflbl">default</span></span></div>
+        <div class="ctl"><span class="seg" data-seg="workfixed"><button type="button" data-v="true">Fixed hours</button><button type="button" data-v="false">No fixed hours</button></span></div>
+        <div class="hint" id="workHint"></div>
         <div class="ctl wk">
           <span class="small"><b>At least</b></span>
           <span class="len"><input type="text" inputmode="numeric" maxlength="2" data-len="workmin" data-part="h" aria-label="Work minimum, hours"> h <input type="text" inputmode="numeric" maxlength="2" data-len="workmin" data-part="m" aria-label="Work minimum, minutes"> min</span>
@@ -391,8 +399,8 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         <div class="hint warn" id="workWarn" hidden></div>
       </div>
       <div class="row" data-key="slider">
-        <div class="top"><span class="name">More time for one activity<span class="dot"></span></span></div>
-        <div class="hint">When you raise one activity inside a Goals tile (box or +), the time comes from … (also switchable at the top of an open tile). Lowering always sends time to Unplanned. 🔒 activities never give.</div>
+        <div class="top"><span class="name">More time for one activity<span class="deflbl">default</span></span></div>
+        <div class="hint">When a Goals tile's goal is set lower, or "Keep" needs time for an activity, the time comes from … Raising one activity uses the free part of its category goal first, then raises the goal. 🔒 activities never give.</div>
         <div class="opts" data-opts="slider">
           <button class="opt" type="button" data-v="low"><span class="t"><span class="radio"></span>Lowest first</span><span class="d">The lowest activity in the tile gives first.</span></button>
           <button class="opt" type="button" data-v="equal"><span class="t"><span class="radio"></span>All equally</span><span class="d">The other activities each give the same amount.</span></button>
@@ -400,16 +408,16 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         </div>
       </div>
       <div class="row" data-key="autofill">
-        <div class="top"><span class="name">Autofill days<span class="dot"></span></span><button class="sw" type="button" role="switch" data-sw="autofill" aria-label="Autofill days"></button></div>
+        <div class="top"><span class="name">Autofill days<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="autofill" aria-label="Autofill days"></button></div>
         <div class="hint" id="autofillHint"></div>
       </div>
       <div class="row" data-key="planday">
-        <div class="top"><span class="name">Plan-week day<span class="dot"></span></span></div>
+        <div class="top"><span class="name">Plan-week day<span class="deflbl">default</span></span></div>
         <div class="hint">On this day Plans → Goals asks you to plan the week ("Something came up" → Unplanned time: Suggest, then Accept). You can do it any other day too.</div>
         <div class="ctl"><span class="seg" data-seg="planday"><button type="button" data-v="0">Mon</button><button type="button" data-v="1">Tue</button><button type="button" data-v="2">Wed</button><button type="button" data-v="3">Thu</button><button type="button" data-v="4">Fri</button><button type="button" data-v="5">Sat</button><button type="button" data-v="6">Sun</button></span></div>
       </div>
       <div class="row" data-key="chains">
-        <div class="top"><span class="name">Suggestion chains<span class="dot"></span></span><button class="sw" type="button" role="switch" data-sw="chains" aria-label="Suggestion chains"></button></div>
+        <div class="top"><span class="name">Suggestion chains<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="chains" aria-label="Suggestion chains"></button></div>
         <div class="hint">Chains like "Food (lunch) → Chores (dishes) → Self Care (TV)" are offered as "next". Made in Plans → Templates.</div>
         <div class="sub" id="chainsSub">
           <div class="small"><b>Suggest chains</b></div>
@@ -427,7 +435,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     <div class="sec" id="s-cats"><h2>Body care</h2><button class="textlink small" type="button" data-reset="cats">reset section</button></div>
     <div class="card">
       <div class="row" data-key="selfcare">
-        <div class="top"><span class="name">Body care: log it?<span class="dot"></span></span></div>
+        <div class="top"><span class="name">Body care: log it?<span class="deflbl">default</span></span></div>
         <div class="hint">Body care and hygiene can be counted automatically in untapped times under 15 minutes if you don't care. If you do care about logging them, add each as its own activity under Chores or Self Care in <a href="#" data-goals-link="1">Goals</a>. (Body care is not the Self Care tile: that tile always stays on the tap screen.)</div>
         <div class="opts" data-opts="selfcare">
           <button class="opt" type="button" data-v="log"><span class="t"><span class="radio"></span>Log it</span><span class="d">Tap Chores → Body care like any activity.</span></button>
@@ -440,11 +448,11 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     <div class="sec" id="s-check"><h2>Checkout &amp; rewards</h2><button class="textlink small" type="button" data-reset="check">reset section</button></div>
     <div class="card">
       <div class="row" data-key="comments">
-        <div class="top"><span class="name">Checkout comments<span class="dot"></span></span><button class="sw" type="button" role="switch" data-sw="comments" aria-label="Checkout comments"></button></div>
+        <div class="top"><span class="name">Checkout comments<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="comments" aria-label="Checkout comments"></button></div>
         <div class="hint">Each answer pops a short line: <span class="pop">Sweet! +1</span> · <span class="pop">Noted!</span> · <span class="pop">Damn. −1</span></div>
       </div>
       <div class="row" data-key="sounds">
-        <div class="top"><span class="name">Sounds<span class="dot"></span></span><button class="sw" type="button" role="switch" data-sw="sounds" aria-label="Sounds"></button></div>
+        <div class="top"><span class="name">Sounds<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="sounds" aria-label="Sounds"></button></div>
         <div class="hint">Sounds are not built yet (planned).</div>
         <div class="sub" id="soundsSub">
           <div class="small"><b>Play a sound for</b></div>
@@ -455,7 +463,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         </div>
       </div>
       <div class="row" data-key="theme">
-        <div class="top"><span class="name">Tile theme<span class="dot"></span></span></div>
+        <div class="top"><span class="name">Tile theme<span class="deflbl">default</span></span></div>
         <div class="hint">Themes you own. More are unlocked on the Rewards page by being thorough.</div>
         <div class="themes" data-opts="theme">
           <button class="theme" type="button" data-v="felt"><span class="nm">Felt</span><br><span class="st">main style</span></button>
@@ -465,7 +473,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         </div>
       </div>
       <div class="row" data-key="plain">
-        <div class="top"><span class="name">Plain rewards<span class="dot"></span></span><button class="sw" type="button" role="switch" data-sw="plain" aria-label="Plain rewards"></button></div>
+        <div class="top"><span class="name">Plain rewards<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="plain" aria-label="Plain rewards"></button></div>
         <div class="hint">Rewards in a neutral look instead of the tile theme's look.</div>
         <div class="ctl"><span class="wallet" id="walletPv"></span></div>
       </div>
@@ -475,7 +483,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     <div class="sec" id="s-data"><h2>Data &amp; calendar</h2><button class="textlink small" type="button" data-reset="data">reset section</button></div>
     <div class="card">
       <div class="row" data-key="calsync">
-        <div class="top"><span class="name">Calendar sync<span class="dot"></span></span></div>
+        <div class="top"><span class="name">Calendar sync<span class="deflbl">default</span></span></div>
         <div class="hint">Brings the dates from your main Google calendar into Plans as fixed blocks (same Google sign-in as Drive sync). It only reads your calendar, never changes it.</div>
         <div class="ctl"><span class="seg" data-seg="calsync"><button type="button" data-v="off">Off</button><button type="button" data-v="daily">Daily</button><button type="button" data-v="monthly">1st of the month</button></span></div>
         <div class="hint" id="calHint"></div>
@@ -547,7 +555,7 @@ const ALERTS = [
 ];
 const TYPES = [['banner', 'Banner'], ['sound', 'Sound'], ['alarm', 'Alarm']];
 $('alerts').innerHTML = ALERTS.map(([k, n, h]) => `<div class="row" data-key="${k}">
-  <div class="top"><span class="name">${n}<span class="dot"></span></span><span style="display:flex;gap:6px;align-items:center"><button class="textlink small" type="button" data-test="${k}">▶ test</button><button class="sw" type="button" role="switch" data-sw="${k}_on" aria-label="${n}"></button></span></div>
+  <div class="top"><span class="name">${n}<span class="deflbl">default</span></span><span style="display:flex;gap:6px;align-items:center"><button class="textlink small" type="button" data-test="${k}">▶ test</button><button class="sw" type="button" role="switch" data-sw="${k}_on" aria-label="${n}"></button></span></div>
   <div class="hint">${h}</div>
   <div class="ctl" data-show="${k}_on">
     <span class="seg" data-seg="${k}_type">${TYPES.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</span>
@@ -559,14 +567,14 @@ $('alerts').innerHTML = ALERTS.map(([k, n, h]) => `<div class="row" data-key="${
 const SECTIONS = {
   tap: ['colour', 'idle', 'shadow', 'mintap', 'bar_suggest', 'bar_morning', 'bar_first', 'bar_bed'],
   day: ['wake', 'bed', 'daystart', 'planahead', 'sleep_min', 'sleep_max', 'sleep_after', 'sleep_notyet', 'untap', 'gap', 'gapto', 'forget', 'forget_min'],
-  plans: ['workmin', 'workfrom', 'workto', 'slider', 'autofill', 'planday', 'chains', 'chainwhen'],
+  plans: ['workdays', 'workfixed', 'workmin', 'workfrom', 'workto', 'slider', 'autofill', 'planday', 'chains', 'chainwhen'],
   cats: ['selfcare', 'toilet', 'bath'],
   check: ['comments', 'sounds', 'snd_good', 'snd_neutral', 'snd_bad', 'pack', 'theme', 'plain'],
   data: ['calsync', 'twoway'],
   alarm: ['notif', 'al_day_on', 'al_day_type', 'al_check_on', 'al_check_type', 'al_check_t', 'al_next_on', 'al_next_type', 'al_next_lead', 'al_next_which', 'al_bed_on', 'al_bed_type', 'alarmsound', 'vibrate', 'vibpat', 'vibalways']
 };
-// which row (data-key) shows the gold dot for which values
-const ROWKEY = { workmin: 'workhours', workfrom: 'workhours', workto: 'workhours', sleep_min: 'sleeprange', sleep_max: 'sleeprange', gap: 'untap', gapto: 'untap', forget_min: 'forget', chainwhen: 'chains', toilet: 'selfcare', bath: 'selfcare', snd_good: 'sounds', snd_neutral: 'sounds', snd_bad: 'sounds', pack: 'sounds', twoway: 'calsync',
+// which row (data-key) shows the "default" label for which values (v0.11.007 F-094; was the gold dot)
+const ROWKEY = { workmin: 'workhours', workfrom: 'workhours', workto: 'workhours', workfixed: 'workhours', sleep_min: 'sleeprange', sleep_max: 'sleeprange', gap: 'untap', gapto: 'untap', forget_min: 'forget', chainwhen: 'chains', toilet: 'selfcare', bath: 'selfcare', snd_good: 'sounds', snd_neutral: 'sounds', snd_bad: 'sounds', pack: 'sounds', twoway: 'calsync',
   al_day_on: 'al_day', al_day_type: 'al_day', al_check_on: 'al_check', al_check_type: 'al_check', al_check_t: 'al_check',
   al_next_on: 'al_next', al_next_type: 'al_next', al_next_lead: 'al_next', al_next_which: 'al_next', al_bed_on: 'al_bed', al_bed_type: 'al_bed',
   vibpat: 'vibrate', vibalways: 'vibrate' };
@@ -595,7 +603,8 @@ function barSync() {   // each change = one step; its Undo puts the old values o
   if (resetNote) txt = resetNote;
   else if (ch.length === 1 || new Set(ch.map(k => ROWKEY[k] || k)).size === 1) {
     const el = document.querySelector(`.row[data-key="${ROWKEY[ch[0]] || ch[0]}"] .name`);
-    txt = ((el && el.textContent.trim()) || ch[0]) + ' changed';
+    const nm = el && [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();   // F-094: without the "default" label
+    txt = (nm || ch[0]) + ' changed';
   } else txt = `${ch.length} settings changed`;
   resetNote = '';
   BAR.add(txt, () => { ch.forEach(k => { S[k] = prev[k]; }); last = { ...S }; });
@@ -612,7 +621,7 @@ const BARS = [
 ];
 const fmt = s => s < 60 ? s + ' s' : (s / 60) + ' min';
 $('bars').innerHTML = BARS.map(([k, n, h, vals]) => `<div class="row" data-key="${k}">
-  <div class="top"><span class="name">${n}<span class="dot"></span></span><button class="textlink small" type="button" data-demo="${k}">▶ show</button></div>
+  <div class="top"><span class="name">${n}<span class="deflbl">default</span></span><button class="textlink small" type="button" data-demo="${k}">▶ show</button></div>
   <div class="hint">${h}</div>
   <div class="ctl"><span class="seg" data-seg="${k}">${vals.map(v => `<button type="button" data-v="${v}">${fmt(v)}</button>`).join('')}</span></div>
   <div class="bar" id="bar-${k}"><i></i></div></div>`).join('');
@@ -679,7 +688,16 @@ function render() {
   // 04q6: work hours (minutes in storage; two length boxes + 24 h clock boxes on screen)
   document.querySelectorAll('[data-mtime]').forEach(i => { i.value = SL.clock(S[i.dataset.mtime]); });
   document.querySelectorAll('[data-len]').forEach(i => { if (document.activeElement !== i) { const p = SL.lenParts(S[i.dataset.len]); i.value = i.dataset.part === 'h' ? p.h : p.m; } });
-  { const w = SL.workCheck(S); $('workWarn').hidden = !w.msg; $('workWarn').textContent = w.msg; }
+  { const w = SL.workCheck(S); $('workWarn').hidden = !w.msg || S.workfixed === false; $('workWarn').textContent = w.msg; }
+  {   // v0.11.007 F-095: workdays ticks + "No fixed hours"
+    const wd = SL.workdaysStr(S.workdays), n = wd.length, fixed = S.workfixed !== false;
+    document.querySelectorAll('[data-wd]').forEach(b => b.setAttribute('aria-pressed', wd.includes(b.dataset.wd)));
+    document.querySelectorAll('.ctl.wk').forEach(c => { c.hidden = !fixed; });
+    const h = Math.floor(S.workmin / 60), m = S.workmin % 60, wk = S.workmin * n;
+    $('workHint').textContent = fixed
+      ? `Work is a locked part of each workday: at least this long, inside the usual range. Lowest weekly Work goal = ${h} h${m ? ' ' + m + ' min' : ''} × ${n} workday${n === 1 ? '' : 's'} = ${Math.floor(wk / 60)} h${wk % 60 ? ' ' + wk % 60 + ' min' : ''}. One day can leave the range (move it in Days).`
+      : 'No fixed hours: Work has no locked time and no lowest goal. Set the Work goal per week in Plans → Goals; it is planned into free time like other goals.';
+  }
   $('autofillHint').textContent = S.autofill ? 'On: goal time fills the days by itself.' : 'Off: each day in Plans → Days shows Suggest; keep it with Accept changes.';
 
   // sub panels
@@ -710,10 +728,9 @@ function render() {
 
   timeline();
 
-  // changed dots
-  const changedRows = new Set();
-  Object.keys(DEF).forEach(k => { if (!eq(S[k], DEF[k])) changedRows.add(ROWKEY[k] || k); });
-  document.querySelectorAll('.row[data-key]').forEach(r => r.classList.toggle('is-changed', changedRows.has(r.dataset.key)));
+  // v0.11.007 F-094: "default" label on every row whose settings are all at their default (changed rows show none)
+  { const rs = SL.rowStates(S, DEF, ROWKEY), dflt = new Set(rs.def), changedRows = new Set(rs.changed);
+    document.querySelectorAll('.row[data-key]').forEach(r => { r.classList.toggle('is-changed', changedRows.has(r.dataset.key)); r.classList.toggle('is-default', dflt.has(r.dataset.key)); }); }
   barSync(); paintBar();
 }
 
@@ -764,6 +781,11 @@ document.addEventListener('click', e => {
   if (g && b.dataset.v !== undefined) { S[g.dataset.seg] = SL.coerce(g.dataset.seg, b.dataset.v); render(); return; }   // 04q6: planday stays a number
   if (o && b.dataset.v !== undefined) { S[o.dataset.opts] = SL.coerce(o.dataset.opts, b.dataset.v); render(); return; }
   if (b.dataset.sw) { S[b.dataset.sw] = !S[b.dataset.sw]; render(); return; }
+  if (b.dataset.wd !== undefined) {   // v0.11.007 F-095: tick / untick a workday (at least one stays)
+    const next = SL.toggleWorkday(S.workdays, b.dataset.wd);
+    if (next == null) { toast('Keep at least one workday. No set days? Choose "No fixed hours".'); return; }
+    S.workdays = next; render(); return;
+  }
   if (b.dataset.chip) { S[b.dataset.chip] = !S[b.dataset.chip]; render(); return; }
   if (b.dataset.toast) { toast(b.dataset.toast); return; }
   if (b.dataset.act) { act(b.dataset.act); return; }

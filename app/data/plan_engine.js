@@ -38,6 +38,8 @@
     autofill: true,       // goal time fills the days by itself; off = per day Suggest → Accept
     buffer: 240,          // usual buffer per week (Suggest keeps it), minutes
     workmin: 480,         // minimum work per workday, minutes (8 h = 40 h a week; Decision 2026-12-03)
+    workfixed: true,      // v0.11.007 F-095: false = "No fixed hours": Work has no locked part and no locked minimum (Work goal per week only)
+    workdays: '01234',    // v0.11.007 F-095: the workdays, weekday digits Mon = 0 … Sun = 6 (default Mon–Fri); day types follow them
     workfrom: 540,        // usual work range: earliest start 09:00
     workto: 1080,         // … latest end 18:00
     numbers: true,        // show numbers (off = bars and sliders only)
@@ -56,6 +58,16 @@
   const mondayOf = iso => addDays(iso, -weekdayOf(iso));
   const weekOf = iso => { const m = mondayOf(iso); return [0, 1, 2, 3, 4, 5, 6].map(i => addDays(m, i)); };
   const settingsOf = s => Object.assign({}, SETTINGS, s || {});
+  // v0.11.007 F-095: workdays setting ('01234', [0,1,2,3,4] or missing) → sorted weekday numbers; nothing readable → Mon–Fri
+  function workdaysOf(wd) {
+    const src = Array.isArray(wd) ? wd.join('') : String(wd == null ? SETTINGS.workdays : wd);
+    const out = [...new Set(src.replace(/[^0-6]/g, '').split('').map(Number))].sort((a, b) => a - b);
+    return out.length ? out : [0, 1, 2, 3, 4];
+  }
+  const isWorkday = (iso, wd) => workdaysOf(wd).includes(weekdayOf(iso));
+  const fixedHours = set => !set || (set.workfixed !== false && set.workfixed !== 'false');
+  // the locked weekly Work minimum the settings give: hours per workday × workdays (0 with "No fixed hours")
+  const workMinWeek = set => { const x = settingsOf(set); return fixedHours(x) ? (+x.workmin || 0) * workdaysOf(x.workdays).length : 0; };
 
   // ---------- entries ----------
   // 04t (02r v2–v5): goal type per activity, act.gt = { type, n, unit, until, at, fx, on, week } (no gt = Regular).
@@ -149,7 +161,7 @@
   // glued locked parts move as one unit (To work + Work + Home)
   function lockedUnits(blocks, set) {
     const parts = [];
-    (blocks || []).forEach((b, i) => { if (isLocked(b)) parts.push(partInfo(b, i, set)); });
+    (blocks || []).forEach((b, i) => { if (isLocked(b) && !(b.work && !fixedHours(set))) parts.push(partInfo(b, i, set)); });   // F-095: "No fixed hours" = no locked Work part
     const units = [];
     parts.forEach((p, j) => { const prev = parts[j - 1]; if (prev && (prev.glue === 'next' || p.glue === 'prev')) units[units.length - 1].push(p); else units.push([p]); });
     return units.map(ms => {
@@ -197,7 +209,8 @@
   const chainHome = c => (c && c.steps && c.steps[0] ? c.steps[0].k || c.steps[0].c : null);
   function chainsByTile(chains) { const o = {}; (chains || []).slice().sort(byOrder).forEach(c => { const k = chainHome(c); if (k) (o[k] = o[k] || []).push(c); }); return o; }
 
-  const defaultType = (iso, types) => { const t = types || {}; const w = weekdayOf(iso) < 5 ? 'work' : 'weekend'; return t[w] ? w : Object.keys(t)[0] || null; };
+  // v0.11.007 F-095: a day without its own day type is a Workday on the Settings workdays (default Mon–Fri), else a Weekend
+  const defaultType = (iso, types, workdays) => { const t = types || {}; const w = isWorkday(iso, workdays) ? 'work' : 'weekend'; return t[w] ? w : Object.keys(t)[0] || null; };
   const recOf = (dayRecords, iso) => { if (!dayRecords) return null; if (Array.isArray(dayRecords)) return dayRecords.find(r => r && r.id === iso && !r.deleted) || null; const r = dayRecords[iso]; return r && !r.deleted ? r : null; };
   /* ctx = { types, dayRecords, calendar, chains, settings } → the day's frame
      { iso, type, wake, bed, frame: [seg], freeRuns: [{ s, e }], usable, small, pre: [block], fill, adj }
@@ -206,7 +219,7 @@
   function frameDay(iso, ctx) {
     ctx = ctx || {};
     const set = settingsOf(ctx.settings), types = ctx.types || {}, rec = recOf(ctx.dayRecords, iso);
-    const type = rec && rec.base && types[rec.base] ? rec.base : defaultType(iso, types);
+    const type = rec && rec.base && types[rec.base] ? rec.base : defaultType(iso, types, set.workdays);
     const t = types[type] || { wake: 420, bed: 1350, blocks: [] };
     const wake = rec && rec.wake != null ? rec.wake : (t.wake != null ? t.wake : 420);
     const bed = rec && rec.bed != null ? rec.bed : (t.bed != null ? t.bed : 1350);
@@ -241,7 +254,7 @@
     const pre = (t.blocks || []).map((b, i) => ({ b, i })).filter(({ b }) => !isLocked(b) && !b.skipped).map(({ b, i }) => ({ id: 't' + i, k: b.k, sub: b.sub || null, d: b.d || null, dur: Math.max(0, (b.dur || 0) + (adj0['t' + i] || 0)) }))
       .concat(((rec && rec.extra) || []).map((b, i) => Object.assign({ id: 'x' + (b.id || '#' + i), k: b.k, sub: b.sub || null, d: b.d || null, dur: b.dur, extra: true }, b.xl ? { xl: true } : {})));
     // 04q3: a locked part left out for this day (plans.logic withSkips: skipped + was) lowers its entry's week goal instead of coming back as goal time
-    const skipped = (t.blocks || []).filter(b => b.skipped).map(b => ({ k: b.k, sub: b.sub || null, d: b.d || null, dur: b.wasWork ? set.workmin : (b.was || 0) }));
+    const skipped = (t.blocks || []).filter(b => b.skipped).map(b => ({ k: b.k, sub: b.sub || null, d: b.d || null, dur: b.wasWork ? (fixedHours(set) ? set.workmin : 0) : (b.was || 0) }));
     return { iso, type, wake, bed, frame, freeRuns, usable, small, pre, skipped, fillRule: t.fill || null, fill: !!(rec && rec.fill), adj: adj0, ord: (rec && rec.ord) || null, gapAt: (rec && rec.gapAt) || {} };
   }
 
@@ -390,29 +403,27 @@
     else { let p = pool.slice(), g = 0; while (need > 0 && p.length && g++ < 100) { const share = Math.max(S, Math.ceil(need / p.length / S) * S); p.forEach(a => { if (need <= 0) return; const t = Math.min(room(a), share, need); a.min -= t; need -= t; }); p = p.filter(a => room(a) > 0); } }
     return need;
   }
-  function giveTo(e, m, skip, mode) {                   // freed time: the top activity ('low') or all the same
-    const pool = (e.acts || []).filter(a => !a.lock && a !== skip); if (!pool.length) return false;
-    if (mode === 'low') pool[0].min += m;
-    else { const share = Math.floor(m / pool.length / STEP) * STEP; pool.forEach(a => { a.min += share; }); pool[0].min += m - share * pool.length; }
-    return true;
-  }
-  // v0.11.006 F-087: an entry with a total (e.total): activities share it. Time given to an activity first uses the part of the total
-  // no activity holds yet (slack), then the other activities; lowering an activity frees time inside the total (the goal stays).
+  /* v0.11.007 F-085 (decided rule): the category total IS the goal. Activity times only divide it; activities without their own time
+     share the rest. Raising an activity uses the free part of the total first, then raises the total (it never takes from the other
+     activities: "More time for one activity comes from" does not apply inside a category). Lowering an activity frees time inside the total.
+     An entry without a total (older data) = total is its activities' sum: raising raises the goal; lowering lowers it, but never below the
+     locked floor (that part stays in the category as shared time).
+     o.take = the old pool rule (free part, then the other activities give): only Goals "Something came up → Keep" uses it (02q: Unplanned stays). */
   function _setAct(e, sub, v, o) {
     const a = (e.acts || []).find(x => x.sub === sub); if (!a || a.lock) return { goal: 0, toUnplanned: 0 };
     const mode = o.mode || SETTINGS.slider, S = stepOf(o); o = Object.assign({}, o, { tapped: snapTapped(o) });
-    const g0 = goalOf(e), hasT = e.total != null, slack = hasT ? Math.max(0, e.total - actSum(e)) : 0;
+    const g0 = goalOf(e), hasT = e.total != null, slack = hasT ? Math.max(0, e.total - actSum(e)) : 0, take = !!o.take && mode !== 'off';
     v = Math.max(tapOf(o.tapped, e, a), Math.round(v / S) * S);
-    if (mode !== 'off') { const others = sum((e.acts || []).filter(x => x !== a && !x.lock), x => Math.max(0, x.min - tapOf(o.tapped, e, x))) + Math.floor(slack / S) * S; v = Math.min(v, Math.max(a.min, a.min + Math.floor(others / S) * S)); }
+    if (take) { const others = sum((e.acts || []).filter(x => x !== a && !x.lock), x => Math.max(0, x.min - tapOf(o.tapped, e, x))) + Math.floor(slack / S) * S; v = Math.min(v, Math.max(a.min, a.min + Math.floor(others / S) * S)); }
     const d = v - a.min; if (!d) return { goal: 0, toUnplanned: 0 };
-    if (d > 0 && mode === 'off') { a.min += d; e.goal = goalOf(e); return { goal: e.goal - g0, toUnplanned: 0 }; }   // goal goes up (Unplanned or red overtime), unless the total had room
-    if (d > 0) { const use = Math.min(d, Math.floor(slack / S) * S), no = takeFrom(e, d - use, a, mode, o.tapped, S); a.min += d - no; e.goal = goalOf(e); return { goal: e.goal - g0, toUnplanned: 0 }; }
-    if (hasT) { a.min += d; e.goal = goalOf(e); const ch = e.goal - g0; return { goal: ch, toUnplanned: -ch }; }   // lowering inside a total: the time stays in the category
-    // lowering: to Unplanned (the goal goes down); only below the tile's fixed / locked floor it goes to the top activity
-    const toU = Math.min(-d, Math.max(0, goalOf(e) - (o.floor || 0))), rest = -d - toU;
-    if (rest > 0 && !giveTo(e, rest, a, mode)) return { goal: 0, toUnplanned: 0 };
+    if (d > 0 && take) { const use = Math.min(d, Math.floor(slack / S) * S), no = takeFrom(e, d - use, a, mode, o.tapped, S); a.min += d - no; e.goal = goalOf(e); return { goal: e.goal - g0, toUnplanned: 0 }; }
+    if (d > 0) {   // goalOf = the larger of total and Σ activities: the free part is used first; above it the total rises to match
+      a.min += d; if (hasT && actSum(e) > e.total) e.total = actSum(e);
+      e.goal = goalOf(e); return { goal: e.goal - g0, toUnplanned: 0 };
+    }
+    if (!hasT && g0 + d < (o.floor || 0)) e.total = o.floor;   // older data: not below the locked floor; the freed part stays shared
     a.min += d; e.goal = goalOf(e);
-    return { goal: -toU, toUnplanned: toU };
+    const ch = e.goal - g0; return { goal: ch, toUnplanned: ch ? -ch : 0 };
   }
   // typing the category box sets the category's total and no longer spreads onto the activities (activities at 0 h stay 0 h).
   // Only a total below what the activities hold takes the difference from them (never tapped or locked time).
@@ -520,7 +531,7 @@
 
   const api = {
     STEP, MINGAP, MINCHUNK, GOAL_STEP, NAME_MAX, KINDS, SLIDER_MODES, SETTINGS,
-    settingsOf, addDays, weekdayOf, mondayOf, weekOf,
+    settingsOf, workdaysOf, isWorkday, fixedHours, workMinWeek, addDays, weekdayOf, mondayOf, weekOf,
     goalOf, actEnd, actWeekMin, weekEntries, ordered, owner, mainSub, fillAllows, tickAllows, entryProblems, tileList, missingSubs, typeName,
     isLocked, lockedUnits, placeParts, chainTimeline, chainHome, chainsByTile, defaultType, frameDay, layDay,
     planWeek, floorOf, goalShown, plannedWeek, dayBlocks,

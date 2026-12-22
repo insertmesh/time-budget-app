@@ -4,6 +4,24 @@ Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 
 ## [Unreleased]
 
+## [v0.11.007] - 2026-12-22
+### Added
+- Settings → Plans has a new row "Workdays": tick the days you work (Mon–Fri at first). Days without their own day type follow it (Workday on ticked days, Weekend on the others), also "Fill in default days" in Calendar.
+- "Work hours per workday" has a new choice "No fixed hours" for freelance or changing hours: Work then has no locked time and no lowest weekly goal; you set Work per week in Goals.
+
+### Changed
+- The lowest weekly Work goal is now Work hours per workday × your workdays (for example 8 h × 6 days = 48 h).
+- In the Goals "Per day" view, Work shows and saves per workday: 8 h per day with 5 workdays = 40 h a week (other categories still use × 7). With "No fixed hours" Work shows "Set Work per week" there.
+- A category's weekly goal is now the total that its activities share. More time for one activity uses the free part of the goal first, then the goal goes up; the other activities keep their time. The "More time for one activity comes from" switch is gone from the tiles; the Settings choice is still used when a goal is set lower and by "Keep".
+- Settings shows a small "default" label on each setting that is at its default value, instead of a yellow dot on changed ones.
+- "＋ Add" in Goals no longer offers Work when you already have the Work tile.
+
+### Fixed
+- Setting a Work activity to 6 h in the Per day view no longer drops it to 5 h 45 with "Can't go higher", and the Work total keeps the value you typed.
+- Typing more than 24 h in the Per day view no longer makes huge totals (like 176 h); the app asks for one day's time instead.
+- Typing 8 h for Work in the Per day view no longer gives 56 h (it used × 7 instead of × workdays).
+- Typing a Work goal below the locked minimum snaps back to the minimum and the message says how it is worked out: Work hours per workday × workdays.
+
 ## [v0.11.006] - 2026-12-22
 ### Added
 - Settings has a "Reset all" button at the top; it can be undone from the bar. The "N changed" count is gone.

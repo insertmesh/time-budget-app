@@ -25,9 +25,23 @@
   /* 04q6 (2026-12-03): plan settings the engine reads (app/data/plan_engine.js → TBPlanEngine.SETTINGS).
      PLAN_DEF is a copy for when the engine file is not loaded (tests check it still matches the engine).
      Stored types match the engine: numbers in minutes (workmin, workfrom, workto), planday 0 = Mon … 6 = Sun, booleans. */
-  const PLAN_KEYS = ['slider', 'autofill', 'planday', 'workmin', 'workfrom', 'workto'];
-  const PLAN_DEF = { slider: 'low', autofill: true, planday: 6, workmin: 480, workfrom: 540, workto: 1080 };
-  const NUM_KEYS = ['planday', 'workmin', 'workfrom', 'workto'], BOOL_KEYS = ['autofill'];
+  // v0.11.007 F-095: workfixed (false = "No fixed hours") and workdays (weekday digits, Mon = 0 … Sun = 6; '01234' = Mon–Fri)
+  const PLAN_KEYS = ['slider', 'autofill', 'planday', 'workmin', 'workfrom', 'workto', 'workfixed', 'workdays'];
+  const PLAN_DEF = { slider: 'low', autofill: true, planday: 6, workmin: 480, workfrom: 540, workto: 1080, workfixed: true, workdays: '01234' };
+  const NUM_KEYS = ['planday', 'workmin', 'workfrom', 'workto'], BOOL_KEYS = ['autofill', 'workfixed'];
+  // workdays → the stored form: unique digits 0–6, sorted ('4310' → '0134'); nothing readable → Mon–Fri. Old settings without it → Mon–Fri.
+  function workdaysStr(v) {
+    const s = Array.isArray(v) ? v.join('') : String(v == null ? '' : v);
+    const out = [...new Set(s.replace(/[^0-6]/g, '').split(''))].sort().join('');
+    return out || PLAN_DEF.workdays;
+  }
+  // tick / untick one weekday (0 = Mon … 6 = Sun) → the new workdays string, or null when it would leave no workday at all
+  function toggleWorkday(v, day) {
+    const cur = workdaysStr(v), d = String(day);
+    if (!/^[0-6]$/.test(d)) return cur;
+    const next = cur.includes(d) ? cur.replace(d, '') : workdaysStr(cur + d);
+    return next ? next : null;
+  }
   function planDefaults(engineSettings) {
     const src = engineSettings || PLAN_DEF, out = {};
     PLAN_KEYS.forEach(k => { out[k] = src[k] != null ? src[k] : PLAN_DEF[k]; });
@@ -38,6 +52,7 @@
     if (NUM_KEYS.includes(key)) { const n = Number(v); return Number.isFinite(n) ? n : PLAN_DEF[key]; }
     if (BOOL_KEYS.includes(key)) return v === true || v === 'true';
     if (key === 'slider') return ['low', 'equal', 'off'].includes(v) ? v : PLAN_DEF.slider;
+    if (key === 'workdays') return workdaysStr(v);
     return v;
   }
   const pad = n => String(n).padStart(2, '0');
@@ -68,7 +83,15 @@
   function resetText(n) { return n ? `${n} setting${n > 1 ? 's' : ''} reset` : 'Nothing to reset'; }
   function resetAll(cur, def) { const n = resetCount(cur, def); Object.keys(def).forEach(k => { cur[k] = def[k]; }); return n; }
 
-  const api = { pending, barText, resetCount, resetText, resetAll, makeBackup, readBackup, applyBackup, PLAN_KEYS, PLAN_DEF, planDefaults, coerce, clock, minutes, lenParts, lenFrom, workCheck };
+  /* v0.11.007 F-094: which rows show the small "default" label. rowkey maps a setting to the row (data-key) that shows it (missing = the key itself).
+     → { def: [rows where every setting is at its default], changed: [rows with at least one setting changed] }. Rows without settings are in neither. */
+  function rowStates(cur, def, rowkey) {
+    const rk = rowkey || {}, all = new Set(), changed = new Set();
+    Object.keys(def || {}).forEach(k => { const r = rk[k] || k; all.add(r); if (String(cur[k]) !== String(def[k])) changed.add(r); });
+    return { def: [...all].filter(r => !changed.has(r)), changed: [...changed] };
+  }
+
+  const api = { rowStates, workdaysStr, toggleWorkday, pending, barText, resetCount, resetText, resetAll, makeBackup, readBackup, applyBackup, PLAN_KEYS, PLAN_DEF, planDefaults, coerce, clock, minutes, lenParts, lenFrom, workCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBSettingsLogic = api;
 })(typeof self !== 'undefined' ? self : this);
