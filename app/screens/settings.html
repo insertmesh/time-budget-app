@@ -178,9 +178,6 @@ select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; b
 .reset { display: block; margin: 18px auto 0; }
 
 .toast { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 20px); background: var(--ink); color: var(--surface); border-radius: 12px; padding: 8px 14px; font-size: 13px; opacity: 0; pointer-events: none; transition: .25s; max-width: 86%; text-align: center; z-index: 20; }
-.sbar { flex: none; margin: 0 12px 10px; }   /* F-083: at the bottom of the phone, outside the scrolling page */
-.sbar[hidden] { display: none; }
-.phone.hasbar .toast { bottom: 118px; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* v2: fake phone notification */
@@ -197,9 +194,12 @@ select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; b
 @media (max-width: 440px) { .phone { border-radius: 18px; height: 720px; } }
 /* 04h: real screen inside the app frame */
 body { padding: 0; }
-.phone { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; height: 100vh; }
+.phone { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; height: 100vh; height: 100dvh; }
 .head .back { display: none; }
 </style>
+<style id="tb-nosel">/* F-089: no text on any screen is selectable (a tap on a word opened Android's search bar); boxes stay selectable */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; }</style>
 </head>
 <body>
 
@@ -207,7 +207,7 @@ body { padding: 0; }
   <div class="head">
     <button class="back" type="button" aria-label="Back" onclick="location.href='../02g_tap/tap.html'">‹</button>
     <h1>Settings</h1>
-    <span class="changed" id="changedCount"></span>
+    <button class="btn sm" type="button" id="resetAllTop">Reset all</button>
   </div>
   <nav class="jump" id="jump" aria-label="Jump to section">
     <button type="button" data-to="s-tap">Tap screen</button>
@@ -376,8 +376,8 @@ body { padding: 0; }
     <div class="card">
       <!-- 04q6 (2026-12-03, 02q rule 18): plan settings the engine reads (TBPlanEngine.SETTINGS keys). Week Auto-fix steps retired (rule 1). -->
       <div class="row" data-key="workhours">
-        <div class="top"><span class="name">Work hours<span class="dot"></span></span></div>
-        <div class="hint">Work is a locked part of every workday: at least this long, placed inside the usual range. One day can leave the range (move it in Days).</div>
+        <div class="top"><span class="name">Work hours per workday<span class="dot"></span></span></div>
+        <div class="hint">Sets when work happens each day: at least this long, placed inside the usual range. This also sets the lowest weekly Work goal (hours × workdays). One day can leave the range (move it in Days).</div>
         <div class="ctl wk">
           <span class="small"><b>At least</b></span>
           <span class="len"><input type="text" inputmode="numeric" maxlength="2" data-len="workmin" data-part="h" aria-label="Work minimum, hours"> h <input type="text" inputmode="numeric" maxlength="2" data-len="workmin" data-part="m" aria-label="Work minimum, minutes"> min</span>
@@ -506,12 +506,8 @@ body { padding: 0; }
       </div>
     </div>
 
-    <button class="btn reset" type="button" data-reset="all">Reset all settings to defaults</button>
     <p class="small muted" style="text-align:center">Settings are saved on this device and synced with Google Drive when Sync is on.</p>
-  </div>
-  <div class="abar sbar" id="sbar" role="region" aria-label="Undo and accept changes" hidden>
-    <button type="button" class="cnt" id="sbarCnt" disabled></button>
-    <div class="btns"><button type="button" class="btn undo" id="sbarUndo">Undo</button><button type="button" class="btn green" id="sbarAccept">Accept all</button></div>
+    <div class="abarwrap" id="abar"></div>   <!-- F-090: the one Undo / Accept bar, last thing on the page like on every other screen -->
   </div>
   <div class="notif" id="notif" role="status"></div>
   <div class="toast" id="toast" role="status"></div>
@@ -582,11 +578,30 @@ let saved = {};
 const SL = TBSettingsLogic;
 function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(k, DEF[k]); if (SL.PLAN_KEYS.includes(k)) S[k] = SL.coerce(k, S[k]); if (k === 'forget' && S[k] !== 'A') S[k] = 'BC'; saved[k] = S[k]; }); }
 // 04o fix: write a snapshot. Each setSetting can fire onChange → loadSettings(), which used to reset the other unsaved keys (two keys changed at once lost the second).
-function saveSettings() { const ch = Object.keys(DEF).filter(k => !eq(S[k], saved[k])).map(k => [k, S[k]]); ch.forEach(([k, v]) => { saved[k] = v; }); ch.forEach(([k, v]) => TBData.setSetting(k, v)); }
+let selfSave = false;   // F-090: our own save fires onChange too; it must not reset the bar snapshot
+function saveSettings() { const ch = Object.keys(DEF).filter(k => !eq(S[k], saved[k])).map(k => [k, S[k]]); ch.forEach(([k, v]) => { saved[k] = v; }); selfSave = true; try { ch.forEach(([k, v]) => TBData.setSetting(k, v)); } finally { selfSave = false; } }
 function owned() { const o = new Set(['felt'].concat(TBDefaults.freeThemes ? TBDefaults.freeThemes() : []));   /* 04m row 14: free themes */ TBData.list('reward_unlock').forEach(r => { if (r.kind === 'theme') o.add(r.id.replace(/^theme_/, '')); }); return o; }
 loadSettings();
 if (window.TBBar) TBBar.css(document);
-let base = { ...S };   // F-083: values at page open / last "Accept all"; Undo goes back to these
+let last = { ...S };   // F-090: values after the last change; render() turns every difference into one bar step
+let resetNote = '';
+const BAR = TBBar.create({ accept: () => {}, render: () => render() });
+function paintBar() { $('abar').innerHTML = BAR.html(); }
+function barSync() {   // each change = one step; its Undo puts the old values of exactly those settings back
+  const ch = Object.keys(last).filter(k => !eq(S[k], last[k]));
+  if (!ch.length) return;
+  const prev = {}; ch.forEach(k => { prev[k] = last[k]; });
+  let txt;
+  if (resetNote) txt = resetNote;
+  else if (ch.length === 1 || new Set(ch.map(k => ROWKEY[k] || k)).size === 1) {
+    const el = document.querySelector(`.row[data-key="${ROWKEY[ch[0]] || ch[0]}"] .name`);
+    txt = ((el && el.textContent.trim()) || ch[0]) + ' changed';
+  } else txt = `${ch.length} settings changed`;
+  resetNote = '';
+  BAR.add(txt, () => { ch.forEach(k => { S[k] = prev[k]; }); last = { ...S }; });
+  last = { ...S };
+}
+document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('.abar') && BAR.click(ev.target)) ev.stopImmediatePropagation(); }, true);
 
 // ---------- bar rows ----------
 const BARS = [
@@ -699,16 +714,8 @@ function render() {
   const changedRows = new Set();
   Object.keys(DEF).forEach(k => { if (!eq(S[k], DEF[k])) changedRows.add(ROWKEY[k] || k); });
   document.querySelectorAll('.row[data-key]').forEach(r => r.classList.toggle('is-changed', changedRows.has(r.dataset.key)));
-  $('changedCount').textContent = changedRows.size ? `${changedRows.size} changed` : '';
-  barShow();
+  barSync(); paintBar();
 }
-function barShow() {   // F-083: Undo / Accept all bar for changes made since page open or the last Accept
-  const n = SL.pending(S, base).length;
-  $('sbar').hidden = !n; $('phone').classList.toggle('hasbar', !!n);
-  $('sbarCnt').textContent = SL.barText(n);
-}
-$('sbarUndo').addEventListener('click', () => { SL.pending(S, base).forEach(k => { S[k] = base[k]; }); render(); toast('Changes undone.'); });
-$('sbarAccept').addEventListener('click', () => { base = { ...S }; barShow(); toast('Changes accepted.'); });
 
 // ---------- v2: fake notification banner + own sound ----------
 let ownFile = '', nt;
@@ -766,10 +773,11 @@ document.addEventListener('click', e => {
     bar.style.setProperty('--len', (secs / 30) + 's'); bar.classList.add('run');
     toast(`${fmt(secs)} shown 30× faster.`); return;
   }
+  if (b.id === 'resetAllTop') { const n = SL.resetAll(S, DEF); if (n) resetNote = SL.resetText(n); render(); toast(SL.resetText(n)); return; }   // F-091: one step; Undo in the bottom bar brings every value back
   if (b.dataset.reset) {
-    const keys = b.dataset.reset === 'all' ? Object.keys(DEF) : SECTIONS[b.dataset.reset];
+    const keys = SECTIONS[b.dataset.reset];
     keys.forEach(k => { S[k] = DEF[k]; }); render();
-    toast(b.dataset.reset === 'all' ? 'All settings back to defaults.' : 'Section back to defaults.'); return;
+    toast('Section back to defaults.'); return;
   }
   if (b.dataset.to) { $(b.dataset.to).scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
 });
@@ -840,7 +848,7 @@ $('calNow').addEventListener('click', async () => {
 });
 
 render();
-TBData.onChange(w => { if (w === 'records') { loadSettings(); render(); } });
+TBData.onChange(w => { if (w === 'records' && !selfSave) { loadSettings(); last = { ...S }; render(); } });
 })();
 </script>
 </body>

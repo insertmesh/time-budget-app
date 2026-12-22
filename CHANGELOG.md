@@ -4,6 +4,20 @@ Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 
 ## [Unreleased]
 
+## [v0.11.006] - 2026-12-22
+### Added
+- Settings has a "Reset all" button at the top; it can be undone from the bar. The "N changed" count is gone.
+
+### Changed
+- Every category can have its own weekly total, for example Work 40 h. Activities without their own time share it and are only for tapping. Tapped time above the total shows as overtime.
+- The Undo / Accept bar in Settings now sits at the end of the page like on every other screen, with Undo all and a list of changes, and shows every change you make.
+- "Work hours" in Settings is now "Work hours per workday".
+
+### Fixed
+- A weekly goal over 24 h that you type in Goals is kept (it was cut to 24 h, so Work fell back to its locked minimum). Below the locked minimum the app now says why.
+- A second "Work" tile with Production is merged into the one Work tile when the app opens. No time is lost.
+- Text on every screen can no longer be selected, so tapping an explainer no longer opens the phone's search bar. Input boxes still can be selected.
+
 ## [v0.11.005] - 2026-12-22
 ### Added
 - Settings shows Undo and Accept all at the bottom after a change.

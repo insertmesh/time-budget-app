@@ -369,24 +369,25 @@
   }
   /* the two-box length field [h] h [min] min (digits keypad) → minutes, snapped to 5; null = can't read it.
      Empty boxes count as 0; both empty = null. Max 24 h. */
-  function lenFromBoxes(h, m) {
+  function lenFromBoxes(h, m, max) {   // max: minutes cap (default one day; weekly boxes pass WEEK_MAX)
     h = String(h == null ? '' : h).trim(); m = String(m == null ? '' : m).trim();
     if (!h && !m) return null;
     if ((h && !/^\d+$/.test(h)) || (m && !/^\d+$/.test(m))) return null;
     const v = (+h || 0) * 60 + (+m || 0);
-    return Math.min(1440, snap5(v));
+    return Math.min(max || 1440, snap5(v));
   }
   /* v0.11 (F-058): Goals activity row. Typed boxes (h, min) snap to 15 min (like the slider and the - / +); null = can't read it. */
-  function actFromBoxes(h, m) { const v = lenFromBoxes(h, m); return v == null ? null : Math.min(1440, Math.round(v / 15) * 15); }
+  const WEEK_MAX = 168 * 60;   // F-085: a WEEKLY box may hold up to a whole week (was capped at 24 h, so a typed 40 h Work goal became 24 h -> the locked floor)
+  function actFromBoxes(h, m, max) { const v = lenFromBoxes(h, m, max); return v == null ? null : Math.min(max || 1440, Math.round(v / 15) * 15); }
   /* v0.11.005 (F-077): what a typed Goals time box (h + min) means. kind 'a' = activity (snaps to 15 min), 'g' = category goal (snaps to 5).
      day = Per day view (typed value is per day; saved x 7). cur = the value the boxes show now (per day in the day view).
      -> { st: 'bad' } can't read it | { st: 'same' } nothing to save | { st: 'save', v } minutes per WEEK to save. Pure: same input, same answer. */
   function typedLen(kind, h, m, day, cur) {
     if (kind === 'a') {
-      const v = day ? actFromBoxesDay(h, m) : actFromBoxes(h, m); if (v == null) return { st: 'bad' };
+      const v = day ? actFromBoxesDay(h, m) : actFromBoxes(h, m, WEEK_MAX); if (v == null) return { st: 'bad' };
       return (day ? v / 7 : v) === +cur ? { st: 'same' } : { st: 'save', v };
     }
-    const v = lenFromBoxes(h, m); if (v == null) return { st: 'bad' };
+    const v = lenFromBoxes(h, m, day ? 1440 : WEEK_MAX); if (v == null) return { st: 'bad' };
     return v === +cur ? { st: 'same' } : { st: 'save', v: day ? Math.min(1440, v) * 7 : v };
   }
   /* The typed-but-not-saved box. input() = remember what was typed (one box at a time); flush(except) = save it NOW (once), from any trigger:
@@ -435,8 +436,27 @@
      All functions work on copies and return new lists; the page saves the difference (entryDiff). */
   const KORDER = { must: 0, need: 1, want: 2 };
   const sortEntries = es => es.slice().sort((a, b) => (KORDER[a.kind] - KORDER[b.kind]) || ((a.order ?? 1e9) - (b.order ?? 1e9)));
-  const actGoal = e => (e.acts && e.acts.length ? e.acts.reduce((s, a) => s + (a.min || 0), 0) : (e.goal || 0));
+  const actGoal = e => (e.acts && e.acts.length ? Math.max(e.total || 0, e.acts.reduce((s, a) => s + (a.min || 0), 0)) : (e.goal || 0));   // v0.11.006 F-087: never below the category's own total
   const fixGoal = e => { e.goal = actGoal(e); return e; };
+  // v0.11.006 F-086: two entries of the same category in the same section are one tile twice, and Work (a09) is one tile in every section:
+  // the later one is merged into the first (Musts first, then by order). Activities, archived goals, locks and minutes move over; nothing is lost.
+  // → { entries, changed }. Friends (a Need and a Want) stay two, as designed.
+  function mergeDupEntries(entries) {
+    const es = cp(entries || []), out = [], gone = new Set();
+    sortEntries(es).forEach(e => {
+      const first = out.find(x => x.cat === e.cat && (x.kind === e.kind || e.cat === 'a09'));
+      if (!first) { out.push(e); return; }
+      const hadTotal = first.total != null || e.total != null, g = actGoal(first) + actGoal(e);
+      (e.acts || []).forEach(a => {
+        const same = (first.acts || []).find(x => x.sub === a.sub);
+        if (same) same.min = (same.min || 0) + (a.min || 0); else first.acts = (first.acts || []).concat(a);
+      });
+      if (e.archived && e.archived.length) first.archived = (first.archived || []).concat(e.archived);
+      if (hadTotal) first.total = g;
+      first.goal = actGoal(first); gone.add(e.id);
+    });
+    return { entries: es.filter(e => !gone.has(e.id)), changed: gone.size > 0 };
+  }
   // records to write / delete so the store matches `next` (compares without the store stamp u)
   function entryDiff(prev, next) {
     const strip = r => { const x = cp(r); delete x.u; return JSON.stringify(x); };
@@ -523,7 +543,7 @@
   function tlLine(st, fmt, numbers) {   // 04s (A7): numbers === false → only "ahead / behind / on target", no minutes
     const f = fmt || (m => Math.round(m) + ' min'), nums = numbers !== false;
     if (!st || !st.target) return { word: 'no goal this week', cls: 'none' };
-    if (st.tl === 'blue') return { word: 'reached' + (nums && st.tap > st.target ? ' · ' + f(st.tap - st.target) + ' more' : ''), cls: 'blue' };
+    if (st.tl === 'blue') return { word: 'reached' + (nums && st.tap > st.target ? ' · ' + f(st.tap - st.target) + ' overtime' : ''), cls: 'blue' };   // v0.11.006 F-087: tapped above the category total = overtime
     const d = Math.round(st.diff), ahead = d >= 0, small = Math.abs(d) < 5;
     const tail = small ? (nums ? 'on time' : 'on target') : nums ? (ahead ? f(d) + ' ahead' : f(-d) + ' behind') : (ahead ? 'ahead' : 'behind');
     if (st.tl === 'green') return { word: 'on your plan · ' + tail, cls: 'green' };
@@ -699,7 +719,7 @@
 
   const api = { typedLen, lenTracker, STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, dayOf, actFromBoxesDay, actStepDay, totalUntil, cleanDay, DAY_FIELDS, addDays,
     chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, retypeDay, defaultDays,
-    entryDiff, goalDiff, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
+    entryDiff, goalDiff, mergeDupEntries, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,
     layoutDay, perTile, isFlex, resizeEntry, addInGap, cutGap, splitEntry, yesCheck, yesTake, gapOf, extraIx,
     goalMinutes, goalTargets, goalStatus, doneMinutes, cleanBlock, toDayRecord, toTemplateRecord, DRAFT_ONLY, SHORT_MAX, cleanEmoji, cleanShort, dayMark };

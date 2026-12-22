@@ -13,6 +13,9 @@
 <meta http-equiv="refresh" content="0; url=plans.html#goals">
 <script>location.replace('plans.html#goals');</script>
 <style>body { font: 15px/1.4 system-ui, sans-serif; margin: 24px; }</style>
+<style id="tb-nosel">/* F-089: no text on any screen is selectable (a tap on a word opened Android's search bar); boxes stay selectable */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; }</style>
 </head>
 <body>
 <p>"Can I say yes?" is now in <a href="plans.html#goals">Plans → Goals</a>.</p>

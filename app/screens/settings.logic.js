@@ -63,7 +63,12 @@
   function pending(cur, base) { return Object.keys(base || {}).filter(k => String(cur[k]) !== String(base[k])); }
   function barText(n) { return n ? `\u25CF ${n} change${n > 1 ? 's' : ''} not accepted` : ''; }
 
-  const api = { pending, barText, makeBackup, readBackup, applyBackup, PLAN_KEYS, PLAN_DEF, planDefaults, coerce, clock, minutes, lenParts, lenFrom, workCheck };
+  // F-091: "Reset all" = every setting to its default. resetCount = settings (not rows) that differ now; resetAll writes the defaults into cur.
+  function resetCount(cur, def) { return Object.keys(def || {}).filter(k => String(cur[k]) !== String(def[k])).length; }
+  function resetText(n) { return n ? `${n} setting${n > 1 ? 's' : ''} reset` : 'Nothing to reset'; }
+  function resetAll(cur, def) { const n = resetCount(cur, def); Object.keys(def).forEach(k => { cur[k] = def[k]; }); return n; }
+
+  const api = { pending, barText, resetCount, resetText, resetAll, makeBackup, readBackup, applyBackup, PLAN_KEYS, PLAN_DEF, planDefaults, coerce, clock, minutes, lenParts, lenFrom, workCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBSettingsLogic = api;
 })(typeof self !== 'undefined' ? self : this);

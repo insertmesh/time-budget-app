@@ -83,10 +83,13 @@
     return (entries || []).map(e => {
       if (!e.acts || !e.acts.some(a => a.gt || a.until)) return e;
       const acts = e.acts.map(a => { const w = actWeekMin(a, mon); return w === a.min ? a : Object.assign({}, a, { min: w }); });
-      return Object.assign({}, e, { acts, goal: sum(acts, a => a.min || 0) });
+      const x = Object.assign({}, e, { acts }); x.goal = goalOf(x); return x;
     });
   }
-  const goalOf = e => (e.acts && e.acts.length ? sum(e.acts, a => a.min || 0) : (e.goal || 0));
+  // v0.11.006 F-087: e.total = the category's own weekly total (typed in the category box). Activities without time share it and are only there to tap.
+  // goal = the larger of the total and the activities' times; an entry without a total (older data) = the sum of its activities.
+  const actSum = e => sum(e.acts || [], a => a.min || 0);
+  const goalOf = e => (e.acts && e.acts.length ? Math.max(e.total || 0, actSum(e)) : (e.goal || 0));
   const byOrder = (a, b) => (a.order ?? 1e9) - (b.order ?? 1e9);
   const ordered = entries => KINDS.flatMap(kd => (entries || []).filter(e => e.kind === kd).sort(byOrder));
   // which entry owns a tile + activity: the entry that lists it, else the tile's Must, else its first entry
@@ -393,26 +396,33 @@
     else { const share = Math.floor(m / pool.length / STEP) * STEP; pool.forEach(a => { a.min += share; }); pool[0].min += m - share * pool.length; }
     return true;
   }
+  // v0.11.006 F-087: an entry with a total (e.total): activities share it. Time given to an activity first uses the part of the total
+  // no activity holds yet (slack), then the other activities; lowering an activity frees time inside the total (the goal stays).
   function _setAct(e, sub, v, o) {
     const a = (e.acts || []).find(x => x.sub === sub); if (!a || a.lock) return { goal: 0, toUnplanned: 0 };
     const mode = o.mode || SETTINGS.slider, S = stepOf(o); o = Object.assign({}, o, { tapped: snapTapped(o) });
+    const g0 = goalOf(e), hasT = e.total != null, slack = hasT ? Math.max(0, e.total - actSum(e)) : 0;
     v = Math.max(tapOf(o.tapped, e, a), Math.round(v / S) * S);
-    if (mode !== 'off') { const others = sum((e.acts || []).filter(x => x !== a && !x.lock), x => Math.max(0, x.min - tapOf(o.tapped, e, x))); v = Math.min(v, Math.max(a.min, a.min + Math.floor(others / S) * S)); }
+    if (mode !== 'off') { const others = sum((e.acts || []).filter(x => x !== a && !x.lock), x => Math.max(0, x.min - tapOf(o.tapped, e, x))) + Math.floor(slack / S) * S; v = Math.min(v, Math.max(a.min, a.min + Math.floor(others / S) * S)); }
     const d = v - a.min; if (!d) return { goal: 0, toUnplanned: 0 };
-    if (d > 0 && mode === 'off') { a.min += d; e.goal = goalOf(e); return { goal: d, toUnplanned: 0 }; }   // goal goes up (Unplanned or red overtime)
-    if (d > 0) { const no = takeFrom(e, d, a, mode, o.tapped, S); a.min += d - no; e.goal = goalOf(e); return { goal: 0, toUnplanned: 0 }; }
+    if (d > 0 && mode === 'off') { a.min += d; e.goal = goalOf(e); return { goal: e.goal - g0, toUnplanned: 0 }; }   // goal goes up (Unplanned or red overtime), unless the total had room
+    if (d > 0) { const use = Math.min(d, Math.floor(slack / S) * S), no = takeFrom(e, d - use, a, mode, o.tapped, S); a.min += d - no; e.goal = goalOf(e); return { goal: e.goal - g0, toUnplanned: 0 }; }
+    if (hasT) { a.min += d; e.goal = goalOf(e); const ch = e.goal - g0; return { goal: ch, toUnplanned: -ch }; }   // lowering inside a total: the time stays in the category
     // lowering: to Unplanned (the goal goes down); only below the tile's fixed / locked floor it goes to the top activity
     const toU = Math.min(-d, Math.max(0, goalOf(e) - (o.floor || 0))), rest = -d - toU;
     if (rest > 0 && !giveTo(e, rest, a, mode)) return { goal: 0, toUnplanned: 0 };
     a.min += d; e.goal = goalOf(e);
     return { goal: -toU, toUnplanned: toU };
   }
+  // typing the category box sets the category's total and no longer spreads onto the activities (activities at 0 h stay 0 h).
+  // Only a total below what the activities hold takes the difference from them (never tapped or locked time).
   function _setGoal(e, v, o) {                          // → real change in minutes
     const mode = o.mode || SETTINGS.slider, old = goalOf(e), S = stepOf(o); o = Object.assign({}, o, { tapped: snapTapped(o) });
     v = Math.max(o.floor || 0, r5(v)); let d = v - old; if (!d) return 0;
     if (!e.acts || !e.acts.length) { e.goal = v; return d; }
-    if (d > 0) { if (!giveTo(e, d, null, mode)) e.acts[0].min += d; }
-    else { takeFrom(e, -d, null, mode, o.tapped, S); }
+    const held = actSum(e);
+    if (v < held) takeFrom(e, held - v, null, mode, o.tapped, S);
+    e.total = v;
     e.goal = goalOf(e); return e.goal - old;
   }
   /* setActivity(entries, entryId, subId, minutes, { mode, tapped, floor }) → { entries, goal: change, toUnplanned }
@@ -435,7 +445,7 @@
     const target = week.target[e.id] || 0, tap = tapSum(tapped, e.id), psf = plannedSoFar(week, e.id, now);
     const pace = psf > 0 ? psf : target * (weekdayOf(now.iso) + now.min / 1440) / 7;
     const toGo = Math.max(0, target - tap);
-    if (tap >= target && target > 0) return { tl: 'blue', tap, target, pace, diff: tap - pace, toGo };
+    if (tap >= target && target > 0) return { tl: 'blue', tap, target, pace, diff: tap - pace, toGo, over: tap - target };
     const rate = tap / Math.max(pace, 1);
     const tl = rate >= 0.9 && rate <= 1.1 ? 'green' : rate < 0.75 ? 'red' : (tap > 1.25 * target ? 'red' : 'yellow');
     return { tl, tap, target, pace, diff: tap - pace, toGo };

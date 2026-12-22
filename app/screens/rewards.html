@@ -18,6 +18,9 @@
 <script src="../data/plan_engine.js"></script>
 <script src="checkin.logic.js"></script><script src="plans.logic.js"></script>
 <script src="rewards.logic.js"></script><script src="rewards.fx.js"></script>
+<style id="tb-nosel">/* F-089: no text on any screen is selectable (a tap on a word opened Android's search bar); boxes stay selectable */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; }</style>
 </head>
 <body>
 <div class="phone" id="phone" data-skin="felt">

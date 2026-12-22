@@ -319,8 +319,6 @@ body { padding: 0; }
 /* 04q3: Goals tab (design = mockup\02q_plan_rethink\plans.html v5); everything scoped under .gl */
 .gl { --tl-red: #C0453A; --tl-yellow: #D6A21E; --tl-green: #3E9A5A; --tl-blue: #3F78A8; --bufc: #8A77BC; }
 /* F-084 (v0.11.005): a tap on a label / row title must not select text and open the phone's copy / explain popup; typed fields stay editable */
-.gl, .lenf, .lenf i { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.gl input, .gl textarea, .gl select, .lenf input { -webkit-user-select: text; user-select: text; }
 .gl .came { border: 1px solid var(--line); border-radius: 14px; margin: 4px 0 10px; background: var(--bg); overflow: hidden; }
 .gl .came > .csum { width: 100%; border: 0; background: none; color: var(--ink); cursor: pointer; padding: 10px 12px; display: flex; align-items: center; gap: 8px; font: inherit; font-weight: 800; text-align: left; }
 .gl .came > .csum .chev { margin-left: auto; color: var(--muted); transition: transform .2s; }
@@ -502,6 +500,9 @@ body { padding: 0; }
 </style>
 <script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="categories.logic.js"></script><script src="../data/plan_engine.js"></script><script src="../data/time24.js"></script><script src="../data/sleep.js"></script><script src="yes_check.logic.js"></script><script src="abar.js"></script>
 <script src="../sync/google.js"></script><script src="../calendar/calendar.logic.js"></script><script src="../calendar/calendar.js"></script>   <!-- 05b: calendar sync -->
+<style id="tb-nosel">/* F-089: no text on any screen is selectable (a tap on a word opened Android's search bar); boxes stay selectable */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; }</style>
 </head>
 <body class="idle-2 shadow-drop">
   <div class="phone" id="phone">
@@ -874,6 +875,8 @@ let lsp = null;       // 04u: a locked entry being shortened: the two-part panel
 let nbBack = null;    // 04u: "＋ Add activity…" in a new entry → Goals; { d, start, k, ready } for "← Back to Days"
 function loadEngineData() {
   EN = TBData.list('entry'); CH = TBData.list('chain');
+  // v0.11.006 F-086: one tile once. A second entry of the same category (Work in any section, or the same section twice) is merged into the first, minutes kept
+  { const m = PL.mergeDupEntries(EN); if (m.changed) { try { gSave(m.entries); } catch (x) { /* keep the list as it is */ } } }
   const ex = PL.engineCtx(TBData);   // 04r: same coerced settings as the tap screen / Overviews ("false" / "480" from sync → false / 480)
   if (ex.settings) SET = PE.settingsOf(ex.settings);
   else { const o = {}; Object.keys(PE.SETTINGS).forEach(k => { o[k] = TBData.setting(k, PE.SETTINGS[k]); }); SET = PE.settingsOf(o); }
@@ -1440,6 +1443,7 @@ function gTile(W, e, tapped, now) {
     if (t) h += `<span class="info">${fmtD(t)} tapped so far</span>`;
     h += '</div>';
   });
+  { const held = (e.acts || []).reduce((x, a) => x + (a.min || 0), 0), slack = Math.max(0, goal - held); if (slack > 0 && e.acts && e.acts.length) h += `<div class="info" style="margin:4px 0">${gShow(slack) ? fmtD(gShow(slack)) : '0'} of the category goal belongs to no activity: shared, tap any activity. Give an activity a time only if it needs its own slice.</div>`; }
   if (tp.other) h += `<div class="small muted" style="margin:4px 0">Other (no activity picked): ${N(tp.other)} tapped.</div>`;
   // C7: no ＋ activity and no take-out here (an activity at 0 = its time goes to Unplanned)
   h += `<div class="acts"><button type="button" class="textlink" style="font-size:13px;padding:0" data-gcats="${e.cat}">Add or change activities in Categories ›</button></div>`;
@@ -1853,7 +1857,7 @@ function gApplyLen(t) {   // save what was typed in ONE Goals box -> true when t
     if (t.kind === 'a') gActSet(t.id, r.v, 0);
     else {
       const W = gWeek(), r2 = PE.setGoal(EN, t.id, r.v, Object.assign(gOpts(W, t.id, gTapped(W)), { step: 5 }));   // typed values stay exact (5 min)
-      if (PE.goalOf(r2.entries.find(e => e.id === t.id)) !== r.v) toast("That is below what locked parts, calendar dates or tapped time hold: set to the lowest it can be.");
+      if (PE.goalOf(r2.entries.find(e => e.id === t.id)) !== r.v) toast(`${TITLE[(EN.find(e => e.id === t.id) || {}).cat] || 'This category'} can't go below ${fmtD(PE.goalOf(r2.entries.find(e => e.id === t.id)))}: locked parts, calendar dates or tapped time hold it (Work: Settings' work minimum × workdays). Set to the lowest it can be.`);
       gSave(r2.entries); gReopen();
     }
     return true;

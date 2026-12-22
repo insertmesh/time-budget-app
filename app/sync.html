@@ -31,6 +31,9 @@ dialog { border: 1px solid var(--line); border-radius: 16px; padding: 16px; max-
 dialog::backdrop { background: rgba(0,0,0,.35); }
 [hidden] { display: none !important; }
 </style>
+<style id="tb-nosel">/* F-089: no text on any screen is selectable (a tap on a word opened Android's search bar); boxes stay selectable */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; }</style>
 </head>
 <body>
 <h1>Sync</h1>
