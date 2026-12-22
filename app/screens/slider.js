@@ -46,7 +46,7 @@
     const snap = t => { const d = new Date(t); d.setSeconds(0, 0); d.setMinutes(Math.round(d.getMinutes() / 5) * 5); return d.getTime(); };
     el.classList.add('tbsl');
 
-    // Samuel 2026-12-06: the specific activity of a row (e.g. Work → Emails), not only its tile. Only when the caller passes o.details.
+    // Decided 2026-12-06: the specific activity of a row (e.g. Work → Emails), not only its tile. Only when the caller passes o.details.
     const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     let adding = null;   // 04w (S18): { i, text } while the name box of row i is open
     const canAdd = k => !!(o.addDetail && o.canAddDetail && o.canAddDetail(k));

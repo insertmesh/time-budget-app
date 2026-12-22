@@ -13,8 +13,8 @@
      rev(token, id) → rev  (a number that changes whenever the file changes) */
 (function () {
   'use strict';
-  // ↓↓↓ Samuel pastes his OAuth client ID here once (see projects\time_budget\GOOGLE_SETUP.md). Ends with .apps.googleusercontent.com
-  const GOOGLE_CLIENT_ID = '715481685112-5vueobeft6qid48fk48dlph3q6lvso6h.apps.googleusercontent.com';   // Samuel's, 2026-11-24 (public by design)
+  // ↓↓↓ the owner pastes the OAuth client ID here once (see projects\time_budget\GOOGLE_SETUP.md). Ends with .apps.googleusercontent.com
+  const GOOGLE_CLIENT_ID = '715481685112-5vueobeft6qid48fk48dlph3q6lvso6h.apps.googleusercontent.com';   // the owner's, 2026-11-24 (public by design)
   // ↑↑↑
 
   const BASE_SCOPES = ['https://www.googleapis.com/auth/drive.appdata'];

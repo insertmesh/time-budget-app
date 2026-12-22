@@ -3,7 +3,7 @@
    dontcare = Body care is not tapped and is counted automatically in the short gaps between activities:
    an unplanned stretch (the ? tile the app started on its own) that ends after at most `gap` minutes (Settings "Gaps shorter than", default 10)
    becomes Chores → Body care, approved, src 'selfcare'. Longer stretches stay unplanned time. Stuck you tapped yourself is never changed.
-   04q5 bug fix (Samuel 2026-12-03, Self Care tile vanished from Pick): no setting ever hides a tile; pickTiles returns all tiles. */
+   04q5 bug fix (2026-12-03, Self Care tile vanished from Pick): no setting ever hides a tile; pickTiles returns all tiles. */
 (function (root) {
   'use strict';
   const SELF = 'a03';                                   // Self Care tile (internal id kept from "Chill"); never hidden, never auto-filled

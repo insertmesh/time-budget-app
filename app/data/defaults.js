@@ -81,7 +81,7 @@
   /* day types = 04q1 baseline (02q v4/v5 + rules 9, 10, 14). Field list: app\data\plan_engine.js header.
      locked part: dur = minimum length, lock { from, to } = range (earliest start, latest end), no start time.
      Work: length + range come from Settings (workmin / workfrom / workto); dur 480 is only the fallback for old screens.
-     No work commute (Samuel works from home, Decision 2026-12-03); the engine still supports glue for a later work-commute default. */
+     No work commute (the user works from home, Decision 2026-12-03); the engine still supports glue for a later work-commute default. */
   function templates() {
     const b = (k, d, dur, f = {}) => Object.assign({ k, d, sub: d ? subId(k, d) : null, dur, pin: null }, f);
     const L = (k, d, dur, from, to, f = {}) => b(k, d, dur, Object.assign({ lock: { from, to } }, f));
@@ -96,7 +96,7 @@
   }
 
   // 04q1: plans data model version. Older saved data is converted (= reset to the baseline) silently (Decision 2026-12-02).
-  const MODEL = 3;   // 3 = 04q1 defaults after Samuel's answers (2026-12-03)
+  const MODEL = 3;   // 3 = 04q1 defaults after the user's answers (2026-12-03)
   // record types that belong to the old plans model; conversion replaces them with the baseline
   const PLAN_TYPES = ['template', 'chain', 'goal', 'entry', 'subcategory', 'day', 'plan_undo', 'shift', 'discovery', 'week'];
 

@@ -18,7 +18,7 @@
   const SOURCE = 'google';                 // calendar_date.source for imported dates (Journey's own dates use 'journey')
   const ID_PREFIX = 'gc_';
   const MAX_MIN = 16 * 60;                 // longer timed events (trips, "all week") are not day blocks → skipped
-  const DEFAULT_K = 'a05';                 // Chores: unknown dates land here, marked "new" so Samuel picks the real category
+  const DEFAULT_K = 'a05';                 // Chores: unknown dates land here, marked "new" so the user picks the real category
 
   const pad = n => String(n).padStart(2, '0');
   const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -63,7 +63,7 @@
     return { id: ID_PREFIX + String(ev.id).replace(/[^A-Za-z0-9_-]/g, '_'), date, start, dur: Math.max(5, dur), d: (ev.summary || 'Calendar date').trim(), sourceId: ev.id };
   }
 
-  /* Category for a new date: the category Samuel gave the last date with the same title, else DEFAULT_K. */
+  /* Category for a new date: the category the user gave the last date with the same title, else DEFAULT_K. */
   function guessK(title, existing) {
     const t = String(title || '').trim().toLowerCase();
     const same = (existing || []).filter(r => r.k && r.approved !== false && String(r.d || '').trim().toLowerCase() === t)
@@ -76,7 +76,7 @@
        1. Only records with source 'google' are changed or removed (Journey dates and older records stay).
        2. Only dates inside the window are touched; the past (before today) is never changed.
        3. New event → new record, approved:false ("new" tag in Plans), category from guessK.
-       4. Known event with a new time/length/title/date → updated; Samuel's category (k, sub) and approval stay.
+       4. Known event with a new time/length/title/date → updated; the user's category (k, sub) and approval stay.
        5. A 'google' record in the window whose event is gone (deleted, cancelled, declined, now all-day) → removed. */
   function importPlan(existing, events, win, opts) {
     existing = existing || [];

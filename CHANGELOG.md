@@ -4,6 +4,16 @@ Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 
 ## [Unreleased]
 
+## [v0.11.008] - 2026-12-22
+### Changed
+- Your workdays in Settings now decide each date's day type, also for dates that were saved earlier with the default type. A date you gave a day type yourself (in Calendar or Days) keeps it.
+- Goals shows a quiet line under the Work goal when it is above your work hours, for example "5 h above your work hours (8 h × 5 = 40 h)". More work is allowed; there is no warning.
+
+### Fixed
+- The Work goal can no longer be set below your work hours (Work hours per workday × the workdays of that week) when your day types have no locked Work time. Holidays and days off in that week don't count. With "No fixed hours" there is still no lowest Work goal.
+- Ticking Saturday in Workdays now raises the lowest Work goal to 48 h (8 h × 6), and a lower Work goal rises to it.
+- Names of people were taken out of the app's notes in the code; nothing you see changes.
+
 ## [v0.11.007] - 2026-12-22
 ### Added
 - Settings → Plans has a new row "Workdays": tick the days you work (Mon–Fri at first). Days without their own day type follow it (Workday on ticked days, Weekend on the others), also "Fill in default days" in Calendar.

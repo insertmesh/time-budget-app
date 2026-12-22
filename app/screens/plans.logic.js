@@ -341,11 +341,19 @@
   /* Day record field added by 04q2: skip = [partIndex] = a locked part left out for this day (unlock → Delete → "Stay hungry?").
      For the engine the part becomes a 0-minute normal block (skipped, was = its minimum) on a per-day copy of the
      day type (id '<type>~<date>'; part indexes stay the same, so `at` keeps working). Never saved; only engine input. */
+  const defType = (iso, t, workdays) => { const w = isWorkday(iso, workdays) ? 'work' : 'weekend'; return t[w] ? w : Object.keys(t)[0] || null; };
+  /* v0.11.008 F-095 (same rule as plan_engine handType): a type given by hand (rec.own) stays; a stored copy of the default (rec.auto)
+     follows the Settings workdays; old records without a mark count as hand-given only when they differ from the old Mon–Fri default */
+  function handType(iso, rec, types) {
+    const t = types || {};
+    if (!rec || rec.deleted || !rec.base || !t[rec.base]) return null;
+    if (rec.own) return rec.base;
+    if (rec.auto) return null;
+    return rec.base !== defType(iso, t, '01234') ? rec.base : null;
+  }
   function typeIdFor(iso, rec, types, workdays) {   // v0.11.007 F-095: workdays = the Settings workdays (default Mon–Fri)
     const t = types || {};
-    if (rec && rec.base && t[rec.base]) return rec.base;
-    const w = isWorkday(iso, workdays) ? 'work' : 'weekend';
-    return t[w] ? w : Object.keys(t)[0] || null;
+    return handType(iso, rec, t) || defType(iso, t, workdays);
   }
   function withSkips(types, dayRecords, workdays) {
     const list = Array.isArray(dayRecords) ? dayRecords : Object.values(dayRecords || {});
@@ -353,11 +361,11 @@
     const T = Object.assign({}, types);
     const recs = list.map(r => {
       if (!r || r.deleted || !r.skip || !r.skip.length) return r;
-      const base = typeIdFor(r.id, r, types, workdays); if (!base) return r;
+      const base = typeIdFor(r.id, r, types, workdays); if (!base || base !== r.base) return r;   // v0.11.008: a day now on another type drops the old type's left-out parts
       const id = base + '~' + r.id, t = cp(types[base]);
       t.blocks = (t.blocks || []).map((b, i) => r.skip.includes(i) ? { k: b.k, d: b.d || null, sub: b.sub || null, dur: 0, pin: null, skipped: true, was: b.dur || 0, wasWork: !!b.work } : b);
       T[id] = t;
-      return Object.assign({}, r, { base: id });
+      return Object.assign({}, r, { base: id, own: true });
     });
     return { types: T, dayRecords: recs };
   }
@@ -443,6 +451,14 @@
     }
     return `${name} can't go below ${fmt(floor)} a week: locked parts, calendar dates or tapped time hold it. Set to ${fmt(floor)}.`;
   }
+  /* v0.11.008 F-095 (v0.11-61): the quiet line under the Work goal when it is above the work hours of this week (more work is allowed).
+     lock = Work hours per workday × Work days this week; '' = no line (below / at the minimum, or "No fixed hours"). */
+  function workAboveMsg(goal, settings, workDays, fmt) {
+    const s = settings || {}, wm = +s.workmin || 0;
+    if (s.workfixed === false || s.workfixed === 'false' || !wm || !workDays) return '';
+    const lock = wm * workDays;
+    return goal > lock ? `${fmt(goal - lock)} above your work hours (${fmt(wm)} × ${workDays} = ${fmt(lock)})` : '';
+  }
   /* v0.11.007 F-092: the categories "＋ Add" in a Goals section offers. Work is one tile only: not offered while a Work entry exists.
      Every other category may sit in several sections. */
   function addChoices(all, entries) {
@@ -456,7 +472,7 @@
     return { weeks, min: Math.round((+weekMin || 0) * weeks) };
   }
   // a day record as saved by the Days tab: only the fields that carry something (so "no change" compares equal)
-  const DAY_FIELDS = ['base', 'wake', 'bed', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord', 'gapAt'];   // 04s: ord = the day's own block order (▲ / ▼) · 04u: gapAt = unplanned time kept right after an entry
+  const DAY_FIELDS = ['base', 'own', 'auto', 'wake', 'bed', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord', 'gapAt'];   // 04s: ord = the day's own block order (▲ / ▼) · 04u: gapAt = unplanned time kept right after an entry
   function cleanDay(rec) {
     const out = { id: rec.id };
     DAY_FIELDS.forEach(f => {
@@ -668,8 +684,10 @@
   /* F-066: a day record with a NEW day type (Calendar, Days "Day type" chips). The type's own timing belongs to the old type, so it goes:
      wake / bed (the new type's wake-up and bedtime show), at / skip (moved / left-out parts), ord and the t<index> parts of adj / gapAt
      (they name the old type's blocks). The day's own additions stay: extra, chains, fill, goal-time changes (adj by entry), gapAt by entry. */
-  function retypeDay(rec, base) {
+  // v0.11.008 F-095: auto = true → the type only copies the default ("Default days"): it follows the Settings workdays; else it was picked by hand
+  function retypeDay(rec, base, auto) {
     const o = cp(rec || {});
+    if (auto) { o.auto = true; delete o.own; } else { o.own = true; delete o.auto; }
     if (o.base === base) return o;
     o.base = base;
     ['wake', 'bed', 'at', 'skip', 'ord'].forEach(f => { delete o[f]; });
@@ -680,10 +698,11 @@
     });
     return o;
   }
-  const explicitType = (rec, types) => (rec && !rec.deleted && rec.base && types && types[rec.base] ? rec.base : null);
+  // v0.11.008: a stored copy of the default shows the type the date runs on now (it follows the Settings workdays)
+  const explicitType = (rec, types, workdays) => (rec && !rec.deleted && rec.base && types && types[rec.base] ? typeIdFor(rec.id, rec, types, workdays) : null);
   // "Default days": every date of the list without its own day type gets Workday (Mon–Fri) / Weekend (Sat, Sun)
   function defaultDays(dates, recOf, types, workdays) {
-    return (dates || []).filter(d => !explicitType(recOf(d), types)).map(d => [d, typeIdFor(d, null, types, workdays)]).filter(x => x[1]);
+    return (dates || []).filter(d => !explicitType(recOf(d), types, workdays)).map(d => [d, typeIdFor(d, null, types, workdays)]).filter(x => x[1]);
   }
 
 
@@ -758,7 +777,7 @@
     return { ok: need <= 0, entries: es, who };
   }
 
-  const api = { workdaysOf, isWorkday, goalDayDiv, floorMsg, addChoices, typedLen, lenTracker, STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, dayOf, actFromBoxesDay, actStepDay, totalUntil, cleanDay, DAY_FIELDS, addDays,
+  const api = { workdaysOf, isWorkday, handType, workAboveMsg, goalDayDiv, floorMsg, addChoices, typedLen, lenTracker, STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, dayOf, actFromBoxesDay, actStepDay, totalUntil, cleanDay, DAY_FIELDS, addDays,
     chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, retypeDay, defaultDays,
     entryDiff, goalDiff, mergeDupEntries, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,

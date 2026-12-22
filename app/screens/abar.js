@@ -10,7 +10,7 @@
      bar.add(text, undo)   one change: text = what the bar says ("Block moved up"), undo() puts it back
      bar.html()            the bar ('' until the page has used it; then it keeps its place)
      bar.click(target)     handles a click inside the bar → true when it was one
-   Place: at the end of the page content (04w, Samuel S25), not sticky.
+   Place: at the end of the page content (04w, S25), not sticky.
    Rules: Undo = one step back (also after Accept: it then makes Accept tappable again) · Undo all = back to before the first
    change not accepted (only with 2+ waiting) · Accept changes = keep all, then light grey until the next change. */
 (function (root) {

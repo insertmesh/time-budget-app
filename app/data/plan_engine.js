@@ -21,6 +21,7 @@
      day          { id: date, base: typeId, wake?, bed?, at?: { partIndex: start }, chains?: [{ id, start }],
                     extra?: [{ k, d, sub, dur }], adj?: { entryId: ± minutes }, fill?: true }
                     at = a locked part moved for this day · fill = autofill-off day accepted after Suggest
+                    own?: true = day type picked by hand (kept) · auto?: true = default type only (follows Settings workdays); v0.11.008
      chain        { id, name, order, steps: [{ k, sub, d, dur, par? }] }   home tile = first step's tile
                     par = "∥ same time": its length comes out of the step above, the window stays.
      week         { id: Monday date, buffer, accepted }                 the Unplanned-time slider + Accept (04q3 writes it)
@@ -211,6 +212,26 @@
 
   // v0.11.007 F-095: a day without its own day type is a Workday on the Settings workdays (default Mon–Fri), else a Weekend
   const defaultType = (iso, types, workdays) => { const t = types || {}; const w = isWorkday(iso, workdays) ? 'work' : 'weekend'; return t[w] ? w : Object.keys(t)[0] || null; };
+  /* v0.11.008 F-095: which day type a date runs on. A type the user gave this date by hand stays (rec.own, from Calendar / Days).
+     A stored type that only copied the default (rec.auto, e.g. "Default days" or a saved Days edit) follows the Settings workdays.
+     Old records carry neither mark: their type counts as hand-given only when it differs from the old default (Mon–Fri Workday, else Weekend). */
+  function handType(iso, rec, types) {
+    const t = types || {};
+    if (!rec || rec.deleted || !rec.base || !t[rec.base]) return null;
+    if (rec.own) return rec.base;
+    if (rec.auto) return null;
+    return rec.base !== defaultType(iso, t, '01234') ? rec.base : null;
+  }
+  const dayTypeOf = (iso, rec, types, workdays) => handType(iso, rec, types) || defaultType(iso, types, workdays);
+  // a day record whose stored type is not the type the date runs on now: the old type's timing (wake / bed / moved parts / order) goes
+  function forType(rec, type) {
+    if (!rec || rec.base === type) return rec;
+    const o = Object.assign({}, rec); ['wake', 'bed', 'at', 'skip', 'ord'].forEach(f => { delete o[f]; });
+    ['adj', 'gapAt'].forEach(f => { if (!o[f]) return; const n = {}; Object.keys(o[f]).forEach(k => { if (!/^t\d+$/.test(k)) n[k] = o[f][k]; }); o[f] = n; });
+    return o;
+  }
+  // a Work day for the weekly Work minimum: its day type is the Workday type or has a Work part that is not left out
+  const isWorkType = (id, t) => id === 'work' || !!(t && (t.blocks || []).some(b => b && b.work && !b.skipped));
   const recOf = (dayRecords, iso) => { if (!dayRecords) return null; if (Array.isArray(dayRecords)) return dayRecords.find(r => r && r.id === iso && !r.deleted) || null; const r = dayRecords[iso]; return r && !r.deleted ? r : null; };
   /* ctx = { types, dayRecords, calendar, chains, settings } → the day's frame
      { iso, type, wake, bed, frame: [seg], freeRuns: [{ s, e }], usable, small, pre: [block], fill, adj }
@@ -218,8 +239,8 @@
      A calendar date wins over a locked part where they overlap; the part is cut around it. */
   function frameDay(iso, ctx) {
     ctx = ctx || {};
-    const set = settingsOf(ctx.settings), types = ctx.types || {}, rec = recOf(ctx.dayRecords, iso);
-    const type = rec && rec.base && types[rec.base] ? rec.base : defaultType(iso, types, set.workdays);
+    const set = settingsOf(ctx.settings), types = ctx.types || {}, rec0 = recOf(ctx.dayRecords, iso);
+    const type = dayTypeOf(iso, rec0, types, set.workdays), rec = forType(rec0, type);   // v0.11.008 F-095
     const t = types[type] || { wake: 420, bed: 1350, blocks: [] };
     const wake = rec && rec.wake != null ? rec.wake : (t.wake != null ? t.wake : 420);
     const bed = rec && rec.bed != null ? rec.bed : (t.bed != null ? t.bed : 1350);
@@ -255,7 +276,7 @@
       .concat(((rec && rec.extra) || []).map((b, i) => Object.assign({ id: 'x' + (b.id || '#' + i), k: b.k, sub: b.sub || null, d: b.d || null, dur: b.dur, extra: true }, b.xl ? { xl: true } : {})));
     // 04q3: a locked part left out for this day (plans.logic withSkips: skipped + was) lowers its entry's week goal instead of coming back as goal time
     const skipped = (t.blocks || []).filter(b => b.skipped).map(b => ({ k: b.k, sub: b.sub || null, d: b.d || null, dur: b.wasWork ? (fixedHours(set) ? set.workmin : 0) : (b.was || 0) }));
-    return { iso, type, wake, bed, frame, freeRuns, usable, small, pre, skipped, fillRule: t.fill || null, fill: !!(rec && rec.fill), adj: adj0, ord: (rec && rec.ord) || null, gapAt: (rec && rec.gapAt) || {} };
+    return { iso, type, workDay: isWorkType(type, types[type]), wake, bed, frame, freeRuns, usable, small, pre, skipped, fillRule: t.fill || null, fill: !!(rec && rec.fill), adj: adj0, ord: (rec && rec.ord) || null, gapAt: (rec && rec.gapAt) || {} };
   }
 
   /* goal time into the free runs, in priority order; what doesn't fit runs past bedtime (late)
@@ -268,7 +289,7 @@
       const m = Math.max(0, (per[e.id] || 0) + (f.adj[e.id] || 0)); if (!m) return;
       const ms = mainSub(e); chunks.push({ id: 'g' + e.id, k: e.cat, sub: ms.sub, d: ms.d, m, src: 'goal', eid: e.id, kind: e.kind });
     });
-    // 04s: after Samuel set an order for this day (▲ / ▼) the engine keeps it: named blocks first in his order, new ones after them
+    // 04s: after the user set an order for this day (▲ / ▼) the engine keeps it: named blocks first in that order, new ones after them
     if (f.ord && f.ord.length) {
       const ix = id => f.ord.indexOf(id), known = chunks.filter(c => ix(c.id) >= 0).sort((a, b) => ix(a.id) - ix(b.id)), rest = chunks.filter(c => ix(c.id) < 0);
       chunks.splice(0, chunks.length, ...known, ...rest);
@@ -327,10 +348,15 @@
     });
     const F = sum(days, d => fr[d].usable), small = sum(days, d => fr[d].small), C = F + frameAll;
     const goalW = e => Math.max(0, goalOf(e) - (skipE[e.id] || 0));   // the week's goal: minus locked parts left out this week
-    const target = {}; entries.forEach(e => { target[e.id] = Math.max(goalW(e), fixedE[e.id] || 0); });
+    /* v0.11.008 F-085: the Work minimum = max(Work hours per workday × Work days of THIS week, locked Work in the week).
+       Work days = dates running on a Work day type (holidays / days off don't count). "No fixed hours" = locked parts only. */
+    const workDays = days.filter(d => fr[d].workDay).length, workLock = fixedHours(set) ? (+set.workmin || 0) * workDays : 0;
+    const floorE = Object.assign({}, fixedE), we = owner(entries, 'a09', null);
+    if (we) floorE[we.id] = Math.max(floorE[we.id] || 0, workLock);
+    const target = {}; entries.forEach(e => { target[e.id] = Math.max(goalW(e), floorE[e.id] || 0); });
     const G = sum(entries, e => target[e.id]), left = C - G;
     const order = ordered(entries), want = {}, perDay = {};
-    order.forEach(e => { want[e.id] = Math.max(0, goalW(e) - (fixedE[e.id] || 0) - (preE[e.id] || 0)); });
+    order.forEach(e => { want[e.id] = Math.max(0, target[e.id] - (fixedE[e.id] || 0) - (preE[e.id] || 0)); });   // v0.11.008: target = goal, never below the Work minimum
     days.forEach(d => { perDay[d] = {}; });
     order.forEach(e => {
       const A = want[e.id]; if (!A) return;
@@ -353,9 +379,9 @@
     const blocks = {}; days.forEach(d => { blocks[d] = layDay(fr[d], perDay[d], order, entries); });
     const room = Math.max(0, left);
     const buffer = input.buffer != null ? Math.min(room, Math.max(0, r5(input.buffer))) : r5(room / 2);
-    return { days, fr, F, C, G, left, over: Math.max(0, -left), buffer, unplanned: room - buffer, small, fixedE, preE, skipE, chainD, want, perDay, blocks, target, settings: set };
+    return { days, fr, F, C, G, left, over: Math.max(0, -left), buffer, unplanned: room - buffer, small, fixedE, floorE, workDays, workLock, preE, skipE, chainD, want, perDay, blocks, target, settings: set };
   }
-  const floorOf = (week, eid) => (week && week.fixedE[eid]) || 0;
+  const floorOf = (week, eid) => (week && (week.floorE || week.fixedE)[eid]) || 0;   // v0.11.008: incl. the Work minimum from Settings
   // 04w (S28): the goal Goals shows = never below this week's locked parts / calendar dates (same number as the header's target).
   // The stored goal (Σ acts) can be lower, e.g. Work 36 h saved while Settings' work minimum makes 8 h × 5 = 40 h locked.
   const goalShown = (week, e) => Math.max(goalOf(e), floorOf(week, e.id));
@@ -533,7 +559,7 @@
     STEP, MINGAP, MINCHUNK, GOAL_STEP, NAME_MAX, KINDS, SLIDER_MODES, SETTINGS,
     settingsOf, workdaysOf, isWorkday, fixedHours, workMinWeek, addDays, weekdayOf, mondayOf, weekOf,
     goalOf, actEnd, actWeekMin, weekEntries, ordered, owner, mainSub, fillAllows, tickAllows, entryProblems, tileList, missingSubs, typeName,
-    isLocked, lockedUnits, placeParts, chainTimeline, chainHome, chainsByTile, defaultType, frameDay, layDay,
+    isLocked, lockedUnits, placeParts, chainTimeline, chainHome, chainsByTile, defaultType, handType, dayTypeOf, forType, isWorkType, frameDay, layDay,
     planWeek, floorOf, goalShown, plannedWeek, dayBlocks,
     tappedByEntry, tapSum, setActivity, setGoal, stepGoal, plannedSoFar, status, suggest, overdueNeeds
   };

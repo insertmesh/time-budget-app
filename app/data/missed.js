@@ -168,7 +168,7 @@
       const at = due + o.grace;
       if (o.now < at) break;
       const seg = o.autopilot ? planAt(o.env, due + MIN) : null;
-      if (seg && seg.k && seg.k !== 'sleep') {                       // 04x (Samuel 2026-12-07): the autopilot never starts Sleep; at a planned Sleep it stops (unplanned time)
+      if (seg && seg.k && seg.k !== 'sleep') {                       // 04x (decided 2026-12-07): the autopilot never starts Sleep; at a planned Sleep it stops (unplanned time)
         const id = 'ap_' + r.id + '_' + due;
         r.end = Math.max(due, r.start); stamps[r.id] = at;
         const e = { id, tile: seg.k, detail: seg.d || null, start: r.end, end: null, tap: id, approved: false, src: 'auto', autoFrom: r.id, autoAt: at };
@@ -310,7 +310,7 @@
 
   /* ---------- "Next" ---------- */
   /* Which chain step comes after the tile `cur`? following = {id, step} of the chain being followed, or null.
-     Best match (Samuel, 2026-11-30): 1. stay in the followed chain · 2. the chain whose step has this detail · 3. the highest in the list.
+     Best match (decided 2026-11-30): 1. stay in the followed chain · 2. the chain whose step has this detail · 3. the highest in the list.
      → { k, d, chain: id, step } · { done: true } (the followed chain is finished) · null (no chain matches) */
   function chainNext(chains, cur, detail, following) {
     const list = (chains || []).filter(c => c && Array.isArray(c.steps) && c.steps.length > 1);

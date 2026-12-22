@@ -749,7 +749,8 @@ function planDone(scopes, alsoDays) {
       const sv = normDay(Object.assign(cp(savedRec(d) || {}), { id: d })), dr = normDay(nd[d] || editRec(d));
       let out = doD && doC ? dr : doD ? Object.assign({}, dr, pickF(sv, CAL_F)) : Object.assign({}, sv, pickF(dr, CAL_F));
       if (doD && !doC && dr.base !== sv.base) ['wake', 'bed', 'at', 'skip', 'ord'].forEach(f => { if (out[f] == null && sv[f] != null) out[f] = sv[f]; });   // day type change still waiting on Calendar: the saved day keeps the old type's timing until then
-      if (doC && !doD && dr.base !== sv.base) out = PL.retypeDay(sv, dr.base);   // F-066: the new day type wins: the old type's wake-up / bedtime / moved / left-out parts go (Days edits made after the change are written by Days' own Accept)
+      if (doC && !doD && dr.base !== sv.base) out = PL.retypeDay(sv, dr.base, !!dr.auto);   // F-066: the new day type wins: the old type's wake-up / bedtime / moved / left-out parts go (Days edits made after the change are written by Days' own Accept)
+      { const bs = doC ? dr : sv; ['own', 'auto'].forEach(f => { if (bs[f]) out[f] = true; else delete out[f]; }); }   // v0.11.008 F-095: the hand-picked / default mark goes with the day type it belongs to
       if (same(out, sv) && !(doC && nd[d] && nd[d]._cal && !savedRec(d)) && !(alsoDays || []).includes(d)) return;
       TBData.put('day', Object.assign(out, { doneAt: at })); wrote.push(d);
     });
@@ -885,7 +886,7 @@ const savedRec = d => savedDays.find(r => r.id === d) || null;
 const recOf = d => nd[d] || savedRec(d);
 const WD = () => (SET ? SET.workdays : undefined);   // v0.11.007 F-095: days without their own day type follow the Settings workdays
 const typeOf = d => PL.typeIdFor(d, recOf(d), TPLS, WD());
-function normDay(r) { const c = PL.cleanDay(r); if (!c.base) c.base = PL.typeIdFor(c.id, c, TPLS, WD()); return c; }
+function normDay(r) { const c = PL.cleanDay(r); if (!c.base) { c.base = PL.typeIdFor(c.id, c, TPLS, WD()); c.auto = true; } return c; }   // v0.11.008 F-095: a filled-in default type keeps following the Settings workdays
 function editRec(d) {
   if (!nd[d]) nd[d] = normDay(Object.assign(cp(savedRec(d) || {}), { id: d }));
   return nd[d];
@@ -1426,14 +1427,15 @@ function gTile(W, e, tapped, now) {
   h += `<div class="gbw"><div class="gb" title="solid = tapped · hatched = planned"><span class="f tl-${tl.cls}" style="width:${Math.min(100, st.tap / Math.max(1, st.target) * 100)}%"></span></div></div>`;
   h += `<span class="pl"><span class="tlt-${tl.cls}">●</span> ${esc(tl.word)}</span></div>`;
   if (!open) return h + '</div>';
-  const fx = W.fixedE[e.id] || 0, sk = (W.skipE || {})[e.id] || 0, goal = PE.goalShown(W, e), tp = tapped[e.id] || {};   // 04w (S28): same number as the header
+  const fx = PE.floorOf(W, e.id), sk = (W.skipE || {})[e.id] || 0, goal = PE.goalShown(W, e), tp = tapped[e.id] || {};   // 04w (S28): same number as the header
   h += '<div class="gbody">';
   const noDay = gNoDay(e), dv = gDay() && !noDay;   // F-095: Work with "No fixed hours" in the Per day view = shown per week, not typeable
   h += noDay ? `<div class="catedit"><span class="lbl0">Goal per week</span><span class="amt">${fmtD(goal)}</span><span class="small muted nodaywork">Set Work per week <button type="button" class="textlink" style="font-size:12px;padding:0" data-gview="week">Per week</button></span>`
     : `<div class="catedit"><span class="lbl0">Goal per ${gUnit(e)}</span><span class="stepper"><button type="button" data-ggoal="${e.id}" data-n="-1" aria-label="${dv ? '5' : '30'} min less">−</button>${lenField(gShow(goal, e), `data-ggoalf="${e.id}" data-cur="${gShow(goal, e)}"`, 'Goal per ' + gUnit(e))}<button type="button" data-ggoal="${e.id}" data-n="1" aria-label="${dv ? '5' : '30'} min more">+</button></span>`;
   // C7: ⋯ menu at the top: move the category to another section (it cannot be taken out)
   h += `<details class="mini"><summary aria-label="more">⋯</summary><div class="pop"><div class="lbl">Move to</div><div class="seg">${SECS.map(([kd, lb]) => `<button type="button" data-gmoveto="${e.id}" data-v="${kd}" aria-pressed="${e.kind === kd}">${lb}</button>`).join('')}</div><div class="info">A category cannot be taken out: move it to another section.</div></div></details></div>`;
-  if (fx || sk) h += `<div class="fxnote">${fx ? `🔒 ${N(fx)} locked parts / 📌 calendar dates this week: the goal can't go lower.` : ''}${sk ? ` ${N(sk)} left out this week (Days) · the week's goal is that much lower.` : ''}</div>`;
+  if (fx || sk) h += `<div class="fxnote">${fx ? `🔒 ${N(fx)} ${e.cat === 'a09' && fx === W.workLock ? 'locked work time (Settings → Plans)' : 'locked parts / 📌 calendar dates'} this week: the goal can't go lower.` : ''}${sk ? ` ${N(sk)} left out this week (Days) · the week's goal is that much lower.` : ''}</div>`;
+  if (e.cat === 'a09') { const ab = PL.workAboveMsg(goal, SET, W.workDays, N); if (ab) h += `<div class="small muted workabove">${esc(ab)}</div>`; }   // v0.11.008 F-095 (v0.11-61): more work is allowed; a quiet line, no warning
   // v0.11.007 F-085: the category goal IS the total; activity times only divide it (the "More time comes from" switch no longer applies here)
   h += `<div class="small muted gshare">Activity times share the goal: more time for one activity uses the free part of the goal first, then the goal goes up. Less leaves the time in the goal, shared.</div>`;
   (e.acts || []).forEach((a, i) => {
@@ -1945,12 +1947,12 @@ function gLenFocusOut(ev) {   // Goals: typed goal per week (two boxes, applied 
 // Calendar dates (📌) are written right away by the shared add row (rule 11); "Sync" also sends them to Google. Undo = the bar (04t).
 let cPaint = null, cPaintOn = false;   // day type being painted · finger / mouse down
 let cPanel = null;      // open date { d, type? = picked, not applied yet }
-const shownType = d => PL.explicitType(recOf(d), TPLS);
-function setBase(r, id) { const n = PL.retypeDay(r, id); Object.keys(r).forEach(k => { if (!(k in n)) delete r[k]; }); Object.assign(r, n); }
-function cSetType(d, id) {
+const shownType = d => PL.explicitType(recOf(d), TPLS, WD());
+function setBase(r, id, auto) { const n = PL.retypeDay(r, id, auto); Object.keys(r).forEach(k => { if (!(k in n)) delete r[k]; }); Object.assign(r, n); }
+function cSetType(d, id, auto) {   // v0.11.008 F-095: auto = "Default days" (the date keeps following the Settings workdays); else picked by hand
   if (!TPLS[id]) return false;
   const r = editRec(d), was = shownType(d);
-  setBase(r, id); r._cal = true;   // F-066: the old type's wake-up / bedtime / moved / left-out parts go with it
+  setBase(r, id, auto); r._cal = true;   // F-066: the old type's wake-up / bedtime / moved / left-out parts go with it
   return was !== id;
 }
 // F-022: colour always; plus the type's emoji, else its short name (max 4 characters), else nothing
@@ -2035,7 +2037,7 @@ function calClick(ev) {
   if ((e = q('[data-cdefault]'))) {
     const list = PL.defaultDays(PL.monthOf(selDay), recOf, TPLS, WD());
     if (!list.length) { toast('Every day of this month already has a day type.'); return true; }
-    list.forEach(([d, id]) => cSetType(d, id)); render();
+    list.forEach(([d, id]) => cSetType(d, id, true)); render();
     toast(`${list.length} days filled in: your workdays (Settings) Workday, the other days Weekend.`); return true;
   }
   if ((e = q('[data-cpaint]'))) { cPaint = e.dataset.cpaint; cPanel = null; insK = null; addF = null; render(); return true; }

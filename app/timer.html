@@ -118,7 +118,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .times input { width: 5em; text-align: center; font: inherit; color: var(--ink); background: var(--surface); padding: 3px 6px; border: 1px solid var(--line); border-radius: 8px; }
 
 /* 04k: missed-tap choices, buttons, unplanned time */
-.bigbtn.changebtn { background: #E8B020; box-shadow: 0 3px 0 #A97C0C; color: #2B2100; }   /* Samuel 2026-12-02: traffic light · Pick green, Change yellow, Undo red */
+.bigbtn.changebtn { background: #E8B020; box-shadow: 0 3px 0 #A97C0C; color: #2B2100; }   /* Decided 2026-12-02: traffic light · Pick green, Change yellow, Undo red */
 .bigbtn small { display: block; font-size: 11.5px; font-weight: 600; opacity: .9; margin-top: 1px; }
 /* 04x (02t rules 6–9): the Chains section below the tiles + activities */
 .chsec { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
@@ -403,7 +403,7 @@ function playArt(root) {
   (ELS[tid] || []).forEach(el => root.querySelectorAll(`[data-el="${tid}-${el.e}"]`).forEach(n => n.animate(el.track, { duration: D, easing: 'linear' })));
 }
 
-// Felt Stuck "?" and Sleep tiles (Button Tiles CO-22d, 2026-11-13; approved by Samuel 2026-11-13).
+// Felt Stuck "?" and Sleep tiles (Button Tiles CO-22d, 2026-11-13; approved 2026-11-13).
 // Taken from felt_stuck_sleep_tap_prototype.html: every layer is a full 512 px PNG; place = move + scale, pv = pivot.
 const FELT_LAYERS = {
   stuck: { clip: 'inset(12.3% 11.5% 12.9% 11.7% round 7%)', els: [
@@ -626,7 +626,7 @@ function lapseConfirm(te) {
 const pendBarMs = p => p.undone || p.next ? (FAST ? barMs('propose') : forgetMin() * 60000) : barMs(p.auto ? 'first' : 'propose');   // 04n: the plan's own next tile waits 10 min (forget_min)
 function expirePending(te) {
   const F = S.flow, p = F.pending;
-  if (p.auto && !p.touched && p.key !== 'sleep') {                  // 04x (Samuel 2026-12-07): Sleep never starts by itself
+  if (p.auto && !p.touched && p.key !== 'sleep') {                  // 04x (decided 2026-12-07): Sleep never starts by itself
     startTile(p.key, p.sub, p.from, { idx: p.idx, src: 'auto' });
     rewardMsg = TITLE[p.key] + ' started on its own, counted from ' + clockTime(Math.max(p.from, S.entries[S.entries.length - 1].start)) + '.';
     return;
@@ -835,7 +835,7 @@ function manualTap(t, fn) {
   keepUndo(rec);
 }
 // 04v (02s answer 3): Change is always shown and usable (no 4 h limit): while a tile runs, while a grey tile waits
-// (it then fixes the last two tiles up to where they ended) and on the ? screen. Autopilot too (Samuel 2026-12-06).
+// (it then fixes the last two tiles up to where they ended) and on the ? screen. Autopilot too (decided 2026-12-06).
 const CHANGE_MODES = { run: 1, confirm: 1, actpend: 1, pending: 1, missed: 1 };
 function changeShown(t) {
   return !!CHANGE_MODES[mode()] && !!M.changeRows(S.entries, t);
@@ -999,7 +999,7 @@ function goBed(at, shown, sleepAt) {
   F.bedDay = ldKey(shown);
   rewardMsg = '';
 }
-// 04x (Samuel 2026-12-07, 02t rule 12): Sleep never starts by itself. The bar runs out → the card goes, nothing starts; the
+// 04x (decided 2026-12-07, 02t rule 12): Sleep never starts by itself. The bar runs out → the card goes, nothing starts; the
 // running tile keeps running (later the missed-tap rules), and an untapped night gets the morning question (startMorning).
 function expireBed() { S.flow.bed = null; rewardMsg = ''; }
 // Morning: runs once per app day, at the first open after 04:00.
@@ -1212,7 +1212,7 @@ function renderHero() {
   lastHeroKey = key; playNext = false;
   if (rewardMsg) { const rw = $('reward'); rw.textContent = rewardMsg; rw.classList.add('pop'); rewardMsg = ''; }
   if (m === 'confirm') $('cap').textContent = 'Counting since ' + when(tapStart(r)) + ' · bar empty = unplanned time';
-  if (m === 'actpend') $('cap').textContent = 'Counting since ' + when(F.actPend.at) + ' · bar empty = unplanned time';   // Samuel 2026-12-06: as in 02s state 7
+  if (m === 'actpend') $('cap').textContent = 'Counting since ' + when(F.actPend.at) + ' · bar empty = unplanned time';   // Decided 2026-12-06: as in 02s state 7
   drawBar();
   live();
 }
@@ -1416,7 +1416,7 @@ function drawDetail() {
        <div class="chips" style="margin-bottom:8px">${chip("Adjust tomorrow's plan", 'data-tomorrow="1"')}${chip('Leave it', 'data-tauto="1"')}</div>`) : '';
   const chg = chgHtml();
   if (r.tile === 'sleep') { d.innerHTML = chg + `<div class="lbl">Got up? Tap "Pick" and choose what you do now.</div>`; return; }
-  const auto = M.isAutopilot(r) ? `<div class="box small">Autopilot chose "As planned" for you.</div>` : '';   // Samuel 2026-12-06: fixed with the normal Change button
+  const auto = M.isAutopilot(r) ? `<div class="box small">Autopilot chose "As planned" for you.</div>` : '';   // Decided 2026-12-06: fixed with the normal Change button
   d.innerHTML = chg + up + `<div class="lbl">Detail? Optional. Switch between these as often as you like.</div>` + detailChips(r.tile, r.detail, 'data-detail', true, F.actPend ? F.actPend.detail : null) +
     `<div class="segs" id="segs"></div>` + auto + chainsHtml(r.tile);
   live();
@@ -1504,7 +1504,7 @@ function renderPicker() {
   const open = pickOpen(t), und = undoShown(t);
   const cur = F.bed ? F.bed.alt : F.pending ? F.pending.key : r && (m === 'run' || m === 'confirm' || m === 'actpend') ? r.tile : null;
   const tileBtn = tid => `<button class="tile${cur === tid ? ' on' : ''}" type="button" data-pick="${tid}">${art(tid)}<span class="title">${TITLE[tid]}</span></button>`;
-  // Samuel 2026-12-02: button text only, no small explanation lines. 04w (S17): Pick looks pressed while open (no "Hide").
+  // Decided 2026-12-02: button text only, no small explanation lines. 04w (S17): Pick looks pressed while open (no "Hide").
   // 04x (02t rules 2, 10b): open Change = a green Accept (the slider has no Save); Change is greyed out while Undo shows;
   // Undo takes Pick's place for the Undo time, a thin line inside runs down.
   const chgOn = !!(ed && ed.mode === 'change');
