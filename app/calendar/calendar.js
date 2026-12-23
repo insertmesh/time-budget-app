@@ -13,15 +13,16 @@
                                 Resolves { added, changed, removed, skipped, from, to }.
      TBCal.auto()             → the Daily / 1st-of-month import, when due. Never opens a window: without a valid token it
                                 waits for the next tap in the app (message { tbUserTap }) and tries quietly then.
-     TBCal.pushDone(days)     → "Accept changes" in Plans with twoway on: days = [{ date, items }] (items from TBCalLogic.planItems).
-                                Replaces what an earlier Accept sent for those dates (04t: no separate calendar undo any more;
-                                an Undo after Accept + Accept again sends the day again).
+     TBCal.pushDone(days)     → "Done" in Plans with twoway on (v0.11.012 F-103): days = [{ date, items }] (items from TBCalLogic.planItems).
+                                Replaces what an earlier Done sent for those dates (04t: no separate calendar undo any more;
+                                an Undo sends the day again).
      TBCal.status()           → { mode, twoway, lastRun, lastError, pending, connected }
      TBCal.connect(write)     → ask Google for the calendar permission now (from a tap).
      TBCal.addDates(recs)     → 04q4: app-made calendar_date records ("Sync" in Plans' add row) → events in "Time Budget plans";
                                 writes gid (event id) on each record. TBCal.removeDates(gids) takes them out again (Undo / delete).
 
    Data (synced through TBData records, additive): calendar_date (imported dates, source 'google', id 'gc_<event id>'),
+   allday_event (v0.11.013 F-109: all-day events, one per event and day, id 'ga_<event id>_<date>'; never a time block, never sent back),
    cal_push (id = date: { items, ids } = what this app put in its calendar for that day),
    cal_state (id 'main': { pushCal } = id of the "Time Budget plans" calendar).
    Device only: localStorage 'sam10.timeBudget.local.calendar' = { token, tokenExp, scope, lastRun, lastError, pending }. */
@@ -98,11 +99,20 @@
     async function runImport(win, how) {
       const tok = await token(false, how);
       const events = await listEvents(tok, win);
-      const plan = L.importPlan(data.list('calendar_date'), events, win, { daystart: daystart() });
+      const oldDays = data.list('allday_event');
+      const plan = L.importPlan(data.list('calendar_date'), events, win, { daystart: daystart(), allDay: oldDays });
       let added = 0, changed = 0;
       plan.put.forEach(r => { if (data.get('calendar_date', r.id)) changed++; else added++; data.put('calendar_date', r); });
       plan.remove.forEach(id => data.remove('calendar_date', id));
-      return { added, changed, removed: plan.remove.length, skipped: plan.skipped, from: win.from, to: win.to };
+      // v0.11.013 F-109: all-day events, counted once per event (not once per day)
+      const gone = new Set(plan.allDay.remove), had = new Set(oldDays.map(r => r.sourceId));
+      const has = new Set(oldDays.filter(r => !gone.has(r.id)).concat(plan.allDay.put).map(r => r.sourceId));
+      plan.allDay.put.forEach(r => data.put('allday_event', r));
+      gone.forEach(id => data.remove('allday_event', id));
+      const touched = new Set(plan.allDay.put.concat(oldDays.filter(r => gone.has(r.id))).map(r => r.sourceId));
+      let removed = plan.remove.length;
+      touched.forEach(id => { if (!had.has(id)) added++; else if (!has.has(id)) removed++; else changed++; });
+      return { added, changed, removed, skipped: plan.skipped, from: win.from, to: win.to };
     }
 
     async function guarded(fn) {

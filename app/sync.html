@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sync · Time Budget</title>
-<!-- Real screen (step 04f_sync): More → Sync. Talks to the sync engine in the app frame (parent.TBSync, app/sync/engine.js).
-     Lives here until the real Settings page is built; then it moves into Settings → "Data & calendar". -->
+<!-- Real screen (step 04f_sync): Settings → Data & calendar → Open Sync. Talks to the sync engine in the app frame (parent.TBSync, app/sync/engine.js).
+-->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap" media="print" onload="this.media='all'"><!-- fonts never block the screen (offline) -->
 <style>
 :root { --bg: #F4F6F3; --surface: #FFFFFF; --ink: #1D2927; --muted: #5E6D68; --line: #DCE3DF; --accent: #3D6B5E; --accent-soft: #DDEAE4; --warn: #9A5B12; --bad: #B0412A; color-scheme: light; }
@@ -38,6 +38,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 <body>
 <h1>Sync</h1>
 <p class="small">Keeps your taps the same on your phone, PC and the web app. Your data goes into a <b>hidden app folder in your own Google Drive</b>. Only this app can open that folder; it cannot see your other Drive files, and nobody else (also not the app maker) gets a copy.</p>
+<p class="small">Public holidays (Settings, off by default): when you choose a country there, only the country, region, language and dates are sent to the free service OpenHolidays (openholidaysapi.org).</p>
 
 <div class="card">
   <div class="status"><span class="dot" id="dot"></span><span id="title">…</span></div>

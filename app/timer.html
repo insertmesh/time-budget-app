@@ -10,8 +10,8 @@
   other tabs = the approved mockups). This file still works on its own too (double-click), without the bar.
   Open: double-click index.html (or this file). Chrome or Edge. Images: .\assets\ (keep the folder next to this file).
   Data: saved in this browser (localStorage key "sam10.timeBudget.v1", data model v2 inside; v1 data is migrated on load).
-  Backup: Settings → "Export data". Previous version: index_v1_backup.html.
-  Test only: add ?fast to the address (all bars 10 s) and/or ?shift=MINUTES (pretend the clock is later). Both use the real data.
+  Backup: Settings › Data & calendar › Backup. Previous version: index_v1_backup.html.
+  Test only: add ?fast to the address (all waits 10 s) and/or ?shift=MINUTES (pretend the clock is later). Both use the real data.
   2026-11-26 (step 04j_missed_tap): a tile running past its planned length → (A) switches to the next plan tile on its own,
   (B) "correct" fixes recent taps (tile, start, reset the last tap), (C) Revert to planned time · Split · Continue.
   Setting "When I forget to tap" (keys forget + forget_min, TBData settings from data/store.js), set on the Settings page.
@@ -26,13 +26,15 @@
   2026-12-06 (step 04v_tap_change_build, design 02s): no Undo button on the tap screen (the Sleep screen keeps its Undo until
   the global Undo, 02r A8). Change is always shown and usable (no 4 h limit; also while a grey tile waits and on the ? screen).
   Another activity picked inside the running tile waits grey until the tile is tapped (flow.actPend), then counts from the pick;
-  its bar runs out = unplanned time from the pick. The Change slider also corrects the activity (screens/slider.js).
+  when its wait runs out = unplanned time from the pick. The Change slider also corrects the activity (screens/slider.js).
   2026-12-07 (step 04x_tap_chains_undo_build, design 02t): Undo is back on the tap screen, in Pick's place (red) for the
   Settings "Minimum time per tap" after a confirmed tap, a chain step that started by itself, a confirmed activity, an accepted
   Change and ✕ on a running chain; Change is greyed out meanwhile; open Change = a green Accept (the slider has no Save).
   A picked tile waits grey (counting from the pick), the tiles stay open until the grey tile is tapped. Chains: a closed
   "Chains" section below the tiles + activities, only chains whose first step is the selected tile; a chain waits grey on its
   first tile, then runs by itself (flow.run), ✕ cancels. Sleep never starts by itself (bedtime card, chain, autopilot, morning).
+  v0.11.013 F-110: no Undo on the tap screen and no countdown bars (replaces the Undo and bar notes above). Every wait before a
+  default happens is 10 minutes (the plan's next tile: "When I forget to tap"). The Sleep screen keeps one Undo until wake-up.
 -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
 <style>
@@ -72,7 +74,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 16px 16px 22px; transition: background-color 1.2s ease; overflow: hidden; }
 
 /* hero: fixed size so nothing moves */
-.hero { height: 358px; display: flex; flex-direction: column; align-items: center; }
+.hero { height: 350px; display: flex; flex-direction: column; align-items: center; }
+.hero.nocap { height: 330px; }
+/* v0.11.013 F-108: Check-in? / Check-out? beside the big tile (empty space there; nothing moves) */
+.checkbtn { position: absolute; top: 78px; right: 4px; z-index: 3; width: 52px; padding: 5px 0; border: 1px solid var(--accent); border-radius: 12px; background: var(--surface); color: var(--accent); font-size: 12px; font-weight: 800; line-height: 1.2; text-align: center; }
 .hero .label { min-height: 22px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; text-align: center; line-height: 1.3; }
 .hero .stage { position: relative; width: 210px; height: 210px; transition: filter .3s ease; }
 .hero .stage > .art { width: 210px; height: 210px; position: absolute; inset: 0; }
@@ -84,14 +89,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hero.grey .label { color: var(--accent); }
 .hero.stuck .label { color: var(--warn); }
 .hero.bed .label { color: var(--night); }
-.pend { height: 28px; width: 290px; max-width: 100%; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
-.pend .track { height: 5px; border-radius: 999px; background: var(--line); overflow: hidden; }
-.pend .fill { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); }
+.pend { height: 20px; width: 290px; max-width: 100%; display: flex; flex-direction: column; justify-content: center; }
 .pend .cap { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pend .cap .textlink { font-size: 12px; padding: 0 2px; }
 .pend .cap .textlink.need { color: var(--warn); font-weight: 700; }   /* 04q5: an overdue Need */
 .pend .cap .textlink { position: relative; z-index: 2; }               /* 04q5: above the hero tile, so the line takes the tap */
-@keyframes pendfill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .cap.late, .late-txt { color: var(--late); font-weight: 700; }
 .reward { min-height: 20px; font-size: 14px; color: var(--accent); text-align: center; line-height: 1.3; }
 .reward.pop { animation: rpop .35s ease-out; }
@@ -118,7 +120,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .times input { width: 5em; text-align: center; font: inherit; color: var(--ink); background: var(--surface); padding: 3px 6px; border: 1px solid var(--line); border-radius: 8px; }
 
 /* 04k: missed-tap choices, buttons, unplanned time */
-.bigbtn.changebtn { background: #E8B020; box-shadow: 0 3px 0 #A97C0C; color: #2B2100; }   /* Decided 2026-12-02: traffic light · Pick green, Change yellow, Undo red */
+.bigbtn.changebtn { background: #E8B020; box-shadow: 0 3px 0 #A97C0C; color: #2B2100; }   /* Decided 2026-12-02: traffic light · Pick green, Change yellow, Undo (Sleep screen) red */
 .bigbtn small { display: block; font-size: 11.5px; font-weight: 600; opacity: .9; margin-top: 1px; }
 /* 04x (02t rules 6–9): the Chains section below the tiles + activities */
 .chsec { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
@@ -138,11 +140,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .steps .st.done { opacity: .45; text-decoration: line-through; }
 .chrow .stat { font-size: 12px; color: #2F7A4F; font-weight: 700; margin-top: 2px; }
 .xbtn { flex: none; border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 6px 10px; font-weight: 800; font-size: 13px; }
-/* 04x (02t rule 2): Undo in Pick's place (02n red), a thin line inside runs down; Change greyed out while it shows */
-.bigbtn.undobtn { position: relative; overflow: hidden; background: #B3382C; box-shadow: 0 3px 0 #7E2219; }
-.bigbtn.undobtn i { position: absolute; left: 0; bottom: 0; width: 100%; height: 5px; background: rgba(255,255,255,.55); transform-origin: left; }
-@keyframes undoline { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-.bigbtn.changebtn:disabled { background: #C9CFCC; box-shadow: 0 3px 0 #9AA29E; color: #6A7470; cursor: default; }
+/* v0.11.013 F-110: the one Undo, on the Sleep screen (02n red) */
+.bigbtn.undobtn { background: #B3382C; box-shadow: 0 3px 0 #7E2219; }
+.undorow { margin-top: 12px; }
 .chgbox { text-align: left; margin: 0 0 10px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 .pair.one { grid-template-columns: 1fr; }
@@ -175,8 +175,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .place { transform-origin: 0 0; }
 .layer img { display: block; pointer-events: none; user-select: none; }
 .patchclip { clip-path: inset(12.3% 11.5% 12.9% 11.7% round 7%); }
-.grid8 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 2px; margin-top: 10px; }
-.grid8 .art { width: 80px; height: 80px; }
+.grid8 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 2px; margin-top: 10px; }
+.grid8 .art { width: 100%; max-width: 80px; height: auto; aspect-ratio: 1; }
 /* Photoshop-style drop shadow (angle about 120°, distance 4 %, size 8 %, opacity 40 %) */
 .bgwrap { filter: drop-shadow(3px 7px 8px rgba(40, 25, 10, .42)); }
 .hero .bgwrap { filter: drop-shadow(5px 12px 13px rgba(40, 25, 10, .42)); }
@@ -208,7 +208,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .nighty .zz span { position: absolute; left: 50%; bottom: 0; font: 800 18px var(--font-ui); opacity: 0; animation: zfloat 2.4s ease-out infinite; }
 .nighty .zz span:nth-child(2) { animation-delay: .8s; font-size: 22px; } .nighty .zz span:nth-child(3) { animation-delay: 1.6s; font-size: 28px; }
 .nighty .nt { font: 800 28px/1.2 var(--font-ui); margin-top: 6px; }
-.nighty .nbottom { position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center; }   /* 04x (02t rule 10): red Undo at the bottom */
+.nighty .nbottom { position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center; }   /* the Sleep Undo at the bottom */
 .nighty .nbottom .bigbtn { width: 180px; flex: none; }
 .nighty .ns { font-size: 15px; max-width: 300px; margin-top: 8px; opacity: .9; }
 @keyframes moonbob { 0%,100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-8px) rotate(4deg); } }
@@ -231,7 +231,7 @@ summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: calc(100vw - 32px); z-index: 50; }
 .toast.bad { background: var(--warn); color: #fff; }
-@media (max-width: 440px) { .app { border-radius: 18px; padding: 12px 10px; } .grid8 .art { width: 70px; height: 70px; } }
+@media (max-width: 440px) { .app { border-radius: 18px; padding: 12px 10px; } .grid8 .art { max-width: 70px; } }
 /* inside the app frame (index.html, step 02k): no card frame, fills the screen */
 html.tb-embed body { padding: 0 0 24px; }
 html.tb-embed .app { max-width: none; border: 0; border-radius: 0; }
@@ -244,6 +244,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 <body>
   <div class="testbar" id="testbar" hidden></div>
   <main class="app" id="app">
+    <button type="button" class="checkbtn" id="check" hidden></button>
     <div class="hero" id="hero"></div>
     <div class="picker" id="picker"></div>
     <div class="detail" id="detail"></div>
@@ -254,6 +255,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 
 <script src="data/store.js"></script>
 <script src="data/defaults.js"></script>   <!-- 04h: starting data (categories, templates) -->   <!-- TBData (04f): settings records; the timer still works without it (defaults) -->
+<script src="data/holidays.js"></script>   <!-- v0.11.013 F-109 -->
 <script src="data/plan_engine.js"></script> <!-- 04q5: the new Plans engine (02q): today's blocks, timed chains, Needs rules -->
 <script src="screens/plans.logic.js"></script>
 <script src="data/time24.js"></script>
@@ -262,6 +264,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 <script src="screens/slider.js"></script>  <!-- 04k: "More detail" slider -->
 <script src="themes.data.js"></script>     <!-- 04l: chalk / riso tiles (generated by themes.build.js) -->
 <script src="themes.js"></script>          <!-- 04l: tile theme switch -->
+<script src="screens/checkin.logic.js"></script>   <!-- v0.11.013 F-108: when Check-in / Check-out is offered -->
 <script src="haptics.js"></script>
 <script src="data/selfcare.js"></script>   <!-- 04l/04q5: "Don't care" → short gaps = Chores · Body care -->         <!-- 04l: vibration (Android; skipped where unsupported) -->
 <script>
@@ -269,11 +272,8 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 'use strict';
 
 // ================= settings for now (the Settings page comes later) =================
-// Bar lengths in seconds. Each bar has a default that happens when it runs out ("time is always running").
-const BAR_PROPOSE_S = 120;  // "next" / "pick" proposal: runs out → Stuck "?" tile
-const BAR_PLAN_S    = 60;   // morning "Change the plan?": runs out → auto-adjust
-const BAR_FIRST_S   = 180;  // grey first tile of the day: runs out → it starts on its own (if untouched)
-const BAR_BED_S     = 300;  // "Time to sleep!": runs out → the card goes, nothing starts (04x: Sleep never starts by itself)
+// v0.11.013 F-110: every wait before a default happens is 10 minutes (counted in the background, no countdown on screen)
+const WAIT_S = 600;
 let WAKE = '07:00';         // planned start of the day (the Plans page comes later)
 let BEDTIME = '22:30';      // planned bedtime
 const NEXT_SLEEP_FROM = 90; // "next" may suggest Sleep only from this many minutes before BEDTIME (fix 2026-11-24); before that, a used-up plan starts again from the top
@@ -286,9 +286,8 @@ const QS = new URLSearchParams(location.search);
 const FAST = QS.has('fast');
 const SHIFT_MS = (parseFloat(QS.get('shift')) || 0) * 60000;
 const now = () => Date.now() + SHIFT_MS;
-const BAR = { propose: BAR_PROPOSE_S, plan: BAR_PLAN_S, first: BAR_FIRST_S, bed: BAR_BED_S };
-let MINTAP = 60;      // 04h: Settings "Minimum time per tap" (s): a user tap replaced within this time is dropped · 04x: also the Undo time (0 = no Undo)
-const barMs = k => (FAST ? 10 : BAR[k]) * 1000;
+let MINTAP = 60;      // 04h: Settings "Minimum time per tap" (s): a user tap replaced within this time is dropped (0 = off)
+const WAIT = (FAST ? 10 : WAIT_S) * 1000;
 
 // ================= tile art + tap animations (copied from mockup v8) =================
 const A = 'assets/';
@@ -481,7 +480,7 @@ const SL_TINT = Object.assign({}, TINT, { stuck: '#8C8580', un: 'repeating-linea
 
 // ================= data (saved in the browser) =================
 // Entry = { id, tile, detail (text or null), start (ms), end (ms or null while running), tap (id of the tile tap it belongs to), approved, src }
-//   tile: a01…a09, "sleep" or "stuck". src: "unplanned" (04k), "tap" (you tapped), "auto" (a bar ran out), "forgot" (Sorry, forgot), "sleepq" (morning answer).
+//   tile: a01…a09, "sleep" or "stuck". src: "unplanned" (04k), "tap" (you tapped), "auto" (a wait ran out), "forgot" (Sorry, forgot), "sleepq" (morning answer).
 //   04j (missed tap, all optional): src "plan" (Revert to planned time filled it in) · "split" (Split) · pmin (planned minutes of the tap,
 //   on its first entry) · autoFrom / autoIdx (switched on its own after overtime: id of the entry it replaced, plan step before) ·
 //   okOver ("Continue": no overtime help for this tap) · autoOk (auto switch confirmed) · edited (corrected by hand).
@@ -547,7 +546,7 @@ function save() {
   S.entries.forEach(e => { if (autoStamps[e.id] != null && e.u != null) e.u = Math.min(e.u, autoStamps[e.id]); });   // 04k: your later taps win a merge
   autoStamps = {};
   try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; snapshot(); }
-  catch (e) { storageOk = false; toast('Could not save in this browser. Use Settings → "Export data" to keep a copy.', true); }
+  catch (e) { storageOk = false; toast('Could not save in this browser. Use Settings › Data & calendar › Backup to keep a copy.', true); }
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const running = () => { const e = S.entries[S.entries.length - 1]; return e && e.end == null ? e : null; };
@@ -583,7 +582,7 @@ function startTile(tile, detail, t, o = {}) {
   rewardMsg = RW[tile] || 'Logged.';
 }
 // 04v: a waiting activity pick (actPend) is dropped too: by a tile tap, the plan moving on, a Change save
-function clearChange() { const F = S.flow; F.confirm = null; F.undo = null; F.quiet = null; F.stuck = null; F.actPend = null; ed = null; }
+function clearChange() { const F = S.flow; F.confirm = null; F.quiet = null; F.stuck = null; F.actPend = null; ed = null; }
 // "Next" / "Pick": only propose (grey tile). The current tile ends now; unplanned time keeps running until your tap.
 // o.user (04x, 02t rule 1): a tile you picked: it counts from the pick; another tile chosen while it waits keeps that start.
 function propose(key, sub, t, o = {}) {
@@ -594,27 +593,38 @@ function propose(key, sub, t, o = {}) {
   const prev = o.user && r && !M.isUnplanned(r) ? { id: r.id, approved: !!r.approved, confirm: wasGrey ? Object.assign({}, F.confirm) : null }
     : o.user && was && was.user && was.prev ? was.prev : null;
   clearChange();
+  // v0.11.013 F-110: a tile tapped less than "Minimum time per tap" before this pick is a mis-tap: the picked tile takes over
+  // its start when it is tapped (confirmPending) or its wait runs out (expirePending); until then nothing is dropped.
+  const miss = o.user && r && MINTAP > 0 && r.src === 'tap' && r.tile !== 'sleep' && (keepFrom != null ? keepFrom : t) - r.start < MINTAP * 1000
+    && S.entries.filter(e => e.tap === r.tap).length === 1 ? r.id : !r && o.user && was && was.miss || null;
   if (r && !M.isUnplanned(r)) { if (wasGrey || M.isAutopilot(r)) r.approved = true; endRunning(keepFrom != null ? keepFrom : t); }
   F.review = null; F.bed = null; F.morning = null;
   F.pending = { key, sub: sub || null, at: t, from: keepFrom != null ? keepFrom : was && !was.auto && !running() ? was.from : t, auto: false, touched: false, idx: planIdxFor(key), slot: o.slot != null ? o.slot : null, chain: o.chain || null };
   if (o.user) F.pending.user = true;
+  if (miss) F.pending.miss = miss;
   if (prev) F.pending.prev = prev;
   if (was && was.planEnd != null && !running()) F.pending.planEnd = was.planEnd;   // 04n rule 11: another tile picked while the plan's tile waits also counts from the planned end
   rewardMsg = '';
 }
 // where a waiting grey tile counts from: the planned end (04n rule 11), the pick (04x, 02t rule 1), else the tap itself (null)
-const countFromOf = p => p.planEnd != null ? p.planEnd : p.user ? p.from : null;
+// v0.11.013 F-110: the mis-tap this pick replaces
+const missOf = p => p.miss && S.entries.find(e => e.id === p.miss && e.end != null) || null;
+const countFromOf = p => { const m = missOf(p); return m ? m.start : p.planEnd != null ? p.planEnd : p.user ? p.from : null; };
 const countFrom = (p, t) => { const c = countFromOf(p); return c == null ? t : Math.min(c, t); };
 function confirmPending(t) {
   const F = S.flow, p = F.pending, r = running();
   if (p.chain) F.follow = p.chain;
   if (p.keep && r && r.tile === p.key && (r.detail || null) === (p.sub || null)) {   // 04x: the same tile + activity runs: it just goes on
     F.pending = null; F.review = null; clearChange(); rewardMsg = RW[p.key] || 'Logged.';
-  } else startTile(p.key, p.sub, countFrom(p, t), { idx: p.idx, approved: p.key === 'stuck' && !!p.sub });
+  } else {
+    const from = countFrom(p, t), m = missOf(p);
+    if (m) dropIds([m.id]);
+    startTile(p.key, p.sub, from, { idx: p.idx, approved: p.key === 'stuck' && !!p.sub });
+  }
   if (p.startChain) startUserChain(p.startChain, t);                                 // 04x (02t rule 8): step 1 counts from this tap
   if (p.auto) rewardMsg = 'Day started. Good morning!';
 }
-// the bar under a grey "confirm" tile ran out (it was counting already) → that time is unplanned again
+// the wait of a grey "confirm" tile ran out (it was counting already) → that time is unplanned again
 function lapseConfirm(te) {
   const r = running(), stamps = {};
   M.lapseConfirm(S, r.id, te, stamps);
@@ -622,8 +632,9 @@ function lapseConfirm(te) {
   Object.assign(autoStamps, stamps);
   clearChange(); rewardMsg = 'Not confirmed, so it is unplanned time again.';
 }
-// the bar under a grey tile ran out → unplanned time (the morning's first tile starts on its own instead)
-const pendBarMs = p => p.undone || p.next ? (FAST ? barMs('propose') : forgetMin() * 60000) : barMs(p.auto ? 'first' : 'propose');   // 04n: the plan's own next tile waits 10 min (forget_min)
+// the wait of a grey tile ran out → unplanned time (the morning's first tile starts on its own instead)
+// 04n: the plan's own next tile waits forget_min ("When I forget to tap")
+const pendWaitMs = p => p.next && !FAST ? forgetMin() * 60000 : WAIT;
 function expirePending(te) {
   const F = S.flow, p = F.pending;
   if (p.auto && !p.touched && p.key !== 'sleep') {                  // 04x (decided 2026-12-07): Sleep never starts by itself
@@ -639,14 +650,15 @@ function expirePending(te) {
     Object.assign(autoStamps, stamps);
     clearChange();
   } else if (!r) {
+    const miss = missOf(p); if (miss) dropIds([miss.id]);   // v0.11.013: the replaced mis-tap goes too, unplanned time takes over its start
     const prev = S.entries[S.entries.length - 1] || null, stamps = {};
-    M.makeUnplanned(S, prev, Math.max(p.auto ? te : p.from, lastEnd()), te, stamps);
+    M.makeUnplanned(S, prev, Math.max(p.auto ? te : miss ? miss.start : p.from, lastEnd()), te, stamps);
     Object.assign(autoStamps, stamps);
     clearChange();
   }                                  // after "None of ya business" the unplanned time just keeps running
   rewardMsg = '';
 }
-// 04v (02s item 2): the bar under a waiting activity pick ran out → unplanned time from the pick (the old activity ends there)
+// 04v (02s item 2): the wait of an activity pick ran out → unplanned time from the pick (the old activity ends there)
 function lapseActPend(te) {
   const a = S.flow.actPend, r = running(), stamps = {};
   M.makeUnplanned(S, r, Math.max(a.at, r.start), te, stamps);
@@ -693,7 +705,7 @@ function missedCheck(t) {
   return true;
 }
 
-// 04n rule 2: a planned tile reached its planned end → the next planned tile waits by itself (grey, with its bar);
+// 04n rule 2: a planned tile reached its planned end → the next planned tile waits by itself (grey);
 // nothing planned there → the grey "?" "Nothing planned". With Autopilot on, the autopilot does this instead (missedCheck).
 function planMovesOn(t) {
   const F = S.flow, r = running();
@@ -748,7 +760,7 @@ function upNext(t, curK, r) {
 
 // 04q5 (02q rule 13): a planned timed chain (picked on Days) switches its steps by itself after each step's length,
 // so every step is logged with its own length (∥ same-time steps too: the engine lays them out back to back inside the window).
-// Only when the running tile is that chain step (started at most 15 min before the step, not answered "Still"). Undo = the step before keeps running.
+// Only when the running tile is that chain step (started at most 15 min before the step, not answered "Still").
 const CHAIN_NEAR_MS = 15 * 60000;
 function chainSlotOf(r) {
   if (!r || r.end != null || M.isUnplanned(r) || r.tile === 'sleep' || r.tile === 'stuck') return null;
@@ -764,15 +776,13 @@ function chainMovesOn(t) {
   if (!nx || t < nx.from) return false;
   if (!mayAuto(nx.from)) { held = true; return false; }
   if (nx.k === 'sleep') { propose('sleep', null, nx.from); return true; }   // 04x: Sleep never starts by itself, it waits grey
-  const rec = remember(nx.from, 'chain', { until: nx.from + undoMs() });
   autoStamps[r.id] = nx.from;
   startTile(nx.k, nx.d, nx.from, { src: 'chain', approved: true, extra: { chain: nx.chain, step: nx.step } });
-  keepUndo(rec);
   rewardMsg = nx.name + ': step ' + (nx.step + 1) + ' of ' + nx.of + ', ' + label(nx.k, nx.d) + (nx.par ? ' (∥ same time)' : '') + ', started by itself.';
   return true;
 }
 // 04x (02t rules 8–9): a chain started on the tap screen (flow.run = { id, i, at, tap }) runs by itself: each step for its
-// length (step 1 from the confirming tap), then the next step starts (Undo = the step before keeps running, chain stops).
+// length (step 1 from the confirming tap), then the next step starts.
 // A Sleep step only waits grey. Another tile tapped = the chain is over.
 function chainSteps(id) {
   const c = chainList().find(x => x.id === id), E = window.TBPlanEngine; if (!c) return null;
@@ -793,10 +803,8 @@ function userChainMovesOn(t) {
   if (!mayAuto(end)) { held = true; return false; }
   autoStamps[running().id] = end;
   if (nx.k === 'sleep') { F.run = null; propose('sleep', null, end); return true; }
-  const rec = remember(end, 'chain', { until: end + undoMs() });
   startTile(nx.k, nx.d, end, { src: 'chain', approved: true, pmin: Math.max(1, Math.round(nx.dur)), extra: { uchain: u.id, step: u.i + 1 } });
   F.run = { id: u.id, i: u.i + 1, at: end, tap: running().tap };
-  keepUndo(rec);
   rewardMsg = cs.c.name + ': step ' + (u.i + 2) + ' of ' + cs.steps.length + ', ' + label(nx.k, nx.d) + ', started by itself.';
   return true;
 }
@@ -805,76 +813,58 @@ function userChainMovesOn(t) {
 function dropIds(ids) { M.markDeleted(S, ids, Date.now()); }
 const op = () => ({ now: now(), newId: uid });
 
-// ---- undo (04x, design 02t rules 2–5): after a confirmed tap, a chain step that started by itself, a confirmed activity, an
-//      accepted Change ("As planned" too) and ✕ on a running chain, Undo takes Pick's place (red) for the Undo time = Settings
-//      "Minimum time per tap" (Off = no Undo). The Sleep screen shows the same Undo at its bottom. kinds: tap · confirm · act ·
-//      change · chain (a step that started by itself) · chainstop (✕ on a running chain). Any later tap clears it (clearChange). ----
-// round 2 (F-053): Undo shows 10 s at most, a shorter Settings "Minimum time per tap" = shorter, 0 = no Undo
-const undoMs = () => Math.min(MINTAP * 1000, 10000);
-function remember(from, kind, extra) { return Object.assign({ kind, snap: M.snapshot(S, from), plan: S.plan.idx }, extra || {}); }
-function keepUndo(rec) {
-  if (!(MINTAP > 0)) { S.flow.undo = null; return; }
-  M.sealSnapshot(S, rec.snap); if (rec.until == null) rec.until = now() + undoMs(); S.flow.undo = rec;
-}
-function undoShown(t) {
-  const F = S.flow, u = F.undo; if (!u || !(MINTAP > 0) || !(t < u.until)) return false;
-  if (u.kind === 'chainstop') return !!(F.pending && F.pending.keep);   // its tile waits grey meanwhile
-  if (F.pending || F.bed || F.morning) return false;
-  const r = running();
-  if (u.kind === 'tap' || u.kind === 'confirm') return !!r && r.tap === u.tap;
-  return !!r;
-}
-// A tap on a grey tile / the ? tile: do it, and remember how to take it back.
+// ---- v0.11.013 F-110: one Undo, on the Sleep screen, from the Sleep tap until that night's wake-up: as if Sleep had never been
+//      tapped. Stored as S.sleepUndo (not in flow, so a merge with another device cannot replace it with an older flow):
+//      { tap, until, idx, prev (entry that ran before, or null), approved, grey, pending, up, follow, run, tired, woke, bedDay } ----
+// A tap on a grey tile / the moon: do it; if it started Sleep, remember how to take it back.
 function manualTap(t, fn) {
-  const F = S.flow, p = F.pending, key = p ? p.key : null, sub = p ? p.sub : null;
-  const rec = remember(t, 'tap', { key, sub, planEnd: p && p.planEnd != null ? p.planEnd : null, start: p ? countFrom(p, t) : t, startChain: p && p.startChain || null });
+  const F = S.flow, p = F.pending, had = new Set(S.entries.map(e => e.id));
+  const copy = x => x == null ? null : JSON.parse(JSON.stringify(x));
+  // what ran before: the running tile, else the tile a waiting grey tile ended (Pick / plan moved on)
+  const before = running() || (p && S.entries.find(e => p.prev ? e.id === p.prev.id : e.end === p.from)) || null;
+  const picked = before && p && p.prev && p.prev.id === before.id ? p.prev : null;
+  const grey = !!(picked ? picked.confirm : before && F.confirm && F.confirm.id === before.id);
+  const approved = !!(picked ? picked.approved : before && before.approved), prev = copy(before), idx = S.plan.idx;
+  const was = copy({ pending: p, up: F.up, follow: F.follow || null, run: F.run || null, tired: F.tired, woke: F.woke, bedDay: F.bedDay });
   fn();
   const r = running();
-  if (!r) return;
-  rec.tap = r.tap; rec.until = t + undoMs(); rec.key = rec.key || r.tile;
-  keepUndo(rec);
+  if (!r || r.tile !== 'sleep' || had.has(r.id)) return;
+  const x = noPlanSleep(tapStart(r));
+  S.sleepUndo = Object.assign(was, { tap: r.tap, until: x ? x.exp : M.dueAt(S.entries, r, ENV), idx, prev: prev && prev.tile !== 'sleep' ? prev : null, approved, grey });
 }
+const sleepUndoShown = t => { const u = S.sleepUndo, r = running(); return !!(u && r && r.tile === 'sleep' && r.tap === u.tap && t < u.until && !S.flow.pending); };
+function undoSleep(t) {
+  if (!sleepUndoShown(t)) return;
+  const F = S.flow, u = S.sleepUndo;
+  S.sleepUndo = null;
+  dropIds(S.entries.filter(e => e.tap === u.tap).map(e => e.id));
+  clearChange(); F.pending = null; F.review = null; F.morning = null; F.bed = null;
+  ['up', 'follow', 'run', 'tired', 'woke', 'bedDay'].forEach(k => { F[k] = u[k]; });
+  S.plan.idx = u.idx;
+  rewardMsg = 'Sleep undone.';
+  if (!u.prev) { F.pending = u.pending; return; }      // nothing ran before: the screen it would show without that tap
+  let e = S.entries[S.entries.length - 1];
+  if (!e || e.start < u.prev.start) {                  // it was dropped as a mis-tap: it comes back (a deleted id stays deleted)
+    e = Object.assign({}, u.prev, { id: uid() });
+    if (u.prev.tap === u.prev.id) e.tap = e.id;
+    delete e.u;
+    S.entries.push(e);
+  } else if (e.src === 'selfcare' && u.prev.src !== 'selfcare') Object.assign(e, { tile: u.prev.tile, detail: u.prev.detail, src: u.prev.src });
+  e.end = null; e.approved = u.approved;
+  if (u.grey) F.confirm = { id: e.id, at: t };
+  F.day = ldKey(t);                                    // you are up: no morning question, no bedtime card right now
+  if (t >= bedAt(t)) F.bedDay = ldKey(t);
+  tiredNotYet(t);
+  const due = M.dueAt(S.entries, e, ENV);
+  if (due != null && due <= t) { const f = tapFirst(e); f.stillAt = t; f.okOver = true; }   // it keeps running ("Still <tile>")
+  if (F.run) { const cs = chainSteps(F.run.id), s = cs && cs.steps[F.run.i]; if (!s || F.run.at + s.dur * 60000 <= t) F.run = null; }
+}
+
 // 04v (02s answer 3): Change is always shown and usable (no 4 h limit): while a tile runs, while a grey tile waits
 // (it then fixes the last two tiles up to where they ended) and on the ? screen. Autopilot too (decided 2026-12-06).
 const CHANGE_MODES = { run: 1, confirm: 1, actpend: 1, pending: 1, missed: 1 };
 function changeShown(t) {
   return !!CHANGE_MODES[mode()] && !!M.changeRows(S.entries, t);
-}
-function doUndo(t) {
-  const F = S.flow, u = F.undo; if (!u) return;
-  F.undo = null;
-  if (u.kind === 'confirm') {                                 // take back "confirm": the tile waits in grey again, still counting
-    const r = running(); if (r) { r.approved = false; F.confirm = { id: r.id, at: t }; }
-    F.undo = u.before || null; rewardMsg = 'Tap taken back.';
-    return;
-  }
-  if (u.kind === 'chainstop') {                               // 04x (02t rule 4): Undo after ✕ = the chain runs on
-    F.pending = null;
-    if (u.run) F.run = u.run;
-    const f = u.fid ? S.entries.find(e => e.id === u.fid) : null;
-    if (f) { if (u.stillAt == null) delete f.stillAt; else f.stillAt = u.stillAt; if (u.okOver == null) delete f.okOver; else f.okOver = u.okOver; }
-    rewardMsg = 'Undone.';
-    return;
-  }
-  M.undo(S, u.snap, op());
-  S.plan.idx = u.plan;
-  if (u.kind === 'chain') {                                   // 04q5: the chain step before keeps running ("Still <tile>"), no more switching
-    clearChange(); F.pending = null; F.review = null; F.run = null;
-    const r = running(); if (r) { const f = tapFirst(r); f.stillAt = t; f.okOver = true; }
-    rewardMsg = r ? 'Still ' + TITLE[r.tile] + '. It keeps running.' : 'Undone.';
-    return;
-  }
-  const back = u.kind === 'tap';
-  clearChange(); F.pending = null; F.review = null; F.up = u.up !== undefined ? u.up : F.up;
-  if (u.pend) { F.pending = u.pend; rewardMsg = 'Undone.'; return; }   // 05 (F-068): the grey tile that waited before the Change comes back
-  if (back) {                                    // 04x (02t rule 3): the tap is taken back: the tile waits grey again with a new bar,
-    const r = running();                         // counting from the undone tap (another tile picked now takes that start)
-    F.run = null;
-    F.pending = { key: u.key, sub: u.sub || null, at: t, from: r ? u.start : lastEnd() || t, auto: false, touched: false, idx: S.plan.idx, slot: null, chain: null, undone: true, user: true, planEnd: u.start != null ? u.start : u.planEnd };
-    if (r) F.pending.keep = true;                // a chain started on the running tile: that tile simply keeps running
-    if (u.startChain) F.pending.startChain = u.startChain;
-    rewardMsg = 'Tap taken back.';
-  } else rewardMsg = 'Undone.';
 }
 
 // ---- the choices on the missed screen ----
@@ -893,10 +883,8 @@ function choose(kind, t) {
     return;
   }
   if (kind === 'planned') {
-    const rec = remember(span.since, 'change');
     const res = M.chooseAsPlanned(S, ENV, op()); if (!res) return;
     clearChange(); F.pending = null;
-    keepUndo(rec);
     if (res.waits) { const r = running(); if (r && r.id === res.id) r.approved = false; F.confirm = { id: res.id, at: t }; }
     rewardMsg = 'Logged as planned.';
     return;
@@ -912,7 +900,7 @@ function choose(kind, t) {
 }
 
 // ---- "More detail": the slider ----
-let ed = null;                       // { mode: 'missed' | 'undone' | 'change', state: { parts, end }, cut?, to? (change while a grey tile waits) } while the slider is open
+let ed = null;                       // { mode: 'missed' | 'change', state: { parts, end }, cut?, to? (change while a grey tile waits) } while the slider is open
 const keyOf = e => M.isUnplanned(e) ? 'un' : e.tile;
 const tapRow = (list, key) => ({ key: key || keyOf(list[0]), from: list[0].start, tap: list[0].tap, detail: list[0].detail });
 function tapGroup(e) { return S.entries.filter(x => x.tap === e.tap); }
@@ -922,13 +910,6 @@ function sliderStart(mode, t) {
   if (mode === 'change') {                                  // 04n: the tile before + the running tile, at most the last 4 h
     const c = M.changeRows(S.entries, t); if (!c) return null;   // 04v: nothing runs (a grey tile waits) = the last two tiles, up to their end
     return { mode, cut: c.cut, to: c.ended ? c.end : null, state: { parts: c.rows, end: c.end } };
-  }
-  if (mode === 'undone') {                                  // the tap before + the one you took back
-    const last = S.entries[S.entries.length - 1]; if (!last) return null;
-    const before = tapRow(tapGroup(last));
-    if (t - before.from < 10 * 60000) return null;
-    const cut = clamp(snap5(Math.min(F.pending.from, t - 30 * 60000)), before.from + 5 * 60000, t - 5 * 60000);
-    return { mode, state: { parts: [before, { key: F.pending.key, from: cut, detail: F.pending.sub }], end: t } };
   }
   const span = M.missedSpan(S.entries); if (!span) return null;
   const prevRows = span.prev ? [tapRow(tapGroup(span.prev))] : [];
@@ -949,10 +930,8 @@ function sliderSave(rows) {
   const t = now(), F = S.flow, mode_ = ed.mode;
   const parts = TBSlider.toParts(rows);
   const from = parts[0].from;
-  // 05 (F-068): Change + Accept while a grey tile waits: the last activity of the changes runs on (up to now) and the grey tile is dropped;
-  // Undo gives the grey tile back (pend).
-  const pend = mode_ === 'change' && F.pending ? JSON.parse(JSON.stringify(F.pending)) : null;
-  const rec = remember(from, 'change', pend ? { pend } : null);
+  // 05 (F-068): Change + Accept while a grey tile waits: the last activity of the changes runs on (up to now) and the grey tile is dropped
+  const pend = mode_ === 'change' && !!F.pending;
   const firstTap = rows[0].tap, keepsRunning = parts.length === 1 && !!parts[0].tap && parts[0].tap === firstTap;
   const to = mode_ === 'change' && !pend ? ed.to : null;
   const ids = M.replaceSpan(S, from, to, parts, { now: t, newId: uid });
@@ -967,7 +946,6 @@ function sliderSave(rows) {
     if (keepsRunning && mode_ !== 'change') { f.overFrom = due != null && due < t ? due : f.overFrom; f.stillAt = t; f.okOver = true; }
     else if (due != null && due <= t) f.stillAt = t;
   }
-  if (mode_ === 'missed' || mode_ === 'change') keepUndo(rec);
   if (mode_ === 'change') { if (last.end == null && !M.isUnplanned(last)) last.approved = true; rewardMsg = 'Saved.'; return; }   // 04n rule 9: a saved change counts like a tap; the running part keeps running
   if (mode_ === 'missed' && !keepsRunning && !M.isUnplanned(last) && last.tile !== 'stuck') { F.confirm = { id: last.id, at: t }; last.approved = false; }
   rewardMsg = 'Saved.';
@@ -999,7 +977,7 @@ function goBed(at, shown, sleepAt) {
   F.bedDay = ldKey(shown);
   rewardMsg = '';
 }
-// 04x (decided 2026-12-07, 02t rule 12): Sleep never starts by itself. The bar runs out → the card goes, nothing starts; the
+// 04x (decided 2026-12-07, 02t rule 12): Sleep never starts by itself. The wait runs out → the card goes, nothing starts; the
 // running tile keeps running (later the missed-tap rules), and an untapped night gets the morning question (startMorning).
 function expireBed() { S.flow.bed = null; rewardMsg = ''; }
 // Morning: runs once per app day, at the first open after 04:00.
@@ -1066,7 +1044,7 @@ function morningNext(t) {
   rewardMsg = msg;
 }
 const autoFirst = (t, from) => ({ key: PLAN[0][0], sub: PLAN[0][1], at: t, from, auto: true, touched: false, idx: 0 });
-// Defaults that happen when a bar runs out, missed taps, and the day edges (bedtime, new morning). Also catches up after the app was closed.
+// Defaults that happen when a wait runs out, missed taps, and the day edges (bedtime, new morning). Also catches up after the app was closed.
 function advance(t) {
   const F = S.flow; let changed = false;
   if (F.stuck) {                                              // a "Stuck?" screen left over from the older version
@@ -1079,19 +1057,19 @@ function advance(t) {
   if (F.up && F.up.at < bedAt(t) - NEXT_SLEEP_FROM * 60000) { F.up = null; changed = true; }
   for (let i = 0; i < 12; i++) {
     let fired = true;
-    const p = F.pending, pEnd = p ? p.at + pendBarMs(p) : 0;
+    const p = F.pending, pEnd = p ? p.at + pendWaitMs(p) : 0;
     const c = F.confirm, cr = running();
     if (c && cr && c.id === cr.id && !c.at) c.at = t;
     const ap = F.actPend; if (ap && (!cr || ap.id !== cr.id)) F.actPend = null;   // 04v: a pick left over from another tile
-    if (c && cr && c.id === cr.id && !F.bed && t >= c.at + barMs('propose')) lapseConfirm(c.at + barMs('propose'));
-    else if (F.actPend && !F.bed && t >= F.actPend.at + barMs('propose')) lapseActPend(F.actPend.at + barMs('propose'));   // 04v: bar empty = unplanned time
+    if (c && cr && c.id === cr.id && !F.bed && t >= c.at + WAIT) lapseConfirm(c.at + WAIT);
+    else if (F.actPend && !F.bed && t >= F.actPend.at + WAIT) lapseActPend(F.actPend.at + WAIT);   // 04v: wait over = unplanned time
     else if (p && t >= pEnd && (p.auto && !p.touched || mayAuto(pEnd))) expirePending(pEnd);
     else if (userChainMovesOn(t)) { /* 04x: a chain started on this screen moved on (or ended) */ }
     else if (chainMovesOn(t)) { /* 04q5: a planned chain's next step started by itself */ }
     else if (planMovesOn(t)) { /* 04n: the plan's next tile waits */ }
     else if (!held && missedCheck(t)) { /* done in there */ }
     else if (F.day !== ldKey(t) && !(F.pending && t < pEnd)) startMorning(t);
-    else if (F.bed && t >= F.bed.shown + barMs('bed')) expireBed();
+    else if (F.bed && t >= F.bed.shown + WAIT) expireBed();
     else if (!F.morning && expWakeDue(t)) { const r = running(); F.morning = { step: 'asleep' }; F.expAsk = r.tap; }   // 04o: Sleep without a planned wake-up
     else if (!F.bed && !F.morning && F.bedDay !== ldKey(t) && t >= bedAt(t) && !ENV.day(ldKey(t)).noPlan) {   // 04o: a day without a plan has no bedtime card (16 h rule instead)
       const r = running();
@@ -1125,7 +1103,7 @@ function mode() {
   const tc = tiredCue(now()); if (tc && tc.card) return 'tired';     // 04o: day without a plan, awake 16 h
   return 'run';
 }
-const barHtml = late => `<div class="track"><div class="fill" id="pendfill"></div></div><div class="cap${late ? ' late' : ''}" id="cap"></div>`;
+const waitCap = '<div class="cap" id="cap"></div>';
 const capHtml = (txt, late) => `<div class="cap${late ? ' late' : ''}" id="cap">${esc(txt)}</div>`;
 // why the tile before the missed time ended
 function endedWhy(span) {
@@ -1151,15 +1129,15 @@ function renderHero() {
   }
   else if (m === 'tired') { const tc = tiredCue(t); key = 'sleep'; cls = 'bed'; clk = 'late'; name = 'Sleep'; lab = 'Awake ' + TBSleep.dur((t - tc.up) / 60000) + '. Time to sleep?';   // 04o
     pend = capHtml('No plan today · sleep after ' + tc.c.after + ' h' + (r ? ' · ' + entryName(r) + ' still runs' : ''), true); }
-  else if (m === 'bed-ask') { key = 'sleep'; lab = 'Time to sleep!'; name = 'Sleep'; cls = 'bed'; clk = 'late'; pend = barHtml(true); }
-  else if (m === 'bed-why') { key = 'stuck'; lab = 'Staying up – why?'; name = F.bed.whyPick || '?'; grey = !F.bed.whyPick; cls = 'bed'; clk = 'late'; pend = barHtml(true); }
-  else if (m === 'bed-alt') { key = F.bed.alt; lab = 'Past bedtime · tap to start ' + TITLE[F.bed.alt]; name = TITLE[F.bed.alt]; grey = true; cls = 'bed'; clk = 'late'; pend = barHtml(true); }
+  else if (m === 'bed-ask') { key = 'sleep'; lab = 'Time to sleep!'; name = 'Sleep'; cls = 'bed'; clk = 'late'; }
+  else if (m === 'bed-why') { key = 'stuck'; lab = 'Staying up – why?'; name = F.bed.whyPick || '?'; grey = !F.bed.whyPick; cls = 'bed'; clk = 'late'; }
+  else if (m === 'bed-alt') { key = F.bed.alt; lab = 'Past bedtime · tap to start ' + TITLE[F.bed.alt]; name = TITLE[F.bed.alt]; grey = true; cls = 'bed'; clk = 'late'; }
   else if (m === 'pending') {
     key = p.key; grey = true; clk = 'off';
     const none = p.key === 'stuck';
     name = none ? (p.sub ? label('stuck', p.sub) : 'Nothing planned') : label(p.key, p.sub);
     lab = p.auto ? 'First on your day · tap to start' : none ? 'Nothing planned' : p.next ? 'Next on your plan · tap to start' : 'Tap the tile to start the clock';
-    pend = barHtml();
+    pend = waitCap;
     if (none) hint = 'Tap the ? only if you are stuck';
   }
   else if (m === 'missed') {
@@ -1172,11 +1150,11 @@ function renderHero() {
   }
   else if (m === 'confirm') {
     key = r.tile; name = label(r.tile, r.detail); grey = true; lab = 'Tap the tile to confirm';
-    pend = barHtml();
+    pend = waitCap;
   }
   else if (m === 'actpend') {                         // 04v: same grey look and words as the confirm tile (02s state 7)
     key = r.tile; name = label(r.tile, F.actPend.detail); grey = true; clk = 'off'; lab = 'Tap the tile to confirm';
-    pend = barHtml();
+    pend = waitCap;
   }
   else if (m === 'run') {
     key = r.tile; name = entryName(r);
@@ -1197,37 +1175,23 @@ function renderHero() {
   else { key = PLAN[S.plan.idx][0]; lab = 'First on your day'; name = label(PLAN[S.plan.idx][0], PLAN[S.plan.idx][1]); grey = true; clk = 'off'; }
 
   const h = $('hero');
-  h.className = 'hero' + (grey ? ' grey' : '') + (cls ? ' ' + cls : '');
+  h.className = 'hero' + (grey ? ' grey' : '') + (cls ? ' ' + cls : '') + (m.startsWith('bed') ? ' nocap' : '');   // v0.11.013: bedtime cards have no caption line
   h.innerHTML = `<div class="label">${esc(lab)}</div>
-    <div class="pend">${pend}</div>
+    ${pend || !m.startsWith('bed') ? `<div class="pend">${pend}</div>` : ''}
     <button class="tile" type="button" data-hero="1" style="padding:0" aria-label="${esc(m === 'missed' ? 'I was stuck' : (grey ? 'Start: ' : '') + name)}"><span class="stage">${art(key)}</span></button>
     <div class="name">${esc(name)}</div>
     <div class="clock${clk ? ' ' + clk : ''}" id="clock">00:00</div>
     <div class="reward" id="reward">${esc(hint)}</div>`;
   if (p && p.auto && m === 'pending') $('cap').innerHTML = `<button type="button" class="textlink" data-review="1">change plans</button> · do nothing = ${esc(TITLE[p.key])} starts`;
-  if (m === 'pending' && !p.auto) $('cap').textContent = (countFromOf(p) != null ? 'Counts from ' + hhmm(countFromOf(p)) + ' · ' : '') + 'If the bar runs out (' + Math.round(pendBarMs(p) / 60000) + ' min): unplanned time';
+  if (m === 'pending' && !p.auto) $('cap').textContent = countFromOf(p) != null ? 'Counts from ' + hhmm(countFromOf(p)) : '';
   const a = $$('#hero .stage > .art');
   if (playNext) playArt(a);
   else if (lastHeroKey !== null && key !== lastHeroKey) a.animate([{ transform: 'translate(-35%, 4%) rotate(-10deg) scale(.85)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
   lastHeroKey = key; playNext = false;
   if (rewardMsg) { const rw = $('reward'); rw.textContent = rewardMsg; rw.classList.add('pop'); rewardMsg = ''; }
-  if (m === 'confirm') $('cap').textContent = 'Counting since ' + when(tapStart(r)) + ' · bar empty = unplanned time';
-  if (m === 'actpend') $('cap').textContent = 'Counting since ' + when(F.actPend.at) + ' · bar empty = unplanned time';   // Decided 2026-12-06: as in 02s state 7
-  drawBar();
+  if (m === 'confirm') $('cap').textContent = 'Counting since ' + when(tapStart(r));
+  if (m === 'actpend') $('cap').textContent = 'Counting since ' + when(F.actPend.at);   // Decided 2026-12-06: as in 02s state 7
   live();
-}
-function barInfo() {
-  const F = S.flow;
-  if (F.bed) return [F.bed.shown, barMs('bed')];
-  if (F.pending) return [F.pending.at, pendBarMs(F.pending)];
-  if (mode() === 'confirm') return [F.confirm.at || now(), barMs('propose')];
-  if (mode() === 'actpend') return [F.actPend.at, barMs('propose')];
-  return null;
-}
-function drawBar() {
-  const f = $('pendfill'), b = barInfo(); if (!f || !b) return;
-  // CSS animation with a negative delay, so a reload continues the bar where it was
-  f.style.animation = `pendfill ${b[1]}ms linear ${-Math.min(b[1], now() - b[0])}ms forwards`;
 }
 // Every second: clocks and captions
 function live() {
@@ -1246,7 +1210,6 @@ function live() {
   c.textContent = (plus ? '+' : '') + (m === 'idle' ? '00:00' : fmt(ms));
   if (cap) {
     if (m === 'sleepq') cap.textContent = 'Nothing tapped since ' + clockTime(F.morning.since) + (F.morning.since < dayStart(t) - 86400000 ? ' (' + new Date(F.morning.since).toLocaleDateString('en-GB') + ')' : '');
-    else if (m.startsWith('bed')) cap.textContent = 'If the bar runs out: ' + (r && !M.isUnplanned(r) ? label(r.tile, r.detail) + ' keeps running' : 'nothing starts');   // 04x: Sleep never starts by itself
     else if (m === 'tired') { /* set in renderHero */ }
     else if (m === 'run' && !F.up && r.tile !== 'sleep' && !tapFirst(r).overFrom && tiredCue(t)) { const tc = tiredCue(t);   // 04o
       cap.textContent = tc.over ? TITLE[r.tile] + ' since ' + hhmm(tapStart(r)) + ' · awake ' + TBSleep.dur((t - tc.up) / 60000) + ', ' + fmt(tc.over) + ' past ' + tc.c.after + ' h (sleep suggested ' + hhmm(tc.at) + ')' : tc.line ? 'Sleep suggested at ' + hhmm(tc.at) + ' (nothing planned today)' : ''; }
@@ -1326,7 +1289,7 @@ function renderDetail() {
     details: k => k === 'un' || k === 'sleep' ? [] : k === 'stuck' ? STUCK_TYPES : DETAIL[k] || [],
     canAddDetail: canAdd, addDetail: addFromSlider,   // 04w (S18): "＋ add" own activity in the Change slider's dropdown
     onClick() { if (window.parent !== window) window.parent.postMessage({ tbUserTap: 1 }, '*'); },
-    note: parts => { const k = parts[parts.length - 1].key; if (ed.to != null) return ''; return ed.mode === 'undone' || ed.mode === 'change' ? SL_TITLE[k] + ' keeps running.' : k === 'un' ? 'The last part stays unplanned time.' : parts.length === 1 ? SL_TITLE[k] + ' keeps running.' : 'After saving, the last tile waits for your tap and keeps counting.'; },
+    note: parts => { const k = parts[parts.length - 1].key; if (ed.to != null) return ''; return ed.mode === 'change' ? SL_TITLE[k] + ' keeps running.' : k === 'un' ? 'The last part stays unplanned time.' : parts.length === 1 ? SL_TITLE[k] + ' keeps running.' : 'After saving, the last tile waits for your tap and keeps counting.'; },
     onSave(rows) { sliderSave(rows); commit({ play: true, top: true }); } }) : null;
 }
 let slApi = null;                    // 04x: the Change slider's save(), for the Accept button
@@ -1403,10 +1366,8 @@ function drawDetail() {
   }
   if (m === 'pending') {
     const p = F.pending;
-    const canTimes = p.undone && S.entries.length && sliderStart('undone', t);
     d.innerHTML = chgHtml() + `<div class="lbl">${p.key === 'stuck' ? 'What was it? (optional)' : 'Detail? (optional), then tap the big tile.'}</div>` + detailChips(p.key, p.sub, 'data-confirm', true) +
-      (p.info ? `<div class="box small">Your time isn't lost, it's just logged as unplanned. Achievements and streaks stay safe.</div>` : '') +
-      (canTimes ? moreBtn(slideOpen(), 'More detail: change times') : '') + chainsHtml(p.key);
+      (p.info ? `<div class="box small">Your time isn't lost, it's just logged as unplanned. Achievements and streaks stay safe.</div>` : '') + chainsHtml(p.key);
     return;
   }
   if (m === 'idle') { d.innerHTML = `<div class="lbl">Tap the tile to start.</div>`; return; }
@@ -1450,7 +1411,7 @@ function chainsHtml(sel) {
     (chainsOpen && !list.length ? `<div class="segs">No chain starts with ${esc(TITLE[sel] || sel)}.</div>` : '') +
     (chainsOpen && list.length ? `<div class="chlist">${list.map(c => `<div class="chrow"><button type="button" class="main" data-chainstart="${esc(c.id)}"><b>${esc(c.name)}</b>${stepsHtml(chainSteps(c.id).steps, null)}</button></div>`).join('')}</div>` : '') + `</div>`;
 }
-// a chain tapped in the list: its first tile waits grey with its bar (rule 8); on a tile that already waits grey, it attaches to it
+// a chain tapped in the list: its first tile waits grey (rule 8); on a tile that already waits grey, it attaches to it
 function startChainTap(id, t) {
   const F = S.flow, cs = chainSteps(id); if (!cs) return;
   const s0 = cs.steps[0];
@@ -1461,7 +1422,7 @@ function startChainTap(id, t) {
   rewardMsg = '';
 }
 // ✕ (rule 9): on a waiting chain = the chain goes (its own grey tile too; the tile before keeps running); on a running chain =
-// the chain stops, its tile waits grey (tap = it goes on, not the chain; another tile counts from the ✕), Undo = the chain runs on
+// the chain stops, its tile waits grey (tap = it goes on, not the chain; another tile counts from the ✕)
 // round 3 (F-055): ✕ on a chain that waits on a picked tile = Pick never happened: the tile before runs again from its old start
 function restorePrev(p) {
   const F = S.flow, e = S.entries[S.entries.length - 1], v = p.prev;
@@ -1481,15 +1442,13 @@ function stopChainTap(t) {
     rewardMsg = ''; return;
   }
   if (!r) return;
-  let rec;
-  if (userChainOn()) { rec = { kind: 'chainstop', run: Object.assign({}, F.run) }; F.run = null; }
+  if (userChainOn()) F.run = null;
   else {
     const cs = chainSlotOf(r), f = cs && tapFirst(r); if (!cs || f.stillAt || f.okOver) return;
-    rec = { kind: 'chainstop', fid: f.id, stillAt: f.stillAt, okOver: f.okOver }; f.stillAt = t; f.okOver = true;
+    f.stillAt = t; f.okOver = true;
   }
   clearChange(); F.review = null;
   F.pending = { key: r.tile, sub: r.detail || null, at: t, from: t, auto: false, touched: true, idx: S.plan.idx, slot: null, chain: null, user: true, keep: true };
-  if (MINTAP > 0) { rec.until = t + undoMs(); F.undo = rec; }
   showAll = true; rewardMsg = '';
 }
 let showAll = null, logOpen = false;     // showAll: null = the default (04n rule 3: open when nothing is planned for the rest of the day)
@@ -1499,28 +1458,20 @@ function pickOpen(t) { const m = mode(); return m.startsWith('bed') ? !!showAll 
 // 04n/04v/04x: the buttons under the counter: Change · Pick (no "Next": the plan moves on by itself)
 function renderPicker() {
   const F = S.flow, m = mode(), r = running(), t = now();
-  if (m === 'sleepq' || m === 'asleep') { $('picker').innerHTML = ''; return; }
+  const undo = sleepUndoShown(t) ? '<div class="bigrow undorow"><button class="bigbtn undobtn" type="button" data-undo="1">Undo</button></div>' : '';   // v0.11.013 F-110
+  if (m === 'sleepq' || m === 'asleep') { $('picker').innerHTML = m === 'asleep' ? undo : ''; return; }
   const change = changeShown(t);                        // 02s: Change is always there (no 4 h limit)
-  const open = pickOpen(t), und = undoShown(t);
+  const open = pickOpen(t);
   const cur = F.bed ? F.bed.alt : F.pending ? F.pending.key : r && (m === 'run' || m === 'confirm' || m === 'actpend') ? r.tile : null;
   const tileBtn = tid => `<button class="tile${cur === tid ? ' on' : ''}" type="button" data-pick="${tid}">${art(tid)}<span class="title">${TITLE[tid]}</span></button>`;
   // Decided 2026-12-02: button text only, no small explanation lines. 04w (S17): Pick looks pressed while open (no "Hide").
-  // 04x (02t rules 2, 10b): open Change = a green Accept (the slider has no Save); Change is greyed out while Undo shows;
-  // Undo takes Pick's place for the Undo time, a thin line inside runs down.
+  // 04x (02t rule 10b): open Change = a green Accept (the slider has no Save)
   const chgOn = !!(ed && ed.mode === 'change');
   const left = chgOn ? `<button class="bigbtn pickbtn on" type="button" data-accept="1" aria-pressed="true">Accept</button>`
-    : change ? `<button class="bigbtn changebtn" type="button" data-chg="1" aria-expanded="false"${und ? ' disabled' : ''} title="times, tile or activity">Change</button>` : '';
-  const right = und ? `<button class="bigbtn undobtn" type="button" data-undo="1">Undo<i class="undoline"></i></button>`
-    : `<button class="bigbtn pickbtn${open ? ' on' : ''}" type="button" data-all="1" aria-expanded="${open}" aria-pressed="${open}">Pick</button>`;
-  $('picker').innerHTML = `<div class="bigrow">${left}${right}</div>
+    : change ? `<button class="bigbtn changebtn" type="button" data-chg="1" aria-expanded="false" title="times, tile or activity">Change</button>` : '';
+  const right = `<button class="bigbtn pickbtn${open ? ' on' : ''}" type="button" data-all="1" aria-expanded="${open}" aria-pressed="${open}">Pick</button>`;
+  $('picker').innerHTML = `<div class="bigrow">${left}${right}</div>${undo}
     ${open ? `<div class="grid8">${(window.TBSelfCare ? TBSelfCare.pickTiles(ALL8, setting('selfcare', 'log')) : ALL8).concat(PICK_EXTRA).map(tileBtn).join('')}</div>` : ''}`;
-  drawUndoLine();
-}
-// the line inside Undo: full at the start of the Undo time, empty at its end (a reload continues it)
-function drawUndoLine() {
-  const u = S.flow.undo; if (!u) return;
-  const total = undoMs(), gone = Math.min(total, Math.max(0, total - (u.until - now())));
-  document.querySelectorAll('.undoline').forEach(el => { el.style.animation = `undoline ${total}ms linear ${-gone}ms forwards`; });
 }
 // What the Today card counts. Unplanned time = the app's unplanned entries + holes without any tap, waking hours only.
 function todayTotals(t) {
@@ -1563,18 +1514,17 @@ function renderToday() {
 function renderNight() {
   const n = $('night');
   if (!nightyShow) { n.innerHTML = ''; return; }
-  // 04m (row 6) · 04x (02t rule 10): a Sleep you tapped can be taken back right here: the same red Undo, at the bottom, for the Undo time
-  const r = running(), undo = r && r.tile === 'sleep' && undoShown(now()) ? `<div class="nbottom"><button class="bigbtn undobtn" type="button" data-undo="1">Undo<i class="undoline"></i></button></div>` : '';
+  // v0.11.013 F-110: a Sleep you tapped can be taken back right here until your wake-up time
+  const undo = sleepUndoShown(now()) ? `<div class="nbottom"><button class="bigbtn undobtn" type="button" data-undo="1">Undo</button></div>` : '';
   if (nightyShow === 'closed') {
     n.innerHTML = `<div role="button" tabindex="0" class="nighty closed" data-nighty="open"><div class="nt" style="font-size:18px;opacity:.7">Sleep keeps counting.</div><div class="ns" style="opacity:.6">You can close this tab now.</div><div class="small" style="margin-top:18px;opacity:.5">tap to open the app again</div>${undo}</div>`;
-    drawUndoLine(); return;
+    return;
   }
   n.innerHTML = `<div role="button" tabindex="0" class="nighty" data-nighty="close"><div class="moon">☾</div><div class="zz"><span>z</span><span>z</span><span>Z</span></div>
     <div class="nt">Nighty night!</div>
     <div class="ns">You can close the app now. Sleep keeps counting on its own. See you in the morning!</div>
     <div class="ph" style="position:static;margin-top:10px;display:inline-block;padding:3px 8px">PLACEHOLDER animation · to-do for the tile designer</div>
     <div class="small" style="margin-top:12px;opacity:.7">tap anywhere to close</div>${undo}</div>`;
-  drawUndoLine();
 }
 function setTint() {
   const F = S.flow, r = running(), mo = S.settings.colour || 'off';
@@ -1593,16 +1543,33 @@ function alertCheck() {
   lastAlertMode = m;
 }
 document.addEventListener('pointerdown', () => { lastUserAct = Date.now(); }, true);
+// ---- v0.11.013 F-108: the one check button ----
+function checkDue(t) {
+  const C = window.TBCheckin, T = window.TBData; if (!C || !T) return null;
+  const daystart = T.setting('daystart', '04:00'), date = C.dayKey(t, C.hmMin(daystart));
+  const bed = Math.round((ENV.day(date).bed - C.midnight(date)) / 60000);
+  return C.due({ now: t, planahead: T.setting('planahead', 'before'), daystart, bed, entries: S.entries, checkins: T.list('checkin') });
+}
+function renderCheck() {
+  const b = $('check'), d = checkDue(now());
+  b.hidden = !d;
+  if (d) { b.dataset.check = d.kind; b.innerHTML = d.label.replace('-', '-<br>'); b.setAttribute('aria-label', d.label); }
+}
+$('check').addEventListener('click', () => {
+  const kind = $('check').dataset.check;
+  if (window.parent !== window) window.parent.postMessage({ tbPush: 'checkin', hash: kind }, '*');
+  else location.href = 'screens/checkin.html#' + kind;
+});
 function renderAll() {
   alertCheck();
-  setTint(); renderHero(); renderDetail(); renderPicker(); renderToday(); renderNight();
+  setTint(); renderHero(); renderDetail(); renderPicker(); renderToday(); renderNight(); renderCheck();
   lastSig = signature(now());
 }
 // what makes the screen look different without a click
 function signature(t) {
   const r = running(), due = r ? M.dueAt(S.entries, r, ENV) : null;
   const nx = r && !r.end ? (ENV.day(ldKey(t)).slots.find(x => x.from > t) || {}).from : '';   // 04q5: the "Next:" line moves on (and Needs are re-checked every 10 min)
-  return [mode(), r ? r.id : '', due != null && t >= due, held, changeShown(t), nx, Math.floor(t / 600000), undoShown(t)].join('|');   // 04x: Undo turns back into Pick   // 04v: Change shown or not (e.g. a grey tile with nothing before it)
+  return [mode(), r ? r.id : '', due != null && t >= due, held, changeShown(t), nx, Math.floor(t / 600000), sleepUndoShown(t), (checkDue(t) || {}).label].join('|');   // v0.11.013: the Sleep Undo goes at wake-up · 04v: Change shown or not (e.g. a grey tile with nothing before it)
 }
 // After every user action: save, then redraw (with the peel-off for "next")
 function commit(o = {}) {
@@ -1669,7 +1636,7 @@ function heroTap(t) {
     if (!F.morning.pick) { toast('Pick what happened first (one tap), then tap the tile.'); return; }
     answerSleepQ(t); commit({ play: true }); return;
   }
-  if (m === 'bed-ask' || m === 'tired') { manualTap(t, () => startTile('sleep', null, t)); nightyShow = 'tap'; commit({ play: true }); return; }
+  if (m === 'bed-ask' || m === 'tired') { manualTap(t, () => startTile('sleep', null, t)); nightyShow = 'tap'; showAll = false; commit({ play: true }); return; }
   if (m === 'bed-why') {
     const w = F.bed.whyPick;
     if (!w) { toast('Pick why first (one tap), then tap the ? tile.'); return; }
@@ -1686,12 +1653,12 @@ function heroTap(t) {
   if (m === 'pending') { const sl = F.pending.key === 'sleep'; manualTap(t, () => confirmPending(t)); if (sl) nightyShow = 'tap'; showAll = false; commit({ play: true }); return; }   // 04x (02t rule 1): the tiles close
   if (m === 'confirm') {                              // the tap keeps the counter
     r.approved = true; F.confirm = null;
-    F.undo = MINTAP > 0 ? { kind: 'confirm', tap: r.tap, until: t + undoMs(), before: F.undo } : null; rewardMsg = TITLE[r.tile] + ' confirmed. It keeps counting.';
+    rewardMsg = TITLE[r.tile] + ' confirmed. It keeps counting.';
     commit({ play: true }); return;
   }
-  if (m === 'actpend') {                              // 04v: counts from the pick · 04x: Undo = the old activity keeps counting
-    const a = F.actPend, at = Math.max(a.at, r.start), rec = remember(at, 'act');
-    F.actPend = null; setDetail(a.detail, at); keepUndo(rec); commit({ play: true }); return;
+  if (m === 'actpend') {                              // 04v: counts from the pick
+    const a = F.actPend, at = Math.max(a.at, r.start);
+    F.actPend = null; setDetail(a.detail, at); commit({ play: true }); return;
   }
   if (m === 'idle') { manualTap(t, () => startTile(PLAN[S.plan.idx][0], PLAN[S.plan.idx][1], t)); commit({ play: true }); return; }
   playArt($$('#hero .stage > .art'));               // tapping the running tile again changes nothing
@@ -1703,9 +1670,9 @@ document.addEventListener('click', ev => {
   forceAuto = true;                                    // you are here and tapping: missed time is sorted now, even before sync
   const moved = advance(t);
   forceAuto = false;
-  if (moved) { renderAll(); return; }                  // a bar ran out a moment ago: show that first
-  if ((b = q('[data-undo]'))) {                         // 04x (02t rules 3–4): Undo on the tap screen and the Sleep screen
-    if (undoShown(t)) { const k = F.undo.kind; doUndo(t); nightyShow = null; if (k === 'tap') showAll = true; else if (k === 'chainstop') showAll = null; commit({ top: true }); } else renderAll();
+  if (moved) { renderAll(); return; }                  // a wait ran out a moment ago: show that first
+  if ((b = q('[data-undo]'))) {                         // v0.11.013 F-110: the Sleep screen's Undo
+    if (sleepUndoShown(t)) { undoSleep(t); nightyShow = null; showAll = null; commit({ top: true }); } else renderAll();
     return;
   }
   if ((b = q('[data-nighty]'))) { nightyShow = b.dataset.nighty === 'close' ? 'closed' : null; renderNight(); return; }
@@ -1728,7 +1695,7 @@ document.addEventListener('click', ev => {
   // 04n: no "Next" button any more (the plan moves on by itself). Change = the slider with the tile before + the running tile.
   if ((b = q('[data-accept]'))) { if (ed && ed.mode === 'change' && slApi) slApi.save(); return; }   // 04x (02t rule 10b): Accept = the slider's save
   if ((b = q('[data-chg]'))) {
-    if (b.disabled || undoShown(t)) return;                            // 04x: greyed out while Undo shows
+    if (b.disabled) return;
     ed = ed && ed.mode === 'change' ? null : changeShown(t) ? sliderStart('change', t) : null;
     if (ed && F.actPend) { F.actPend = null; save(); renderHero(); }   // 04v: opening Change drops a waiting activity pick
     if (ed) showAll = false;                                           // 04w (S17): opening Change closes Pick
@@ -1745,11 +1712,11 @@ document.addEventListener('click', ev => {
     const k = b.dataset.pick, r = running(), m = mode();
     playArt(b.querySelector('.art'));
     if (m.startsWith('bed') && k === 'sleep') { F.bed.phase = 'ask'; F.bed.alt = null; F.bed.whyPick = null; showAll = null; commit(); return; }   // 04m: back to the Sleep card
-    if (m === 'tired' && k === 'sleep') { manualTap(t, () => startTile('sleep', null, t)); nightyShow = 'tap'; showAll = null; commit({ play: true }); return; }   // 04o
+    if (m === 'tired' && k === 'sleep') { manualTap(t, () => startTile('sleep', null, t)); nightyShow = 'tap'; showAll = false; commit({ play: true }); return; }   // 04o
     if (m === 'tired') { tiredNotYet(t); if (r && r.tile === k) { showAll = null; commit(); return; } }   // 04o: picking another tile = not yet
     if (m.startsWith('bed')) { F.bed.phase = 'alt'; F.bed.alt = k; F.bed.whyPick = null; showAll = null; commit(); return; }
     if ((m === 'run' || m === 'confirm' || m === 'actpend') && r.tile === k) { const rw = $('reward'); rw.textContent = 'Already running. Same tile, nothing changed.'; return; }
-    if (m === 'pending' && F.pending.key === k && !F.pending.undone) return;
+    if (m === 'pending' && F.pending.key === k) return;
     propose(k, null, t, { user: true }); showAll = true; commit({ top: true }); return;   // 04x (02t rule 1): waits grey, the tiles stay open
   }
   if ((b = q('[data-upnext]'))) {                        // 04q5: the "Next: …" / "Overdue: …" line → that tile waits (grey)
@@ -1760,7 +1727,7 @@ document.addEventListener('click', ev => {
   if ((b = q('[data-chainstop]'))) { stopChainTap(t); commit(); return; }
   if ((b = q('[data-choice]'))) { choose(b.dataset.choice, t); commit({ top: true, play: b.dataset.choice === 'still' }); return; }
   if ((b = q('[data-more]'))) {
-    ed = ed ? null : sliderStart(mode() === 'pending' ? 'undone' : 'missed', t);
+    ed = ed ? null : sliderStart('missed', t);
     renderDetail(); const el = $('ed'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
@@ -1784,7 +1751,7 @@ document.addEventListener('input', ev => {
 });
 // ================= 04h: link-ups with the real screens (Categories, Plans, Settings) =================
 // Detail buttons = Categories' subcategories · today's plan = Plans' day (else the weekday's Workday / Weekend template)
-// · bar lengths, wake / bedtime, minimum time per tap, colour on tap = Settings. Without TBData the old constants stay.
+// · wake / bedtime, minimum time per tap, colour on tap = Settings. Without TBData the old constants stay.
 const DEF_PLAN = PLAN.slice(), DEF_PLAN_MIN = PLAN_MIN.slice();
 // 04k: any day's plan as moments in time, for data/missed.js. Without a Plans day or template: the example plan.
 let dayCache = {};
@@ -1897,9 +1864,7 @@ function links() {
     const subs = T.list('subcategory');
     if (subs.length) { const D = {}; ALL8.forEach(k => { D[k] = subs.filter(x => x.cat === k && !x.archived).map(x => x.name); }); DETAIL = D; }
     FRESH = new Set(subs.filter(x => x.fresh).map(x => x.cat + '|' + x.name));   // 04q5: "New activity added" (from a tap)
-    const num = (k, d) => { const v = parseFloat(T.setting(k, d)); return isFinite(v) && v > 0 ? v : d; };
-    BAR.propose = num('bar_suggest', BAR_PROPOSE_S); BAR.plan = num('bar_morning', BAR_PLAN_S); BAR.first = num('bar_first', BAR_FIRST_S); BAR.bed = num('bar_bed', BAR_BED_S);
-    MINTAP = Math.max(0, parseFloat(T.setting('mintap', '60')) || 0);   // 04x: default 1 min (= the Undo time)
+    MINTAP = Math.max(0, parseFloat(T.setting('mintap', '60')) || 0);   // default 1 min
     if (window.TBSleep) SLEEP = TBSleep.cfg((k, d) => T.setting(k, d));   // 04o
     WAKE = T.setting('wake', '07:00'); BEDTIME = T.setting('bed', '22:30');
     const col = T.get('setting', 'colour'); if (col && col.value && S.settings) S.settings.colour = col.value;
@@ -1934,9 +1899,9 @@ function toPlans(hash) {
 // Another tab of this page changed the data: reload it here too
 window.addEventListener('storage', e => { if (e.key === KEY) { load(); links(); renderAll(); } else if (e.key === 'sam10.timeBudget.records') { links(); renderAll(); } });   // 04j: settings changed elsewhere
 
-if (FAST || SHIFT_MS) { const tb = $('testbar'); tb.hidden = false; tb.textContent = 'TEST MODE' + (FAST ? ' · all bars 10 s' : '') + (SHIFT_MS ? ' · clock shifted ' + (SHIFT_MS / 60000) + ' min' : '') + ' · uses the real data'; }
+if (FAST || SHIFT_MS) { const tb = $('testbar'); tb.hidden = false; tb.textContent = 'TEST MODE' + (FAST ? ' · all waits 10 s' : '') + (SHIFT_MS ? ' · clock shifted ' + (SHIFT_MS / 60000) + ' min' : '') + ' · uses the real data'; }
 load();
-// Sync (04f): inside the app frame with sync on, wait for the first sync (max 5 s) before any bar or default acts,
+// Sync (04f): inside the app frame with sync on, wait for the first sync (max 5 s) before any default acts,
 // so this device does not act on old data. Without sync (or opened alone / from disk) it starts at once.
 const SYNC = (() => { try { return window.parent !== window && window.parent.TBSync && window.parent.TBSync.info().on ? window.parent.TBSync : null; } catch (e) { return null; } })();
 let started = false;

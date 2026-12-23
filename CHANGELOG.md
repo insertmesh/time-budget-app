@@ -4,6 +4,42 @@ Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 
 ## [Unreleased]
 
+## [v0.12] - 2026-12-23
+### Added
+- All-day events from your Google calendar (birthdays, trips) come in with the normal sync. Plans → Days shows their titles above "Wake up", with ✕ to hide one on that day; the Calendar marks the date. They take no time and change no plan or goal.
+- Settings → Data & calendar → "Public holidays" (off until you choose a country): holidays show by name and run on the day type Holiday, unless you gave the date its own day type. Past days never change.
+- Privacy: when public holidays are switched on, the chosen country and region (plus language and dates) are sent to the free service OpenHolidays (openholidaysapi.org).
+- Tap screen: a small "Check-in?" or "Check-out?" button beside the big tile when a check is due. It goes when the check is done, or when the new day starts.
+- Plans → Days: a "Check-in" / "Check-out" button at the top of Today, with ✓ when done.
+- A small "Done" bar above the navigation shows how many changes you made since the last "Done" (Settings, Categories, Days, Goals, Calendar, Templates, Journey). The changes stay when you leave the page.
+- Settings has its own button (gear) in the bottom bar, in the place of More.
+- Settings → "⋯ More" holds Categories, Check-in, Feedback & bugs, Journey, Rules and Tour. The phone's back button leads back.
+- Plans → "Open Settings" scrolls to the work hours.
+- At the end of each of these pages: "Undo (n)" takes back one change of the last "Done", "Undo all" takes back all of them, "Show changes" lists them.
+- Settings: "Reset all" at the end of the page. Tap twice; one Undo brings everything back.
+- Calendar: "Reset all" puts the dates of the month on screen, from today on, back to their default day; a tapped date has its own "Reset all". Tap twice; one Undo brings everything back.
+### Changed
+- Tap screen: all four tile columns fit on narrow phones; no empty line on the bedtime cards.
+- A tile tapped by mistake is now also replaced when you choose the right one with Pick, within "Minimum time per tap"; the unplanned time counts from the mis-tap, even if the picked tile is never tapped.
+- Tap screen: no countdown bars any more. Every wait is now 10 minutes and still happens by itself; the planned next tile follows "When I forget to tap".
+- Sleep screen: one Undo, with no time limit, until your wake-up time, also after closing the app.
+- Feedback opened from Settings → More preselects the screen you were on before Settings.
+- Sleep card, Regular: a short night no longer lowers that night's or the week's goal.
+- Sleep card, Regular and Fixed: finished nights are red when short of the goal, the Sleep colour up to your ideal sleep time and blue 5 min or more above it, with the difference in words.
+- Days, Calendar and Templates save every change at once, like the other pages. Changes left unaccepted by the old version are saved at the first start.
+- "Also add my plans to the calendar" now sends changed days when you tap "Done", and also when you leave the page without it.
+- Calendar: a date without its own day type looks like a painted one (colour and emoji or short name).
+- Calendar: paint mode ends with the "Done" bar, and everything painted in one go is one Undo step.
+- Undo works for up to 200 changes (was 20).
+### Removed
+- Tap screen: the Undo button. Use "Change" instead.
+- Settings: the four "Bar lengths" rows.
+- The More button in the bottom bar. Goals is in Plans; Settings and Sync are on the Settings tab.
+- Settings: "Setup questions" and "Show the tour again" (now Journey and Tour under More).
+- Calendar: the button "Default days".
+- "Accept changes", the question "Save your plan?" when leaving Plans, "Reset all" in the Settings header and the "reset section" links.
+
+
 ## [v0.11.011] - 2026-12-23
 ### Added
 - Goals: a Sleep card below Wants. It shows the 7 nights of the week (planned and tapped), a goal per day or per week, the goal types Regular, Fixed and Open ended, naps, short nights and what the time went to. With Regular you can give a single planned night its own goal. Sleep is not part of the category sums or the week budget.

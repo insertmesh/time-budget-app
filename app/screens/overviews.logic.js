@@ -76,7 +76,8 @@
     if (planOf) { const p = planOf(k); if (p) return { source: 'engine', base: p.base || null, theme: null, wake: p.wake, bed: p.bed, blocks: p.blocks || [] }; }
     const d = days && days[k];
     if (d) return { source: 'day', base: d.base || null, theme: d.theme || null, wake: d.wake, bed: d.bed, blocks: d.blocks || [] };
-    const id = weekday(k) >= 5 ? 'weekend' : 'work', t = templates && templates[id];
+    const H = (typeof module !== 'undefined' && module.exports ? require('../data/holidays.js') : typeof self !== 'undefined' && self.TBHolidays);   // v0.11.013 F-109: public holiday → Holiday
+    const id = H && H.typeDay(k) && templates && templates.holiday ? 'holiday' : weekday(k) >= 5 ? 'weekend' : 'work', t = templates && templates[id];
     if (!t) return null;
     return { source: 'template', base: id, theme: null, wake: t.wake, bed: t.bed, blocks: t.blocks || [] };
   }

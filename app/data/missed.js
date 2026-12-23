@@ -279,35 +279,6 @@
     return missedSpan(data.entries) ? running(data.entries) : null;
   }
 
-  /* ---------- undo ---------- */
-  // Remember the entries from `from` on before an action; after it, note which ids the action created.
-  function snapshot(data, from) {
-    return { from, entries: JSON.parse(JSON.stringify(data.entries.filter(e => e.end == null || e.end > from || e.start >= from))), ids: data.entries.map(e => e.id), added: [] };
-  }
-  function sealSnapshot(data, snap) {
-    const had = new Set(snap.ids);
-    snap.added = data.entries.filter(e => !had.has(e.id)).map(e => e.id);
-    delete snap.ids;
-    return snap;
-  }
-  // Put it back. Only entries the action itself created are removed (taps from another device stay).
-  // A deleted id stays deleted: a restored entry that was removed comes back under a new id.
-  function undo(data, snap, o) {
-    const addedTaps = new Set(data.entries.filter(e => snap.added.includes(e.id)).map(e => e.tap));
-    const oldIds = new Set(snap.entries.map(e => e.id));
-    markDeleted(data, data.entries.filter(e => !oldIds.has(e.id) && (snap.added.includes(e.id) || (addedTaps.has(e.tap) && e.start >= snap.from))).map(e => e.id), o.now);
-    const renamed = {};
-    snap.entries.forEach(s => {
-      const copy = JSON.parse(JSON.stringify(s));
-      const i = data.entries.findIndex(e => e.id === s.id);
-      if (i >= 0) { delete copy.u; Object.keys(data.entries[i]).forEach(k => { if (!(k in copy) && k !== 'u') delete data.entries[i][k]; }); Object.assign(data.entries[i], copy); }
-      else { const id = o.newId(); renamed[copy.id] = id; if (copy.tap === copy.id) copy.tap = id; copy.id = id; delete copy.u; data.entries.push(copy); }
-    });
-    data.entries.forEach(e => { if (renamed[e.autoFrom]) e.autoFrom = renamed[e.autoFrom]; if (renamed[e.tap]) e.tap = renamed[e.tap]; });
-    sortEntries(data);
-    return renamed;
-  }
-
   /* ---------- "Next" ---------- */
   /* Which chain step comes after the tile `cur`? following = {id, step} of the chain being followed, or null.
      Best match (decided 2026-11-30): 1. stay in the followed chain · 2. the chain whose step has this detail · 3. the highest in the list.
@@ -414,7 +385,7 @@
 
   const api = { NOPLAN_MS, AUTO_AWAKE_MS, CHANGE_MS, addDays, tapFirst, isUnplanned, isAutoMade, isAutopilot, running, joinSlots, planPmin, wakeAfter, timeline, planAt, awakeBetween,
     dueAt, markDeleted, makeUnplanned, lapseConfirm, autoBlock, catchUp, missedSpan, replaceSpan, planParts, chooseAsPlanned, chooseStill, chooseUnplanned,
-    snapshot, sealSnapshot, undo, chainNext, nextSuggestion, longEntries, cutToUnplanned,
+    chainNext, nextSuggestion, longEntries, cutToUnplanned,
     planEndOf, nextPlanned, noPlanLeft, changeRows, rejoinTap };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBMissed = api;

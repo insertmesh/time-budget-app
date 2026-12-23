@@ -37,7 +37,9 @@
     if (planOf) { const e = planOf(date); if (e) return { src: 'engine', wake: e.wake, bed: e.bed, blocks: e.blocks }; }
     const wakeS = hmMin(settings.wake || '07:00'), bedS = hmMin(settings.bed || '22:30');
     if (dayRec && Array.isArray(dayRec.blocks)) return { src: 'day', wake: dayRec.wake ?? wakeS, bed: dayRec.bed ?? bedS, blocks: dayRec.blocks };
-    const wd = weekday(date), tid = wd === 0 || wd === 6 ? 'weekend' : 'work';
+    const wd = weekday(date), H = (typeof module !== 'undefined' && module.exports ? require('../data/holidays.js') : typeof self !== 'undefined' && self.TBHolidays);
+    // v0.11.013 F-109: a public holiday runs on Holiday, unless the date has its own type
+    const tid = H && H.typeDay(date) && (templates || {}).holiday && !(dayRec && dayRec.own) ? 'holiday' : wd === 0 || wd === 6 ? 'weekend' : 'work';
     const t = (templates || {})[tid];
     if (t && Array.isArray(t.blocks)) return { src: tid, wake: t.wake ?? wakeS, bed: t.bed ?? bedS, blocks: t.blocks };
     return { src: 'none', wake: wakeS, bed: bedS < wakeS ? bedS + 1440 : bedS, blocks: [] };
@@ -254,7 +256,46 @@
     return ev;
   }
 
-  const api = { NAMES, STUCK_TYPES, NOIDEA, BONUS, MINGAP, OVER_MIN, LATE_MIN,
+  // ---------- v0.11.013 F-108: which check is offered now (Tap screen button, Plans › Days button) ----------
+  const EARLY_MIN = 120, LONG_SLEEP = 180 * MIN;   // Check-out from 2 h before bedtime · a shorter sleep is a nap
+  const isDone = (checkins, id) => (checkins || []).some(c => c.id === id && !c.open);
+  // something you did yourself: not Sleep, not unplanned time, not a tile that started on its own
+  const isTap = e => catOf(e) !== 'sleep' && !(e.src === 'unplanned' && !e.cat) && !(e.src === 'auto' && !e.edited && !e.approved);
+  function gotUpAt(entries, from, now) {           // end of the last long sleep that ended in the current app day, else the day's start
+    const by = {};
+    entries.filter(e => catOf(e) === 'sleep' && e.end != null).forEach(e => {
+      const s = by[e.tap || e.id] || (by[e.tap || e.id] = { ms: 0, end: 0 });
+      s.ms += e.end - e.start; s.end = Math.max(s.end, e.end);
+    });
+    return Object.values(by).reduce((up, s) => s.ms >= LONG_SLEEP && s.end <= now ? Math.max(up, s.end) : up, from);
+  }
+  /* o = { now, planahead, daystart ('04:00'), bed (planned bedtime of the current app day, minutes; after midnight < daystart or > 1440),
+           entries: taps, checkins: records } → null | { kind: 'evening' | 'morning', date, label } */
+  function due(o) {
+    const now = o.now, cut = hmMin(o.daystart || '04:00'), today = dayKey(now, cut), yest = addDays(today, -1);
+    const from = atMin(today, cut), entries = o.entries || [];
+    if (entries.some(e => e.end == null && catOf(e) === 'sleep')) return null;
+    const tapped = (a, b) => entries.some(e => isTap(e) && e.start >= a && e.start < b);
+    if (o.planahead === 'evening') {
+      if (isDone(o.checkins, today + '_evening')) return null;
+      const bed = o.bed < cut ? o.bed + 1440 : o.bed;
+      if (now >= atMin(today, bed - EARLY_MIN)) return tapped(from, now + 1) ? { kind: 'evening', date: today, label: 'Check-out?' } : null;
+      if (isDone(o.checkins, yest + '_evening')) return null;
+    }
+    if (isDone(o.checkins, yest + '_morning') || !tapped(atMin(yest, cut), from) || !tapped(gotUpAt(entries, from, now), now + 1)) return null;
+    return { kind: 'morning', date: yest, label: 'Check-in?' };
+  }
+  // the Plans button (always there on Today) → { label, done, kind (null = the page picks) }
+  function dayCheck(o) {
+    const cut = hmMin(o.daystart || '04:00'), today = dayKey(o.now, cut);
+    if (o.planahead === 'evening' && isDone(o.checkins, today + '_evening')) return { label: 'Check-out', done: true, kind: 'evening' };
+    const d = due(o);
+    if (d) return { label: d.kind === 'evening' ? 'Check-out' : 'Check-in', done: false, kind: d.kind };
+    const done = isDone(o.checkins, addDays(today, -1) + '_morning');
+    return { label: 'Check-in', done, kind: done ? 'morning' : null };
+  }
+
+  const api = { due, dayCheck, NAMES, STUCK_TYPES, NOIDEA, BONUS, MINGAP, OVER_MIN, LATE_MIN,
     hmMin, isoOf, midnight, atMin, dayStartMs, addDays, dayKey, clock, mins, fmtMin, weekday, weekStart,
     planFor, layoutDay, planSlots, subIdOf, catOf, endOf, nameOf, buildRows, isOpen, state, sayFor, entryChanges, recordRows, wallet, earned, closeEvents };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

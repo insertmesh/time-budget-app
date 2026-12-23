@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="rewards.css">
 <script src="../data/store.js"></script><script src="../data/defaults.js"></script>
 <script src="../data/missed.js"></script><script src="slider.js"></script>   <!-- 04k: change unplanned and autopilot times -->
-<script src="plans.logic.js"></script><script src="../data/plan_engine.js"></script>   <!-- 04r: "planned" from the Plans engine -->
+<script src="../data/holidays.js"></script><script src="plans.logic.js"></script><script src="../data/plan_engine.js"></script>   <!-- 04r: "planned" from the Plans engine -->
 <script src="checkin.logic.js"></script><script src="rewards.fx.js"></script>
 <script>
 // 04r: the Plans engine's day (goal entries, locked parts, calendar dates, chains); null = old day logic (no entries yet)
@@ -208,7 +208,7 @@ function mountSlider(c) {
 // a running tap was changed here: the tap screen forgets its open choices
 function calmTapScreen(d) {
   if (!d.flow) return;
-  d.flow.confirm = null; d.flow.undo = null; d.flow.quiet = null;
+  d.flow.confirm = null; d.flow.quiet = null;
   d.meta = Object.assign({}, d.meta || {}, { flow: Date.now() });
 }
 // writes the new parts over the time of the changed entry (and, in the slider, the one before it)

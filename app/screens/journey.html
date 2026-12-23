@@ -333,8 +333,8 @@ function preview() {
 }
 function applied() {
   var n = (S.ticks.work ? 1 : 0) + (S.ticks.weekend ? 1 : 0), subs = newSubs().filter(function (s) { return !S.subOff[s[1]]; }).length, F = fixedDates();
-  var h = top('Journey', null) + '<div class="card open"><h2>' + (S.planDone ? 'Saved in your plan' : 'Waiting in Plans as a draft') + '</h2><ul style="margin:0;padding-left:20px"><li>' + n + ' template' + (n === 1 ? '' : 's') + ' (' + (S.mode === 'add' ? 'added as new' : 'replaced') + ')</li>' + (S.ticks.goals ? '<li>Weekly goals for 8 categories</li>' : '') + (S.ticks.fixed && F.length ? '<li>' + F.reduce(function (s, f) { return s + f.days.length * 4; }, 0) + ' fixed dates in the calendar</li>' : '') + (subs ? '<li>' + subs + ' new subcategor' + (subs === 1 ? 'y' : 'ies') + '</li>' : '') + '</ul>' +
-    '<p class="small">' + (S.planDone ? 'It is part of your plan now. "Undo Journey" restores what it replaced and removes what it added.' : 'Nothing is saved yet. Open Plans and press "Accept changes" to keep it, or "Undo Journey" to discard it.') + '</p></div>';
+  var h = top('Journey', null) + '<div class="card open"><h2>Saved in your plan</h2><ul style="margin:0;padding-left:20px"><li>' + n + ' template' + (n === 1 ? '' : 's') + ' (' + (S.mode === 'add' ? 'added as new' : 'replaced') + ')</li>' + (S.ticks.goals ? '<li>Weekly goals for 8 categories</li>' : '') + (S.ticks.fixed && F.length ? '<li>' + F.reduce(function (s, f) { return s + f.days.length * 4; }, 0) + ' fixed dates in the calendar</li>' : '') + (subs ? '<li>' + subs + ' new subcategor' + (subs === 1 ? 'y' : 'ies') + '</li>' : '') + '</ul>' +
+    '<p class="small">It is part of your plan now. "Undo Journey" restores what it replaced and removes what it added.</p></div>';
   return h + '<div class="row">' + '<button class="btn primary" data-openplans="1">Open Plans</button>' + '<button class="btn warn" data-undo="1">Undo Journey</button><button class="btn" data-go="home">Back to Journey</button></div>';
 }
 function render() {
@@ -396,8 +396,8 @@ function toast(msg) {   // 04t (02r A8): plain information, no Undo inside (Undo
   var t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
   document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(function () { t.remove(); }, 4000);
 }
-// the one Undo / Accept bar: "Put it into my plan" is saved at once, so Accept only marks it accepted
-var BAR = TBBar.create({ render: function () { render(); } });
+// v0.11.012 F-103: "Put it into my plan" is saved at once; Done and Undo are on the bar
+var BAR = TBBar.create({ page: 'journey', apply: function () { if (S.undo) undoNow(); S.view = 'preview'; }, render: function () { render(); }, paint: function () { var w = $('#abar'); if (w) w.innerHTML = BAR.html(); } });
 TBBar.css();
 function toggle(arr, v) { var i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); }
 document.addEventListener('click', function (e) {
@@ -431,8 +431,8 @@ document.addEventListener('click', function (e) {
   if ((el = e.target.closest('[data-pday]'))) { S.pickDay = el.dataset.pday; render(); return; }
   if ((el = e.target.closest('[data-mode]'))) { S.mode = el.dataset.mode; render(); return; }
   if ((el = e.target.closest('[data-dec]'))) { S.decision = el.dataset.dec; render(); return; }
-  if (e.target.closest('[data-apply]')) { applyNow(); BAR.add('Journey put into your plan', function () { if (S.undo) undoNow(); S.view = 'preview'; }); S.view = 'applied'; render(); toast('Saved in your plan.'); return; }
-  if (e.target.closest('[data-undo]')) { undoNow(); BAR.reset(); S.view = 'home'; render(); toast('Journey undone: templates, goals, dates and activities are back as before.'); return; }
+  if (e.target.closest('[data-apply]')) { applyNow(); BAR.add({ what: 'Journey put into your plan', data: 1 }); S.view = 'applied'; render(); toast('Saved in your plan.'); return; }
+  if (e.target.closest('[data-undo]')) { undoNow(); BAR.clear(); S.view = 'home'; render(); toast('Journey undone: templates, goals, dates and activities are back as before.'); return; }
   if (e.target.closest('[data-openplans]')) { TBDefaults.go('plans'); return; }
   if (e.target.closest('[data-notnow]')) { S.introSeen = true; S.view = 'home'; render(); TBDefaults.go('tap'); return; }
 });

@@ -7,7 +7,9 @@
                                           'monthly' = today → end of this month)
      isDue(mode, lastRun, todayIso)    → true when the automatic import should run again (daily: new app day; monthly: new month)
      eventToDate(ev, opts)             → one Google event → { id, date, start, dur, d, sourceId } or null (skipped)
-     importPlan(existing, events, win, opts) → { put: [calendar_date], remove: [id], skipped: n } = what to change in TBData
+     allDayOf(ev)                      → one all-day Google event → { sourceId, from, to (last day), d } or null (v0.11.013 F-109)
+    importPlan(existing, events, win, opts) → { put: [calendar_date], remove: [id], skipped: n,
+                                                allDay: { put: [allday_event], remove: [id] } } = what to change in TBData
      planItems(date, segs, blocks, titleOf) → Plans' laid-out day → [{ title, date, start, end }] to send to the calendar
      eventBody(item, tz)               → a Google event body for one item (on the app's own "Time Budget plans" calendar)
 
@@ -17,6 +19,7 @@
   'use strict';
   const SOURCE = 'google';                 // calendar_date.source for imported dates (Journey's own dates use 'journey')
   const ID_PREFIX = 'gc_';
+  const ALLDAY_PREFIX = 'ga_';             // allday_event records, one per event and day
   const MAX_MIN = 16 * 60;                 // longer timed events (trips, "all week") are not day blocks → skipped
   const DEFAULT_K = 'a05';                 // Chores: unknown dates land here, marked "new" so the user picks the real category
 
@@ -43,15 +46,29 @@
     return lastRun.day.slice(0, 7) !== today.slice(0, 7);
   }
 
+  // cancelled, declined, or made by this app (plans sent to the calendar)
+  function notMine(ev) {
+    if (!ev || ev.status === 'cancelled') return true;
+    if ((ev.attendees || []).some(a => a.self && a.responseStatus === 'declined')) return true;
+    const p = ev.extendedProperties && ev.extendedProperties.private;
+    return !!(p && p.tb);
+  }
+
+  /* v0.11.013 F-109: an all-day event (birthday, trip). "Free" is Google's default for these, so it does not skip them.
+     Google's end date is exclusive → `to` is the last day it is on. */
+  function allDayOf(ev) {
+    const DAY = /^\d{4}-\d{2}-\d{2}$/;
+    if (notMine(ev) || !ev.start || !DAY.test(ev.start.date || '')) return null;
+    const from = ev.start.date, end = ev.end && DAY.test(ev.end.date || '') ? addDays(ev.end.date, -1) : from;
+    return { sourceId: ev.id, from, to: end < from ? from : end, d: (ev.summary || 'All-day event').trim() };
+  }
+
   /* Google gives local wall time with an offset ("2026-12-05T09:30:00+01:00"); new Date() turns it into this device's time. */
   function eventToDate(ev, opts) {
     opts = opts || {};
-    if (!ev || ev.status === 'cancelled') return null;
-    if (!ev.start || !ev.start.dateTime || !ev.end || !ev.end.dateTime) return null;     // all-day dates (holidays, birthdays)
+    if (notMine(ev)) return null;
+    if (!ev.start || !ev.start.dateTime || !ev.end || !ev.end.dateTime) return null;     // all-day events are not time blocks (allDayOf)
     if (ev.transparency === 'transparent') return null;                                   // marked "free" in the calendar
-    if ((ev.attendees || []).some(a => a.self && a.responseStatus === 'declined')) return null;
-    const p = ev.extendedProperties && ev.extendedProperties.private;
-    if (p && p.tb) return null;                                                           // made by this app (plans sent to the calendar)
     const s = new Date(ev.start.dateTime), e = new Date(ev.end.dateTime);
     if (isNaN(s) || isNaN(e)) return null;
     const dur = Math.round((e - s) / 60000);
@@ -77,16 +94,30 @@
        2. Only dates inside the window are touched; the past (before today) is never changed.
        3. New event → new record, approved:false ("new" tag in Plans), category from guessK.
        4. Known event with a new time/length/title/date → updated; the user's category (k, sub) and approval stay.
-       5. A 'google' record in the window whose event is gone (deleted, cancelled, declined, now all-day) → removed. */
+       5. A 'google' record in the window whose event is gone (deleted, cancelled, declined, now all-day) → removed.
+     v0.11.013 F-109: all-day events → one allday_event record per day in the window (opts.allDay = the existing ones);
+     same rules: changed → written again, gone → removed, days before the window stay. */
   function importPlan(existing, events, win, opts) {
     existing = existing || [];
     const inWin = d => d >= win.from && d <= win.to;
     const byId = {}; existing.forEach(r => { byId[r.id] = r; });
     const seen = new Set(), put = [];
+    const oldDays = opts && opts.allDay || [], dayById = {}, daySeen = new Set(), dayPut = [];
+    oldDays.forEach(r => { dayById[r.id] = r; });
     let skipped = 0;
     (events || []).forEach(ev => {
       const x = eventToDate(ev, opts);
-      if (!x) { skipped++; return; }
+      if (!x) {
+        const a = allDayOf(ev);
+        if (!a) { skipped++; return; }
+        for (let d = a.from > win.from ? a.from : win.from; d <= a.to && d <= win.to; d = addDays(d, 1)) {
+          const id = ALLDAY_PREFIX + String(a.sourceId).replace(/[^A-Za-z0-9_-]/g, '_') + '_' + d, old = dayById[id];
+          if (daySeen.has(id)) continue;
+          daySeen.add(id);
+          if (!old || old.d !== a.d) dayPut.push({ id, date: d, d: a.d, sourceId: a.sourceId, source: SOURCE });
+        }
+        return;
+      }
       if (!inWin(x.date) || seen.has(x.id)) return;
       seen.add(x.id);
       const old = byId[x.id];
@@ -98,7 +129,8 @@
       }
     });
     const remove = existing.filter(r => r.source === SOURCE && inWin(r.date) && !seen.has(r.id)).map(r => r.id);
-    return { put, remove, skipped };
+    const dayRemove = oldDays.filter(r => r.source === SOURCE && inWin(r.date) && !daySeen.has(r.id)).map(r => r.id);
+    return { put, remove, skipped, allDay: { put: dayPut, remove: dayRemove } };
   }
 
   /* segs = PL.layoutDay(plan) result, blocks = plan.blocks. Calendar dates and gaps are not sent back.
@@ -161,7 +193,7 @@
     return 'Last import: ' + (isoOf(d) === isoOf(n) ? 'today ' + hhmm : isoOf(d) + ' ' + hhmm);
   }
 
-  const api = { resultText, errorText, statusText, SOURCE, ID_PREFIX, DEFAULT_K, MAX_MIN, window: window_, isDue, eventToDate, guessK, importPlan, planItems, eventBody, stamp, addDays, endOfMonth, dayStartDate };
+  const api = { resultText, errorText, statusText, SOURCE, ID_PREFIX, ALLDAY_PREFIX, allDayOf, DEFAULT_K, MAX_MIN, window: window_, isDue, eventToDate, guessK, importPlan, planItems, eventBody, stamp, addDays, endOfMonth, dayStartDate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBCalLogic = api;
 })(typeof self !== 'undefined' ? self : this);

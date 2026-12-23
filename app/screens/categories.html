@@ -7,7 +7,7 @@
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
 <script src="abar.js"></script>
-<script src="plans.logic.js"></script>
+<script src="../data/holidays.js"></script><script src="plans.logic.js"></script>
 <script src="../data/plan_engine.js"></script>
 <script src="categories.logic.js"></script>
 <style>
@@ -159,7 +159,7 @@ function load() {
 const REC_T = ['subcategory', 'entry', 'goal', 'template', 'chain'];
 function pic() {
   const recs = {}, taps = {};
-  REC_T.forEach(t => TBData.list(t).forEach(r => { const o = JSON.parse(JSON.stringify(r)); delete o.u; recs[t + '|' + r.id] = o; }));
+  REC_T.forEach(t => TBData.list(t).forEach(r => TBBar.recFields(recs, t, r)));
   let es = []; try { es = TBData.entries(); } catch (e) { es = []; }
   es.forEach(t => { taps[t.id] = { cat: t.cat ?? null, tile: t.tile ?? null, sub: t.sub ?? null, detail: t.detail ?? null }; });
   return TBBar.flat({ rec: recs, tap: taps });
@@ -167,15 +167,15 @@ function pic() {
 function undoDiff(d) {
   saving = true;
   try {
-    Object.keys(d).forEach(path => {
-      const i = path.indexOf('/'), area = path.slice(0, i), key = path.slice(i + 1), v = d[path];
-      if (area === 'rec') { const [t, id] = key.split('|'); if (v === undefined) TBData.remove(t, id); else { const o = Object.assign({}, v); delete o.deleted; TBData.put(t, o); } }
-      else if (area === 'tap' && v) { try { TBData.updateEntry(key, v); } catch (e) { /* tap gone */ } }
+    TBBar.recGroups(d).forEach(g => {
+      const x = TBBar.recBack(TBData.get(g.type, g.id), g.id, g.fields); if (!x) return;
+      if (x.remove) TBData.remove(g.type, g.id); else TBData.put(g.type, x.put);
     });
+    Object.keys(d).forEach(path => { if (path.startsWith('tap/') && d[path]) { try { TBData.updateEntry(path.slice(4), d[path]); } catch (e) { /* tap gone */ } } });
   } finally { saving = false; }
   load();
 }
-const BAR = TBBar.create({ saved: true, render: () => { render(); } });   // v0.11.011 F-100: saved at once: no Accept
+const BAR = TBBar.create({ page: 'categories', apply: d => undoDiff(d), render: () => { render(); }, paint: () => paintBar() });   // v0.11.012 F-103
 TBBar.css();
 // write one result of TBCatsLogic (+ the derived old goal records) as ONE change on the bar
 function apply(r, label) {
@@ -194,7 +194,7 @@ function apply(r, label) {
     }
   } finally { saving = false; }
   const d = TBBar.diff(pre, pic());
-  if (d) BAR.add(label, () => undoDiff(d));
+  if (d) BAR.add({ what: label, data: d });
   load(); return true;
 }
 
@@ -267,7 +267,7 @@ function toGoals(cat, sub) {
 }
 document.addEventListener('toggle', ev => { if (ev.target.id === 'archive') S.arch = ev.target.open; }, true);
 document.addEventListener('click', ev => {
-  if (ev.target.closest('.abar')) { if (BAR.click(ev.target)) paintBar(); return; }
+  if (ev.target.closest('.abar')) { BAR.click(ev.target); return; }
   const t = ev.target.closest('button'); if (!t) return;
   const d = t.dataset;
   if (d.back) { toGoals(''); return; }
@@ -296,7 +296,7 @@ document.addEventListener('change', ev => {
   render();
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'actNew') { ev.preventDefault(); document.querySelector('[data-actadd]').click(); } });
-// Entry points: Goals → "Add or change activities in Categories ›" (#cat=a09), More → Categories. Old links: #goals → Plans → Goals, #chains → Plans → Templates.
+// Entry points: Goals → "Add or change activities in Categories ›" (#cat=a09), Settings → More → Categories. Old links: #goals → Plans → Goals, #chains → Plans → Templates.
 function fromHash() {
   const p = new URLSearchParams(location.hash.slice(1)), id = p.get('cat');
   if (p.has('chains')) { try { if (window.parent !== window) { TBDefaults.go('plans', 'templates'); return; } } catch (e) {} location.replace('plans.html#templates'); return; }

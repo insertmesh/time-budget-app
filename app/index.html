@@ -11,7 +11,8 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <!--
   Time Budget app with its navigation (step 02k_app_navigation, 2026-11-18).
-  Bottom bar: Tap · Plans · Overviews · Rewards · More (design: ..\mockup\02k_navigation\navigation.html).
+  Bottom bar: Tap · Plans · Overviews · Rewards · Settings (design: ..\mockup\02k_navigation\navigation.html;
+  v0.11.012 F-101: Settings as its own tab, More opens on top of it: ..\mockup\10_settings_tab\settings_tab.html).
   Tap = the REAL working tap timer (timer.html, step 04b; data saved in this browser).
   All other screens = the approved design mockups from ..\mockup\ (look only, they don't work yet).
   Open: double-click this file. Keep the folders app\ and mockup\ next to each other.
@@ -102,12 +103,28 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 <script src="data/store.js"></script>
 <script src="data/defaults.js"></script>
 <script src="calendar/calendar.logic.js"></script>
+<script src="data/holidays.js"></script>   <!-- v0.11.013 F-109: all-day names; public holidays refresh below -->
+<script src="screens/plans.logic.js"></script>   <!-- v0.11.012 F-103: saveOldDraft -->
 <script src="calendar/calendar.js"></script>
 <script>(function () { const run = () => { if (window.TBCal && !document.hidden) TBCal.auto(); }; window.addEventListener("load", () => setTimeout(run, 3000)); setInterval(run, 10 * 60 * 1000); document.addEventListener("visibilitychange", run); })();</script>
+<script>/* v0.11.013 F-109: public holidays (once a country is chosen): about once a month and at a new year, only while the app is open and online */
+(function () {
+  if (!window.TBHolidays) return;
+  const H = TBHolidays.createService({ data: TBData, fetch: u => fetch(u), today: () => TBDefaults.dayKey(), online: () => navigator.onLine !== false });
+  const run = () => { if (!document.hidden) H.update().catch(() => {}); };
+  window.addEventListener('load', () => setTimeout(run, 2000)); window.addEventListener('online', run);
+  setInterval(run, 10 * 60 * 1000); document.addEventListener('visibilitychange', run);
+  let t; TBData.onChange(w => { if (w === 'records') { clearTimeout(t); t = setTimeout(run, 1500); } });   // chosen on another screen or device
+})();</script>
 <script src="themes.data.js"></script>   <!-- 04l: tile themes for the Tap tab icon -->
 <script src="themes.js"></script>
 <script>
 (function () {
+// v0.11.012 F-103: changes the old version had not accepted yet are saved at the first start, for every screen
+try {
+  const old = TBPlansLogic.saveOldDraft(TBData, localStorage);
+  if (old.length) { const K = 'sam10.timeBudget.local.plansPush'; localStorage.setItem(K, JSON.stringify([...new Set((JSON.parse(localStorage.getItem(K)) || []).concat(old))])); }
+} catch (e) { console.warn('old plan draft not saved:', e); }
 const $ = id => document.getElementById(id);
 const M = '../mockup/';
 const A = M + 'v6/assets/';
@@ -151,9 +168,9 @@ const ICON = {
   plans: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M7 14h4M7 17h7"/></svg>',
   overviews: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>',
   rewards: '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
-  more:  '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>'
+  settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'   // v0.11.012 F-101
 };
-const TABS = [['tap','Tap'],['plans','Plans'],['overviews','Overviews'],['rewards','Rewards'],['more','More']];
+const TABS = [['tap','Tap'],['plans','Plans'],['overviews','Overviews'],['rewards','Rewards'],['settings','Settings']];   // v0.11.012 F-101
 
 /* ---------- screens: the real timer + the approved mockups (plain names, Decision 2026-11-17) ---------- */
 const PAGE = {
@@ -170,8 +187,8 @@ const PAGE = {
 const REAL = { tap: 1, plans: 1, overviews: 1, rewards: 1, checkin: 1, more: 1, sync: 1, feedback: 1, categories: 1, goals: 1, settings: 1, journey: 1, rules: 1, tour: 1, yes: 1 };         // screens that work for real (no "Preview" label)
 const TITLE = { tap: 'Tap', plans: 'Plans', overviews: 'Overviews', rewards: 'Rewards', more: 'More', categories: 'Categories', goals: 'Goals',
   settings: 'Settings', rules: 'Rules', tour: 'Tour', checkin: 'Check-in', journey: 'Journey', yes: 'Yes-check', sync: 'Sync', feedback: 'Feedback' };
-const MORE = [['sync','⟳','Sync · Google Drive'],['categories','▤','Categories'],['goals','◎','Goals'],['settings','⚙','Settings'],['rules','?','Rules'],['tour','▶','Tour'],['feedback','✎','Feedback & bugs'],
-  ['checkin','☾','Check-in'],['journey','➶','Journey · shape your week']];   // 04q7: Yes-check entry removed (lives in Plans → Goals)
+// v0.11.012 F-102: the pages that have no other fixed place, sorted by name. Goals is in Plans, Sync and Settings are on the Settings tab.
+const MORE = [['categories','▤','Categories'],['checkin','☾','Check-in'],['feedback','✎','Feedback & bugs'],['journey','➶','Journey'],['rules','?','Rules'],['tour','▶','Tour']];
 const MOCK = { plans: '/02a_plans/plans.html', overviews: '/02c_overviews/overviews.html', rewards: '/02d_rewards/rewards.html',
   settings: '/02e_settings/settings.html', checkin: '/06_checkin/checkin.html', journey: '/07_journey/journey.html' };
 const pathOf = u => decodeURIComponent(new URL(u, location.href).pathname);
@@ -192,11 +209,11 @@ const cur = () => S.stacks[S.tab][S.stacks[S.tab].length - 1];
 function makeFrame(entry) {
   const f = document.createElement('iframe');
   f.title = TITLE[entry.id];
-  if (entry.id === 'more') f.srcdoc = moreDoc(); else f.src = entry.url;
+  if (entry.id === 'more') { f.srcdoc = moreDoc(); f.onload = refreshMore; } else f.src = entry.url;
   $('frames').appendChild(f);
   entry.frame = f;
 }
-function moreDoc() {   // the More list
+function moreDoc() {   // the More list (opens on top of the Settings tab)
   const css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n);
   return `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Literata:opsz,wght@7..72,600&display=swap">
   <style>body{margin:0;padding:14px 16px;background:${v('--surface')};color:${v('--ink')};font:15px/1.5 Figtree,system-ui,sans-serif}
@@ -207,20 +224,32 @@ function moreDoc() {   // the More list
 html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; }</style></head><body><h1>More</h1>
   ${MORE.map(([k, i, l]) => `<button class="${/coming/.test(l) ? 'soon' : ''}" onclick="parent.postMessage({tbPush:'${k}'},'*')"><i>${i}</i>${l}<b>›</b></button>`).join('')}
-  <p>Export / import of your tapped data: on the Tap screen, below the timer.</p>
-  <p>Storage on this device: ${STORE}</p>
-  <p>Sync: ${syncLine()}</p></body></html>`;
+  <p>Export / import of your data: Settings › Data &amp; calendar › Backup.</p>
+  <p id="store">Storage on this device: ${STORE}</p>
+  <p id="sync">Sync: ${syncLine()}</p></body></html>`;
+}
+// fresh lines in an open More page (no reload: that would add a step to the phone's back button)
+function refreshMore() {
+  S.stacks.settings.forEach(en => {
+    const d = en.id === 'more' && en.frame && en.frame.contentDocument;
+    if (!d || !d.getElementById('sync')) return;
+    d.getElementById('store').textContent = 'Storage on this device: ' + STORE;
+    d.getElementById('sync').textContent = 'Sync: ' + syncLine();
+  });
 }
 function syncLine() {
   const i = window.TBSync ? TBSync.info() : null;
   if (!i || !i.on) return 'off (data on this device only)';
-  return { ok: 'on, synced', syncing: 'on, syncing…', paused: 'paused: open Sync to resume', offline: 'on, offline (catches up later)', error: 'problem, see Sync' }[i.status] || i.status;
+  return { ok: 'on, synced', syncing: 'on, syncing…', paused: 'paused: Settings › Open Sync to resume', offline: 'on, offline (catches up later)', error: 'problem, see Settings › Open Sync' }[i.status] || i.status;
 }
 
 /* ---------- messages from the screens ---------- */
 window.addEventListener('message', e => {
   const m = e.data || {};
-  if (m.tbPush === 'feedback') return push('feedback', PAGE.feedback + '?from=app&screen=' + (S.last || 'tap'));   // 04i: preselect the last screen seen
+  if (m.tbPush === 'feedback') return push('feedback', PAGE.feedback + '?from=app&screen=' + (S.last || 'settings'));   // 04i: preselect the last screen seen (none = Settings all the time)
+  if (m.tbPush === 'settings') return openSettings(m.hash);   // v0.11.012 F-101: every way to Settings goes to its tab
+  if (m.tbPush === 'more') return openMore();                 // v0.11.012 F-102
+  if (m.tbPush === 'tap' && !m.hash) return toTap();          // v0.11.013 F-108
   if (m.tbPush && PAGE[m.tbPush]) {                // 04h: real screens call TBDefaults.go(key, hash)
     const url = PAGE[m.tbPush] && m.hash ? PAGE[m.tbPush].split('#')[0] + '#' + String(m.hash).replace(/^#/, '') : undefined;
     if (S.stacks[m.tbPush] && m.tbPush !== S.tab) {   // a tab (Tap / Plans / Overviews / Rewards): switch to it
@@ -246,28 +275,40 @@ window.addEventListener('message', e => {
 function route(k, href) {
   const st = S.stacks[S.tab];
   if (st.length > 1 && st[st.length - 2].id === k) return back();
+  if (k === 'settings') return openSettings(new URL(href, location.href).hash);
   if (S.stacks[k] && k !== S.tab) return goTab(k);   // a link to Tap / Plans / … switches to that tab
   if (k !== S.tab) push(k, PAGE[k] === null ? null : (k === 'goals' || k === 'categories' ? PAGE[k].split('#')[0] + (new URL(href, location.href).hash || (k === 'goals' ? '#goals' : '')) : PAGE[k]));
 }
 
 /* ---------- moves ---------- */
-function goTab(k, ok) {
+// v0.11.013 F-108: "back to tapping" = the tap screen itself, not a second one on top; a finished Check-in does not stay behind
+function toTap() {
+  const st = S.stacks[S.tab];
+  if (S.tab !== 'tap' && st.length > 1 && st[st.length - 1].id === 'checkin') { const e = st.pop(); if (e.frame) e.frame.remove(); }
+  S.stacks.tap.splice(1).forEach(e => e.frame && e.frame.remove());
+  S.tab = 'tap'; show();
+}
+function goTab(k) {
   if (k === S.tab) {                               // tapping the current tab: back to its first screen
     const st = S.stacks[k];
     if (st.length > 1) { st.splice(1).forEach(e => e.frame && e.frame.remove()); show(); }
     return;
   }
-  if (!ok) return plansGuard(() => goTab(k, true));
   S.tab = k; show();
 }
-// 04l: leaving Plans with unsaved changes (bottom bar, back) → Plans' own Save / Review / Revert sheet (TBPlans.askLeave in plans.html).
-// Save or Revert then continues to the tab you picked; Review keeps you on Plans.
-function plansGuard(go) {
-  const e = cur();
-  if (S.tab !== 'plans' || !e || e.id !== 'plans' || !e.frame) return go();
-  let P = null; try { P = e.frame.contentWindow.TBPlans; } catch (err) { /* not loaded yet */ }
-  if (P && typeof P.isDirty === 'function' && P.isDirty() && typeof P.askLeave === 'function') P.askLeave(go);
-  else go();
+// v0.11.012 F-101: the Settings tab on its first page; key = the row to scroll to (data-key in settings.html)
+function openSettings(hash) {
+  const st = S.stacks.settings, top = st[0], key = String(hash || '').replace(/^#/, ''), loaded = !!top.frame;
+  st.splice(1).forEach(e => e.frame && e.frame.remove());
+  if (key && !loaded) top.url = PAGE.settings + '#' + key;
+  S.tab = 'settings'; show();
+  if (key && loaded) top.frame.contentWindow.postMessage({ tbGoto: key }, '*');
+}
+// v0.11.012 F-102: More = a page on top of the Settings tab
+function openMore() {
+  const st = S.stacks.settings;
+  st.splice(1).forEach(e => e.frame && e.frame.remove());
+  S.tab = 'settings'; push('more');
 }
 function push(id, url) { S.stacks[S.tab].push({ id, url: url || PAGE[id] }); show(); }
 function back() {
@@ -276,19 +317,47 @@ function back() {
   else if (S.tab !== 'tap') goTab('tap');
 }
 
+/* ---------- the phone's back button (v0.11.012 F-102): one history step per page on top of the Settings tab ---------- */
+let H = 0, hWait = null;                          // our history steps · waiting for our own history.go
+const depth = () => S.tab === 'settings' ? S.stacks.settings.length - 1 : 0;
+function syncHistory() {
+  if (hWait) return;
+  const d = depth();
+  while (H < d) history.pushState({ tb: ++H }, '');
+  if (H > d) {
+    hWait = setTimeout(() => { hWait = null; H = d; }, 1000);
+    history.go(d - H);
+  }
+}
+window.addEventListener('popstate', e => {
+  const n = (e.state && e.state.tb) || 0, own = !!hWait;
+  clearTimeout(hWait); hWait = null; H = n;
+  if (!own && depth() > n) {                      // the phone's back button
+    S.stacks.settings.splice(n + 1).forEach(en => en.frame && en.frame.remove());
+    return show();
+  }
+  syncHistory();
+});
+
 /* ---------- draw ---------- */
 function show() {
   const e = cur();
-  if (e.id !== 'more' && e.id !== 'feedback') S.last = e.id;   // 04i: the screen a feedback is most likely about
-  if (!e.frame) makeFrame(e);
-  [...$('frames').children].forEach(f => f.classList.toggle('off', f !== e.frame));
+  if (!['more', 'feedback', 'settings'].includes(e.id)) S.last = e.id;   // 04i: the screen a feedback is most likely about · v0.11.013 F-110: the one seen before Settings
+  const fresh = !e.frame;
+  if (fresh) makeFrame(e);
+  [...$('frames').children].forEach(f => {   // v0.11.012 F-104: a screen that goes out of sight is told (it sends what waits)
+    if (f !== e.frame && !f.classList.contains('off') && f.contentWindow) f.contentWindow.postMessage({ tbHidden: 1 }, '*');
+    f.classList.toggle('off', f !== e.frame);
+  });
   const st = S.stacks[S.tab], sh = $('subhead');
   sh.hidden = st.length < 2;
   if (!sh.hidden) sh.innerHTML = `<button class="backbtn" id="subBack"><span class="chev">‹</span>${TITLE[st[st.length - 2].id]}</button><b>${TITLE[e.id]}</b>`;
   if (S.tab !== 'tap') S.covered = false;
   $('preview').hidden = !!REAL[e.id];                         // label every design-only screen (04d)
-  if (e.id === 'more' && e.frame) e.frame.srcdoc = moreDoc();  // fresh sync line
+  if (e.id === 'more') refreshMore();                          // fresh sync line
   S.sig = ''; drawBar();
+  // a history step made while a new frame still loads gets doubled: wait for the frame
+  if (fresh) e.frame.addEventListener('load', syncHistory, { once: true }); else syncHistory();
 }
 function drawBar() {
   const run = S.run, id = run && BYNAME[run.name.split(' · ')[0].trim()];
@@ -318,9 +387,15 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || /[?&]sw\b
 if (navigator.storage && navigator.storage.persist) {
   navigator.storage.persist().then(ok => {
     STORE = ok ? 'kept (the browser will not clear it by itself)' : 'normal (the browser may clear it when space runs low; export now and then)';
-    const m = S.stacks.more[0].frame; if (m) m.srcdoc = moreDoc();
+    refreshMore();
   });
 } else STORE = 'normal (this browser cannot promise to keep it)';
+
+// v0.11.012 F-101 / F-102: an address that ends in #more, #settings or #settings=<row> opens that place
+const at = location.hash.slice(1);
+if (/^(more|settings(=\w+)?)$/.test(at)) S.last = null;   // v0.11.013 F-110: started on Settings: no screen was seen before it
+if (at === 'more') openMore();
+else if (/^settings(=\w+)?$/.test(at)) openSettings(at.split('=')[1]);
 })();
 </script>
 </body>

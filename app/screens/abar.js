@@ -1,99 +1,151 @@
-/* Time Budget – the one Undo / Undo all / Accept changes bar (step 04t_bar_categories, design 02r A8 v2–v5:
-   mockup\02r_goals_categories\plans.html → vBar / barundo / barundoall / acceptAll, rules in 02r_NOTES.md).
+/* Time Budget – the Done bar and the Undo bar (v0.11.012 F-103; before: Undo / Accept bar, step 04t_bar_categories).
 
-   One bar per page (Days, Goals, Calendar, Templates, Categories, Journey, Sleep screen): each page keeps its own list of
-   changes, and Undo never touches another page. No pop-up Undos anywhere; toasts are plain information.
-     const bar = TBBar.create({ accept, dirty, render })
-       accept()  → keeps the page's changes (writes a draft, marks the week accepted …); called by "Accept changes"
-       dirty()   → optional: true while the page has changes not accepted that the list does not know (e.g. a draft from last visit)
-       render()  → draw the page again after Undo / Undo all / Accept
-     bar.add(text, undo)   one change: text = what the bar says ("Block moved up"), undo() puts it back
-     bar.html()            the bar ('' until the page has used it; then it keeps its place)
-     bar.click(target)     handles a click inside the bar → true when it was one
-   Place: at the end of the page content (04w, S25), not sticky.
-   Rules: Undo = one step back (also after Accept: it then makes Accept tappable again) · Undo all = back to before the first
-   change not accepted (only with 2+ waiting) · Accept changes = keep all, then light grey until the next change.
-
-   v0.11.011 F-100: TBBar.create({ saved: true, render }) = for pages that save every change at once (Settings, Goals,
-   Categories). No Accept button; head "✓ Saved · n changes" (n = steps that can be undone in this visit) or "✓ Saved".
-   Undo = one step back · Undo all = every step of this visit (with 2+). canAccept() is false, accept() does nothing.
-   The list holds MAX steps, so after more changes than that Undo all goes back MAX steps, not to the start. */
+   Every page saves each change at once. One bar object per page (Settings, Categories, Journey, Plans → Days / Goals /
+   Calendar / Templates), never on the Tap screen.
+     const bar = TBBar.create({ page, apply, render, paint, reset, always, onDone })
+       page     → name of the page's list in sessionStorage (kept until the app is fully closed)
+       apply(d) → puts back one change: d = the data given to add()
+       render() → draw the page again after Undo / Undo all / Done / Reset all
+       paint()  → draw only the bar again (default: render)
+       reset()  → optional, shows "Reset all": resets the page's data, returns { what, data } or null (nothing to reset)
+       always   → the Undo bar shows even before the first change
+       armedText → optional: the second-tap text of "Reset all" (default "Tap again to reset")
+       mode()   → optional (v0.11.012 F-104, Calendar painting): null, or { label, changed, end() } while a mode runs: the floating
+                  bar always shows (label until something changed; the mode's changes count as one), Done calls end() first,
+                  the Undo bar is grey
+       onDone() → optional: things that follow "Done"
+     bar.add({ what, before, after, data })   one change that was just made
+     bar.asDone({ what, data })   a change that counts as "Done" by itself (waiting changes go into the same bundle)
+     bar.html()      floating bar (changes since the last Done) + Undo bar (end of the page)
+     bar.click(t)    handles a click inside them → true when it was one
+   Rules: Done bundles the changes since the last Done; a new Done replaces the old bundle. Undo (n) = one change of the
+   bundle, newest first · Undo all = the whole bundle · both (and Reset all) are grey while changes wait for Done.
+   Reset all = two taps, counts as one Done. */
 (function (root) {
   'use strict';
-  const MAX = 20;
+  const MAX = 200, KEY = 'sam10.timeBudget.bar.', NONE = '\u0000u';
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // JSON that keeps "was not there" (undefined) as a key
+  const pack = v => JSON.stringify(v, (k, x) => x === undefined ? NONE : x);
+  function open(v) {
+    if (v && typeof v === 'object') Object.keys(v).forEach(k => { if (v[k] === NONE) v[k] = undefined; else open(v[k]); });
+    return v;
+  }
+  const given = v => v != null && v !== '';
 
   function create(o) {
     o = o || {};
-    const S = { log: [], undone: false, open: false, on: false };
-    const waiting = () => S.log.filter(l => !l.acc).length;
-    const saved = !!o.saved;   // v0.11.011 F-100: every change is saved at once, nothing to accept
-    const dirty = () => { try { return !!(o.dirty && o.dirty()); } catch (e) { return false; } };
+    const key = KEY + (o.page || 'page');
+    let store = o.store;
+    if (store === undefined) { try { store = root.sessionStorage || null; } catch (e) { store = null; } }
+    let mem = null, shown = false, armed = null;
+    function get() {   // read each time: the same page can be open twice in the app
+      let s = mem;
+      if (store) { try { const x = store.getItem(key); if (x != null) s = x; } catch (e) { /* memory copy */ } }
+      try { if (s) return open(JSON.parse(s)); } catch (e) { /* start empty */ }
+      return { p: [], b: [], used: false };
+    }
+    function put(st) {
+      mem = pack(st);
+      if (store) { try { store.setItem(key, mem); } catch (e) { /* full: memory only */ } }
+    }
     const redraw = () => { if (o.render) o.render(); };
+    const paint = () => { if (o.paint) o.paint(); else redraw(); };
+    const entry = e => ({ what: String((e && e.what) || 'Change'), before: e ? e.before : undefined, after: e ? e.after : undefined, data: e ? e.data : undefined });
+    const back = e => { if (o.apply) o.apply(e.data); };
+    function disarm() { if (armed === null) return false; clearTimeout(armed); armed = null; return true; }
     const bar = {
-      get used() { return S.on || dirty(); },
-      get waiting() { return waiting(); },
-      get list() { return S.log.map(l => ({ txt: l.txt, acc: l.acc })); },
-      canAccept() { return !saved && (waiting() > 0 || S.undone || dirty()); },
-      add(txt, undo) {
-        S.log.push({ txt: String(txt || 'Change'), undo: typeof undo === 'function' ? undo : null, acc: false });
-        if (S.log.length > MAX) S.log.shift();   // the oldest step can't be undone any more
-        S.on = true; S.undone = false;
+      get pending() { return get().p.length; },
+      get count() { return get().b.length; },
+      get armed() { return armed !== null; },
+      get list() { const s = get(); return (s.p.length ? s.p : s.b).map(e => ({ what: e.what, before: e.before, after: e.after })); },
+      add(e) {
+        const s = get();
+        s.p.push(entry(e)); if (s.p.length > MAX) s.p.shift();   // the oldest step can't be undone any more
+        s.used = true; disarm(); put(s);
+      },
+      asDone(e) {
+        const s = get(); s.b = s.p.concat(entry(e)).slice(-MAX); s.p = []; s.used = true; disarm(); put(s);
+      },
+      done() {
+        const s = get(); if (!s.p.length) return false;
+        s.b = s.p; s.p = []; put(s);
+        if (o.onDone) o.onDone();
+        return true;
       },
       undo() {
-        const l = S.log.pop(); if (!l) return false;
-        if (l.undo) l.undo();
-        if (l.acc) S.undone = true;
+        const s = get(); if (s.p.length || !s.b.length) return false;
+        const e = s.b.pop(); put(s); back(e);
         return true;
       },
       undoAll() {
-        const i0 = saved ? (S.log.length ? 0 : -1) : S.log.findIndex(l => !l.acc); if (i0 < 0) return false;
-        for (let i = S.log.length - 1; i >= i0; i--) if (S.log[i].undo) S.log[i].undo();
-        S.log.splice(i0);
+        const s = get(); if (s.p.length || !s.b.length) return false;
+        const all = s.b.slice().reverse(); s.b = []; put(s); all.forEach(back);
         return true;
       },
-      accept() {
-        if (!bar.canAccept()) return false;
-        if (o.accept) o.accept();
-        S.log.forEach(l => { l.acc = true; }); S.undone = false; S.open = false; S.on = true;
+      tapReset() {   // first tap arms (5 s), second tap resets
+        if (!o.reset || get().p.length) { disarm(); return false; }
+        if (armed === null) {
+          armed = setTimeout(() => { armed = null; paint(); }, 5000);
+          return false;
+        }
+        disarm();
+        const r = o.reset(); if (!r) return false;
+        const s = get(); s.b = [entry(r)]; s.p = []; s.used = true; put(s);
         return true;
       },
-      markAccepted() { if (saved) return; S.log.forEach(l => { l.acc = true; }); S.undone = false; },   // written by another way (e.g. Journey's own record)
-      reset() { S.log = []; S.undone = false; S.open = false; S.on = false; },
+      disarm,
+      clear() { disarm(); shown = false; put({ p: [], b: [], used: false }); },
       html() {
-        if (!bar.used) return '';
-        const n = saved ? S.log.length : waiting(), last = S.log[S.log.length - 1];
-        const head = saved ? (n ? `✓ Saved · ${n} change${n > 1 ? 's' : ''}` : '✓ Saved')
-          : n ? `● ${n} change${n > 1 ? 's' : ''} not accepted` : (S.undone || dirty()) ? '● Changed back, not accepted' : '✓ All accepted';
-        let h = `<div class="abar" role="region" aria-label="${saved ? 'Undo changes' : 'Undo and accept changes'}"><button type="button" class="cnt" data-barlist="1" aria-expanded="${S.open}">${head} <span>${S.open ? '▾' : '▴'}</span><small>${last ? (last.acc ? '✓ ' : '') + esc(last.txt) : 'Nothing to undo on this page.'}</small></button>`;
-        h += `<div class="btns"><button type="button" class="btn undo" data-barundo="1"${S.log.length ? '' : ' disabled'}>Undo</button><button type="button" class="btn undo" data-barundoall="1"${n > 1 ? '' : ' disabled'}>Undo all</button>${saved ? '' : `<button type="button" class="btn green" data-baraccept="1"${bar.canAccept() ? '' : ' disabled'}>Accept changes</button>`}</div>`;
-        if (S.open) h += '<div class="list">' + S.log.slice().reverse().map(l => `<div>${saved || l.acc ? '✓ ' : '● '}${esc(l.txt)}</div>`).join('') + '</div>';
-        return h + '</div>';
+        const s = get(), n = s.p.length, m = s.b.length, md = o.mode ? o.mode() : null;
+        if (!s.used && !o.always) return '';
+        const off = n || !m || md ? ' disabled' : '';
+        let h = `<div class="abar abar-undo" role="region" aria-label="Undo changes"><div class="btns"><button type="button" class="btn" data-barundo="1"${off}>${m ? `Undo (${m})` : 'Undo'}</button><button type="button" class="btn" data-barundoall="1"${off}>Undo all</button>`;
+        if (o.reset) h += `<button type="button" class="btn${armed !== null ? ' armed' : ''}" data-barreset="1"${n || md ? ' disabled' : ''}>${armed !== null ? esc(o.armedText || 'Tap again to reset') : 'Reset all'}</button>`;
+        h += `</div><button type="button" class="showrow" data-barlist="1" aria-expanded="${shown}"><span>Show changes</span><span aria-hidden="true">${shown ? '▴' : '▾'}</span></button>`;
+        if (shown) {
+          const L = (n ? s.p : s.b).slice().reverse();
+          h += '<div class="list">' + (L.length ? L.map(e => `<div>${esc(e.what)}${given(e.before) && given(e.after) ? `: ${esc(e.before)} → ${esc(e.after)}` : ''}</div>`).join('') : '<div>No changes.</div>') + '</div>';
+        }
+        h += '</div>';
+        const f = n + (md && md.changed ? 1 : 0);
+        if (f || md) h += `<div class="abar-space"></div><div class="abar abar-float" role="region" aria-label="Changes"><span>${f ? `${f} change${f > 1 ? 's' : ''}` : esc(md.label)}</span><button type="button" class="btn" data-bardone="1">Done</button></div>`;
+        return h;
       },
       click(t) {
         const q = s => t && t.closest && t.closest(s);
-        if (q('[data-barlist]')) { S.open = !S.open; redraw(); return true; }
-        if (q('[data-barundo]')) { bar.undo(); redraw(); return true; }
-        if (q('[data-barundoall]')) { bar.undoAll(); redraw(); return true; }
-        if (q('[data-baraccept]')) { bar.accept(); redraw(); return true; }
+        if (q('[data-barlist]')) { shown = !shown; paint(); return true; }
+        if (q('[data-bardone]')) { const md = o.mode ? o.mode() : null; if (md) md.end(); if (bar.done() || md) redraw(); return true; }
+        if (q('[data-barundo]')) { if (bar.undo()) redraw(); return true; }
+        if (q('[data-barundoall]')) { if (bar.undoAll()) redraw(); return true; }
+        if (q('[data-barreset]')) { if (bar.tapReset()) redraw(); else paint(); return true; }
         return false;
       }
     };
+    if (o.reset && root.document && root.document.addEventListener) {   // a tap elsewhere puts "Reset all" back
+      root.document.addEventListener('click', ev => {
+        if (armed === null || (ev.target.closest && ev.target.closest('[data-barreset]'))) return;
+        disarm(); setTimeout(paint, 0);
+      }, true);
+    }
+    if (store && root.addEventListener) root.addEventListener('storage', e => { if (e.key === key) paint(); });
     return bar;
   }
 
-  // the bar's look (same as the 02r mockup); pages add it once with TBBar.css()
-  const CSS = `.abarwrap{margin-top:14px}   /* 04w (S24/S25): sits at the bottom of the page content, no longer floating over it */
-.abar{margin-top:10px;background:var(--ink,#1D2927);color:var(--surface,#fff);border-radius:14px;padding:8px 10px;box-shadow:0 6px 18px rgba(0,0,0,.28);font-size:13px}
-.abar .cnt{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;font-weight:700;font-size:13px;padding:2px 0;min-width:0;cursor:pointer}
-.abar .cnt small{display:block;font-weight:500;opacity:.8;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.abar .btns{display:flex;gap:6px;margin-top:6px}
-.abar .btn{flex:1;border:1px solid transparent;border-radius:999px;padding:5px 4px;white-space:nowrap;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
-.abar .btn.undo{background:var(--surface,#fff);color:var(--ink,#1D2927)}
-.abar .btn.green{background:#2F8F4E;color:#fff}
-.abar .btn:disabled{background:#C9CFCC !important;color:#6A7470 !important;opacity:1;cursor:default}
-.abar .list{margin-top:6px;font-size:12.5px;max-height:120px;overflow:auto;border-top:1px solid rgba(255,255,255,.2);padding-top:4px}
-.abar .list div{padding:1px 0;opacity:.9}.abar .list div:first-child{opacity:1;font-weight:700}`;
+  // the bars' look; pages add it once with TBBar.css()
+  const CSS = `.abarwrap{margin-top:14px}
+.abar{font-size:13px}
+.abar .btns{display:flex;gap:6px}
+.abar .btn{flex:1;min-width:0;border:1px solid var(--line,#DCE3DF);border-radius:999px;padding:6px 4px;background:var(--surface,#fff);color:var(--ink,#1D2927);font:inherit;font-weight:700;font-size:13px;line-height:1.3;cursor:pointer}
+.abar .btn.armed{border-color:#C0522F;color:#C0522F}
+.abar .btn:disabled{background:#C9CFCC;color:#6A7470;border-color:transparent;opacity:1;cursor:default}
+.abar .showrow{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:6px;border:1px solid var(--line,#DCE3DF);border-radius:10px;padding:9px 12px;background:var(--surface,#fff);color:var(--ink,#1D2927);font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+.abar .list{margin-top:6px;padding:0 4px;max-height:180px;overflow:auto;overflow-wrap:anywhere}
+.abar .list div{padding:2px 0;border-bottom:1px solid var(--line,#DCE3DF)}
+.abar.abar-float{position:fixed;left:8px;right:8px;bottom:2px;margin:0 auto;max-width:440px;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--ink,#1D2927);color:var(--surface,#fff);border-radius:12px;padding:4px 4px 4px 14px;font-weight:700;white-space:nowrap;box-shadow:0 3px 12px rgba(0,0,0,.28)}
+.abar.abar-float .btn{flex:none;padding:5px 22px;background:#2F8F4E;color:#fff;border-color:transparent}
+.abar-space{height:46px}
+body:has(.abar-float) .toast{bottom:52px !important}`;
   function css(doc) {
     doc = doc || (typeof document !== 'undefined' ? document : null);
     if (!doc || doc.getElementById('tbbarcss')) return;
@@ -112,8 +164,27 @@
     new Set(Object.keys(pre).concat(Object.keys(post))).forEach(k => { if (pre[k] !== post[k]) { out[k] = pre[k] === undefined ? undefined : JSON.parse(pre[k]); n++; } });
     return n ? out : null;
   }
+  // records in the picture are kept field by field: 'rec/type|id|field'
+  function recFields(map, type, rec) { Object.keys(rec).forEach(f => { if (f !== 'u') map[type + '|' + rec.id + '|' + f] = rec[f]; }); }
+  function recGroups(d) {   // the 'rec/…' paths of a change → [{ type, id, fields: { field: value before } }]
+    const g = {};
+    Object.keys(d || {}).filter(p => p.startsWith('rec/')).forEach(p => {
+      const [type, id, f] = p.slice(4).split('|'), k = type + '|' + id;
+      (g[k] = g[k] || { type, id, fields: {} }).fields[f] = d[p];
+    });
+    return Object.values(g);
+  }
+  // cur = the record now (or null) → { remove: true } · { put: record } · null (nothing to do)
+  function recBack(cur, id, fields) {
+    if ('id' in fields && fields.id === undefined) return cur ? { remove: true } : null;   // the change made it
+    if (!cur && !('id' in fields)) return null;   // deleted somewhere else since: stays deleted
+    const o = cur ? JSON.parse(JSON.stringify(cur)) : {};
+    Object.keys(fields).forEach(f => { if (fields[f] === undefined) delete o[f]; else o[f] = JSON.parse(JSON.stringify(fields[f])); });
+    o.id = id; delete o.u; delete o.deleted;
+    return { put: o };
+  }
 
-  const api = { create, css, flat, diff, MAX };
+  const api = { create, css, flat, diff, recFields, recGroups, recBack, MAX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBBar = api;
 })(typeof self !== 'undefined' ? self : this);

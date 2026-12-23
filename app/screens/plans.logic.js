@@ -135,6 +135,7 @@
   // a day as Plans shows it: hand-planned record = its own blocks; otherwise built from templates (+ repeats + calendar)
   function dayPlan(iso, rec, tpls, ctx) {
     const m = metaFromRecord(iso, rec);
+    if (holidayType(iso, tpls) && !handType(iso, rec, tpls)) m.base = 'holiday';   // v0.11.013 F-109
     if (rec && rec.edited && Array.isArray(rec.blocks)) {
       // 05b: calendar dates are not stored in the day (toDayRecord drops them), so add the current ones back here
       const p = { wake: rec.wake, bed: rec.bed, blocks: cp(rec.blocks).filter(x => !x.cal).concat(cp((ctx && ctx.late) || []), calBlocks(ctx && ctx.cal)) };
@@ -274,7 +275,28 @@
     return out;
   }
 
-  // ---------- saving ("Accept changes", 04t) ----------
+  // v0.11.012 F-103: the old version kept not-accepted changes as a draft on the device. Saved once, then removed.
+  // → the dates written. A day type deleted in the draft is only removed when it was not changed after the draft.
+  const DRAFT_KEY = 'sam10.timeBudget.local.plansDraft';
+  function saveOldDraft(TB, ls) {
+    let o = null; try { o = JSON.parse(ls.getItem(DRAFT_KEY)); } catch (e) { o = null; }
+    const dates = [];
+    if (o) {
+      if (o.tpls) {
+        TB.list('template').forEach(t => { if (!o.tpls[t.id] && !(t.u > o.at)) TB.remove('template', t.id); });
+        Object.keys(o.tpls).forEach(id => {
+          const rec = toTemplateRecord(id, o.tpls[id]), have = TB.get('template', id);
+          if (have) delete have.u;
+          if (JSON.stringify(rec) !== JSON.stringify(have)) TB.put('template', rec);
+        });
+      }
+      Object.keys(o.nd || {}).sort().forEach(d => { TB.put('day', Object.assign(cleanDay(Object.assign({}, o.nd[d], { id: d })), { doneAt: Date.now() })); dates.push(d); });
+    }
+    try { ls.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ }
+    return dates;
+  }
+
+  // ---------- saving ----------
   function cleanBlock(x) {
     const o = Object.assign({}, x);
     DRAFT_ONLY.forEach(f => delete o[f]);
@@ -344,7 +366,13 @@
   /* Day record field added by 04q2: skip = [partIndex] = a locked part left out for this day (unlock → Delete → "Stay hungry?").
      For the engine the part becomes a 0-minute normal block (skipped, was = its minimum) on a per-day copy of the
      day type (id '<type>~<date>'; part indexes stay the same, so `at` keeps working). Never saved; only engine input. */
-  const defType = (iso, t, workdays) => { const w = isWorkday(iso, workdays) ? 'work' : 'weekend'; return t[w] ? w : Object.keys(t)[0] || null; };
+  const plainType = (iso, t, workdays) => { const w = isWorkday(iso, workdays) ? 'work' : 'weekend'; return t[w] ? w : Object.keys(t)[0] || null; };
+  // v0.11.013 F-109: a public holiday runs on the day type Holiday (when that type exists)
+  function holidayType(iso, types) {
+    const H = typeof module !== 'undefined' && module.exports ? require('../data/holidays.js') : root.TBHolidays;
+    return !!(types && types.holiday && H && H.typeDay(iso));
+  }
+  const defType = (iso, t, workdays) => (holidayType(iso, t) ? 'holiday' : plainType(iso, t, workdays));
   /* v0.11.008 F-095 (same rule as plan_engine handType): a type given by hand (rec.own) stays; a stored copy of the default (rec.auto)
      follows the Settings workdays; old records without a mark count as hand-given only when they differ from the old Mon–Fri default */
   function handType(iso, rec, types) {
@@ -352,7 +380,7 @@
     if (!rec || rec.deleted || !rec.base || !t[rec.base]) return null;
     if (rec.own) return rec.base;
     if (rec.auto) return null;
-    return rec.base !== defType(iso, t, '01234') ? rec.base : null;
+    return rec.base !== plainType(iso, t, '01234') ? rec.base : null;
   }
   function typeIdFor(iso, rec, types, workdays) {   // v0.11.007 F-095: workdays = the Settings workdays (default Mon–Fri)
     const t = types || {};
@@ -699,7 +727,7 @@
   /* F-066: a day record with a NEW day type (Calendar, Days "Day type" chips). The type's own timing belongs to the old type, so it goes:
      wake / bed (the new type's wake-up and bedtime show), at / skip (moved / left-out parts), ord and the t<index> parts of adj / gapAt
      (they name the old type's blocks). The day's own additions stay: extra, chains, fill, goal-time changes (adj by entry), gapAt by entry. */
-  // v0.11.008 F-095: auto = true → the type only copies the default ("Default days"): it follows the Settings workdays; else it was picked by hand
+  // v0.11.008 F-095: auto = true → the type only copies the default: it follows the Settings workdays; else it was picked by hand
   function retypeDay(rec, base, auto) {
     const o = cp(rec || {});
     if (auto) { o.auto = true; delete o.own; } else { o.own = true; delete o.auto; }
@@ -715,9 +743,54 @@
   }
   // v0.11.008: a stored copy of the default shows the type the date runs on now (it follows the Settings workdays)
   const explicitType = (rec, types, workdays) => (rec && !rec.deleted && rec.base && types && types[rec.base] ? typeIdFor(rec.id, rec, types, workdays) : null);
-  // "Default days": every date of the list without its own day type gets Workday (Mon–Fri) / Weekend (Sat, Sun)
-  function defaultDays(dates, recOf, types, workdays) {
-    return (dates || []).filter(d => !explicitType(recOf(d), types, workdays)).map(d => [d, typeIdFor(d, null, types, workdays)]).filter(x => x[1]);
+  /* ---------- v0.11.012 F-104: "Reset all" in the Calendar ----------
+     Own changes of a date = a day type given by hand, or any of its own blocks / times / bedtime / wake-up. */
+  const OWN_FIELDS = ['wake', 'bed', 'bedBy', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord', 'gapAt'];
+  const hasOwnDay = (rec, types) => !!(rec && !rec.deleted && (handType(rec.id, rec, types) || OWN_FIELDS.some(f => cleanDay(rec)[f] != null)));
+  /* Today: what already passed or runs, and locked entries, stay.
+     o = { types, workdays, now: minutes of the day, dayFor(rec) → { wake, bed, blocks: [{ k, sub, d, pin, dur }] }, lockedEntry(key) }
+     Every own change is taken out on its own and only if everything that started before `now` stays exactly as it is.
+     → the record that stays (may hold nothing of its own any more) */
+  function resetToday(rec, o) {
+    const def = typeIdFor(rec.id, null, o.types, o.workdays), lockedEntry = o.lockedEntry || (() => false);
+    const sig = r => {
+      const d = o.dayFor(r) || { blocks: [] };
+      return JSON.stringify([d.wake <= o.now ? d.wake : null, d.bed <= o.now ? d.bed : null,
+        d.blocks.filter(b => b.pin < o.now).map(b => [b.k, b.sub || null, b.d || null, b.pin, b.dur])]);
+    };
+    let cur = cleanDay(rec);
+    const want = sig(cur);
+    const attempt = change => {
+      const t = cleanDay(change(cp(cur)));
+      if (JSON.stringify(t) !== JSON.stringify(cur) && sig(t) === want) { cur = t; return true; }
+      return false;
+    };
+    const keepX = x => !!x.xl, keepKey = k => lockedEntry(k) || (cur.extra || []).some(x => x.xl && 'x' + x.id === k);
+    const plain = r => retypeDay(r, def, true);
+    // everything at once first
+    if (attempt(r => {
+      const t = { id: r.id, base: def, auto: true, extra: (r.extra || []).filter(keepX) };
+      ['adj', 'gapAt'].forEach(f => { t[f] = {}; Object.keys(r[f] || {}).filter(keepKey).forEach(k => { t[f][k] = r[f][k]; }); });
+      return t;
+    })) return cur;
+    for (let pass = 0; pass < 2; pass++) {
+      attempt(plain);
+      attempt(r => { delete r.bed; delete r.bedBy; return r; });
+      attempt(r => { delete r.fill; return r; });
+      ['chains', 'extra', 'skip'].forEach(f => {
+        for (let i = (cur[f] || []).length - 1; i >= 0; i--) {
+          if (f === 'extra' && keepX(cur[f][i])) continue;
+          attempt(r => { r[f].splice(i, 1); return r; });
+        }
+      });
+      attempt(r => { delete r.ord; return r; });
+      ['at', 'adj', 'gapAt'].forEach(f => Object.keys(cur[f] || {}).forEach(k => {
+        if (f !== 'at' && keepKey(k)) return;
+        attempt(r => { if (r[f]) delete r[f][k]; return r; });
+      }));
+      attempt(r => { delete r.wake; return r; });
+    }
+    return cur;
   }
 
 
@@ -793,11 +866,11 @@
   }
 
   const api = { workdaysOf, isWorkday, handType, workAboveMsg, noWorkDaysMsg, workDayGoal, goalDayDiv, floorMsg, addChoices, typedLen, lenTracker, STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, dayOf, actFromBoxesDay, actStepDay, totalUntil, cleanDay, DAY_FIELDS, addDays,
-    chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, retypeDay, defaultDays,
+    chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, retypeDay, hasOwnDay, resetToday,
     entryDiff, goalDiff, mergeDupEntries, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,
     layoutDay, perTile, isFlex, resizeEntry, addInGap, cutGap, splitEntry, yesCheck, yesTake, gapOf, extraIx,
-    goalMinutes, goalTargets, goalStatus, doneMinutes, cleanBlock, toDayRecord, toTemplateRecord, DRAFT_ONLY, SHORT_MAX, cleanEmoji, cleanShort, dayMark };
+    goalMinutes, goalTargets, goalStatus, doneMinutes, cleanBlock, toDayRecord, toTemplateRecord, saveOldDraft, DRAFT_ONLY, SHORT_MAX, cleanEmoji, cleanShort, dayMark };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBPlansLogic = api;
 })(typeof self !== 'undefined' ? self : this);

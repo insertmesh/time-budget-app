@@ -147,7 +147,7 @@
   // other screens: go() inside the app frame; standalone (double-click / preview) falls back to the file next door
   function goTo(key, hash) {
     if (root.parent && root.parent !== root && root.TBDefaults) { root.TBDefaults.go(key, hash); return; }
-    const file = { checkin: 'checkin.html', rewards: 'rewards.html' }[key];
+    const file = { checkin: 'checkin.html', rewards: 'rewards.html', tap: '../timer.html' }[key];
     if (file) root.location.href = file + (hash ? '#' + hash : '');
     else if (root.TBDefaults) root.TBDefaults.go(key, hash);
   }

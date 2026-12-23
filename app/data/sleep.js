@@ -137,12 +137,15 @@
   }
   /* The 7 nights of a week.
      o = { days: [Monday … Sunday], frameOf(date) → { bed, wake } (engine day frames, also next week's Monday),
-           entries: the taps, goal: goalCfg(…), exact: { date: minutes }, now: ms }
+           entries: the taps, goal: goalCfg(…), ideal: minutes (missing = 8 h), exact: { date: minutes }, now: ms }
      → { nights: [{ date, bed, wake, planLen, from, to, slept, naps, nap, total, goal, exact, state: planned | running | done,
-                    noTap, shortBy, red, went: { k (null = not tapped), min } | null }],
-         goalWeek (as shown), goalPlanned (before short nights), counted, average (null = nothing to average) } */
+                    noTap, shortBy, tone: short | ok | long | null (no colour), went: { k (null = not tapped), min } | null }],
+         goalWeek (sum of the night goals), counted, average (null = nothing to average) }
+     v0.11.012 F-107: a goal never changes through what was slept. tone only for a finished, tapped night with a goal:
+     short = 5 min or more under the goal; long = 5 min or more over the ideal (over the goal, when that is higher). */
   function weekNights(o) {
     const now = o.now, type = o.goal.type, open = type === 'open', all = sleeps(o.entries, now);
+    const ideal = o.ideal != null ? o.ideal : +DEF.sleep_ideal * 60;
     const plans = []; for (let i = -2; i <= 8; i++) plans.push(plannedNight(plusDays(o.days[0], i), o.frameOf));
     // each sleep belongs to one window only (the one whose planned night is closest), so no tap is counted twice
     const mine = new Map(plans.map(p => [p.date, []]));
@@ -166,17 +169,17 @@
       const nap = naps.reduce((a, x) => a + x.len, 0), slept = s ? mins(s.ms) : null, total = (s ? slept : p.len) + nap;
       const state = !s ? 'planned' : s.running ? 'running' : 'done';
       const exact = type === 'regular' && o.exact && o.exact[date] != null;
-      let goal = open ? null : exact ? o.exact[date] : o.goal.day;
+      const goal = open ? null : exact ? o.exact[date] : o.goal.day;
+      const judged = state === 'done' && goal != null, real = mins(p.end - p.start);
       // on a daylight saving night the clock has an hour less / more: never short for the hour that did not exist
-      const planGoal = goal, lack = state === 'done' ? Math.min(p.len, mins(p.end - p.start)) - total : 0, shortBy = lack >= 5 ? lack : 0;   // under 5 min is not short
-      if (type === 'regular' && shortBy > 0) goal = Math.min(goal, total);   // computed for display only, never saved
-      return { date, bed: p.bed, wake: p.wake, planLen: p.len, from: s ? s.start : null, to: s ? s.end : null, slept, naps, nap, total, goal, planGoal, exact, state,
-        noTap: !s && now >= p.end, shortBy, red: type === 'fixed' && shortBy > 0 && total < Math.round(goal),
-        went: !open && shortBy > 0 ? wentTo(o.entries, p, s, all, now) : null };
+      const lack = judged ? Math.round(real < p.len ? Math.min(goal, real) : goal) - total : 0, shortBy = lack >= 5 ? lack : 0;   // under 5 min is not short
+      const tone = !judged ? null : shortBy ? 'short' : total - Math.round(Math.max(ideal, goal)) >= 5 ? 'long' : 'ok';
+      return { date, bed: p.bed, wake: p.wake, planLen: p.len, from: s ? s.start : null, to: s ? s.end : null, slept, naps, nap, total, goal, exact, state,
+        noTap: !s && now >= p.end, shortBy, tone, went: shortBy > 0 ? wentTo(o.entries, p, s, all, now) : null };
     });
     const add = (list, f) => list.reduce((a, x) => a + f(x), 0);
     const base = nights.filter(n => (open ? n.state === 'done' : n.state !== 'running'));
-    return { nights, goalWeek: open ? null : add(nights, n => n.goal), goalPlanned: open ? null : add(nights, n => n.planGoal),
+    return { nights, goalWeek: open ? null : add(nights, n => n.goal),
       counted: add(nights, n => (n.slept || 0) + n.nap), average: base.length ? Math.round(add(base, n => n.total) / base.length) : null };
   }
 

@@ -8,7 +8,7 @@
 <script src="../data/sleep.js"></script>
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
-<script src="../data/plan_engine.js"></script>   <!-- 04q6: plan setting defaults (TBPlanEngine.SETTINGS); precached by sw.js -->
+<script src="../data/holidays.js"></script><script src="../data/plan_engine.js"></script>   <!-- 04q6: plan setting defaults (TBPlanEngine.SETTINGS); precached by sw.js -->
 <script src="settings.logic.js"></script>
 <script src="abar.js"></script>   <!-- F-083: same bar look as Plans (TBBar.css) -->
 <script src="../haptics.js"></script>   <!-- 04l: vibration test -->
@@ -67,7 +67,7 @@ button { cursor: pointer; }
 .phone { position: relative; max-width: 420px; margin: 0 auto; background: color-mix(in srgb, var(--tint) 10%, var(--surface)); border: 1px solid var(--line); border-radius: 28px;
   height: 780px; overflow: hidden; display: flex; flex-direction: column; transition: background-color 1s ease; }
 .head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; }
-.head .back { border: 0; background: none; font-size: 22px; line-height: 1; padding: 2px 6px; color: var(--muted); }
+.head .morebtn { flex: none; border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-size: 13px; font-weight: 800; padding: 4px 12px; white-space: nowrap; }   /* v0.11.012 F-102 */
 .head h1 { font: 600 22px/1.2 var(--font-head); margin: 0; flex: 1; }
 .head .changed { font-size: 12px; color: var(--muted); }
 .jump { display: flex; gap: 6px; overflow-x: auto; padding: 4px 16px 10px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
@@ -117,6 +117,8 @@ input[data-t24] { width: 5em; text-align: center; font: inherit; color: var(--in
 input[data-len] { width: 2.6em; text-align: center; font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 4px 6px; background: var(--surface); }
 .hint.warn { color: #B4561E; }
 select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; background: var(--surface); }
+.ctl.hol select { display: block; width: 100%; min-width: 0; min-height: 40px; margin-top: 6px; }   /* v0.11.013 F-109 */
+.row .hint a { color: var(--accent); }
 
 /* tile preview (felt Chill tile from ../v6/assets) */
 .preview { display: flex; gap: 14px; align-items: center; padding: 12px; margin-top: 4px; border-radius: 14px; background: color-mix(in srgb, var(--tint) 18%, var(--bg)); transition: background-color 1s ease; }
@@ -139,12 +141,6 @@ select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; b
 .idle-2 .idle.breathe { animation: breathe2 2.2s ease-in-out infinite; }
 .idle-3 .idle.breathe { animation: breathe3 2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .idle { animation: none !important; } }
-
-/* bar demo */
-.bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 6px; }
-.bar i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; }
-.bar.run i { animation: drain var(--len, 2s) linear forwards; }
-@keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
 /* untapped timeline */
 .tl { margin-top: 8px; }
@@ -176,7 +172,6 @@ select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; b
 .theme .nm { font-weight: 700; }
 .theme .st { font-size: 12px; color: var(--muted); }
 .datarow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.reset { display: block; margin: 18px auto 0; }
 
 .toast { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 20px); background: var(--ink); color: var(--surface); border-radius: 12px; padding: 8px 14px; font-size: 13px; opacity: 0; pointer-events: none; transition: .25s; max-width: 86%; text-align: center; z-index: 20; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -196,7 +191,6 @@ select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; b
 /* 04h: real screen inside the app frame */
 body { padding: 0; }
 .phone { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; height: 100vh; height: 100dvh; }
-.head .back { display: none; }
 </style>
 <style id="tb-nosel">/* F-089: no text on any screen is selectable (a tap on a word opened Android's search bar); boxes stay selectable */
 html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -206,9 +200,8 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 
 <div class="phone" id="phone">
   <div class="head">
-    <button class="back" type="button" aria-label="Back" onclick="location.href='../02g_tap/tap.html'">‹</button>
     <h1>Settings</h1>
-    <button class="btn sm" type="button" id="resetAllTop">Reset all</button>
+    <button class="btn morebtn" type="button" data-act="more">⋯ More</button>   <!-- v0.11.012 F-102 -->
   </div>
   <nav class="jump" id="jump" aria-label="Jump to section">
     <button type="button" data-to="s-tap">Tap screen</button>
@@ -223,7 +216,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
   <div class="page" id="page">
 
     <!-- ============ TAP SCREEN ============ -->
-    <div class="sec" id="s-tap"><h2>Tap screen</h2><button class="textlink small" type="button" data-reset="tap">reset section</button></div>
+    <div class="sec" id="s-tap"><h2>Tap screen</h2></div>
     <div class="card">
       <div class="preview" id="pv">
         <div class="art" id="art"></div>
@@ -251,11 +244,8 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
       </div>
     </div>
 
-    <div class="sec"><h2 style="font-size:16px">Bar lengths</h2><span class="small muted">time before the default happens</span></div>
-    <div class="card" id="bars"></div>
-
     <!-- ============ DAY & SLEEP ============ -->
-    <div class="sec" id="s-day"><h2>Day &amp; sleep</h2><button class="textlink small" type="button" data-reset="day">reset section</button></div>
+    <div class="sec" id="s-day"><h2>Day &amp; sleep</h2></div>
     <div class="card">
       <div class="row" data-key="daystart">
         <div class="top"><span class="name">New day starts at<span class="deflbl">default</span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="daystart"></div>
@@ -345,7 +335,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     </div>
 
     <!-- ============ ALARMS & NOTIFICATIONS (v2) ============ -->
-    <div class="sec" id="s-alarm"><h2>Alarms &amp; notifications</h2><button class="textlink small" type="button" data-reset="alarm">reset section</button></div>
+    <div class="sec" id="s-alarm"><h2>Alarms &amp; notifications</h2></div>
     <div class="card">
       <div class="row" data-key="notif">
         <div class="top"><span class="name">Notifications<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="notif" aria-label="Notifications"></button></div>
@@ -380,7 +370,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     </div>
 
     <!-- ============ PLANS ============ -->
-    <div class="sec" id="s-plans"><h2>Plans</h2><button class="textlink small" type="button" data-reset="plans">reset section</button></div>
+    <div class="sec" id="s-plans"><h2>Plans</h2></div>
     <div class="card">
       <!-- 04q6 (2026-12-03, 02q rule 18): plan settings the engine reads (TBPlanEngine.SETTINGS keys). Week Auto-fix steps retired (rule 1). -->
       <!-- v0.11.007 F-095: Workdays (5, 6, part-time …) + "No fixed hours" (freelance): locked Work minimum = hours per workday × workdays -->
@@ -439,7 +429,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 
     <!-- ============ CATEGORIES ============ -->
     <!-- 04q6: was "Categories" with the old Self-care-thoroughness title. The setting is about Body care (Chores → Body care), not the Self Care tile; key stays `selfcare`. -->
-    <div class="sec" id="s-cats"><h2>Body care</h2><button class="textlink small" type="button" data-reset="cats">reset section</button></div>
+    <div class="sec" id="s-cats"><h2>Body care</h2></div>
     <div class="card">
       <div class="row" data-key="selfcare">
         <div class="top"><span class="name">Body care: log it?<span class="deflbl">default</span></span></div>
@@ -452,7 +442,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     </div>
 
     <!-- ============ CHECKOUT & REWARDS ============ -->
-    <div class="sec" id="s-check"><h2>Checkout &amp; rewards</h2><button class="textlink small" type="button" data-reset="check">reset section</button></div>
+    <div class="sec" id="s-check"><h2>Checkout &amp; rewards</h2></div>
     <div class="card">
       <div class="row" data-key="comments">
         <div class="top"><span class="name">Checkout comments<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="comments" aria-label="Checkout comments"></button></div>
@@ -487,7 +477,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     </div>
 
     <!-- ============ DATA & CALENDAR ============ -->
-    <div class="sec" id="s-data"><h2>Data &amp; calendar</h2><button class="textlink small" type="button" data-reset="data">reset section</button></div>
+    <div class="sec" id="s-data"><h2>Data &amp; calendar</h2></div>
     <div class="card">
       <div class="row" data-key="calsync">
         <div class="top"><span class="name">Calendar sync<span class="deflbl">default</span></span></div>
@@ -495,10 +485,18 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         <div class="ctl"><span class="seg" data-seg="calsync"><button type="button" data-v="off">Off</button><button type="button" data-v="daily">Daily</button><button type="button" data-v="monthly">1st of the month</button></span></div>
         <div class="hint" id="calHint"></div>
         <div class="sub" id="calSub">
-          <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="small"><b>Also add my plans to the calendar</b><br><span class="muted">sent once with "Accept changes"</span></span><button class="sw" type="button" role="switch" data-sw="twoway" aria-label="Two-way calendar sync"></button></div>
+          <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="small"><b>Also add my plans to the calendar</b><br><span class="muted">sent when you tap "Done" in Plans</span></span><button class="sw" type="button" role="switch" data-sw="twoway" aria-label="Two-way calendar sync"></button></div>
           <div class="hint">Goes into its own calendar "Time Budget plans" (no reminders).</div>
         </div>
         <div class="hint" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="calStatus">Last import: never</span><button class="textlink small" type="button" id="calNow">Sync now</button></div>
+      </div>
+      <!-- v0.11.013 F-109: public holidays from OpenHolidays. Off = default; nothing is requested before a country is chosen. -->
+      <div class="row" data-key="holidays">
+        <div class="top"><span class="name">Public holidays<span class="deflbl">default</span></span></div>
+        <div class="hint">From today on, a public holiday runs on the day type Holiday, unless you gave the date its own day type. When a country is chosen, only the country, region, language and dates are sent to OpenHolidays.</div>
+        <div class="ctl hol"><select id="holCountry" data-hol="" aria-label="Country"></select><span id="holRegions"></span></div>
+        <div class="hint warn" id="holFail" hidden>Couldn’t load from OpenHolidays. <button class="textlink small" type="button" data-act="holretry">Try again</button></div>
+        <div class="hint">Source: <a href="https://www.openholidaysapi.org/en/" target="_blank" rel="noopener">OpenHolidays (ODbL)</a></div>
       </div>
       <div class="row">
         <div class="top"><span class="name">Sync · Google Drive</span></div>
@@ -511,13 +509,8 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         <div class="datarow"><button class="btn sm main" type="button" data-act="export">Export data</button><button class="btn sm" type="button" data-act="import">Import data…</button></div>
       </div>
       <div class="row">
-        <div class="top"><span class="name">Setup questions</span></div>
-        <div class="hint">The 6 skippable questions from the start. Answering again suggests a new starter setup; nothing changes until you say yes.</div>
-        <div class="datarow"><button class="btn sm" type="button" data-act="journey">Answer again</button></div>
-      </div>
-      <div class="row">
         <div class="top"><span class="name">About</span></div>
-        <div class="datarow"><button class="btn sm" type="button" data-act="rules">Rules</button><button class="btn sm" type="button" data-act="tour">Show the tour again</button></div>
+        <div class="datarow"><button class="btn sm" type="button" data-act="rules">Rules</button></div>
       </div>
     </div>
 
@@ -535,8 +528,7 @@ const A = '../assets/';
 
 // ---------- defaults (= app constants from 04b + approved mockup defaults) ----------
 const DEF = {
-  colour: 'bg', idle: '2', shadow: 'drop', mintap: '60',   /* 04x (02t): also the Undo time on the Tap screen */
-  bar_suggest: '120', bar_morning: '60', bar_first: '180', bar_bed: '300',
+  colour: 'bg', idle: '2', shadow: 'drop', mintap: '60',
   wake: '07:00', bed: '22:30', daystart: '04:00', planahead: 'before',
   ...TBSleep.DEF,                     // 04o: sleep_min '5', sleep_max '10', sleep_after '16', sleep_notyet '60' · v0.11.011 F-097: sleep_ideal '8'
   sleep_suggest: false,               // v0.11.011 F-097
@@ -547,6 +539,7 @@ const DEF = {
   selfcare: 'log', toilet: false, bath: 'chill',
   comments: true, sounds: false, snd_good: true, snd_neutral: true, snd_bad: false, pack: 'felt', theme: 'felt', plain: false,
   calsync: 'off', twoway: false,
+  holiday_country: '', holiday_region: '',   // v0.11.013 F-109: '' = Off
   // v2: alarms & notifications
   notif: true,
   al_day_on: true, al_day_type: 'sound',
@@ -572,17 +565,7 @@ $('alerts').innerHTML = ALERTS.map(([k, n, h]) => `<div class="row" data-key="${
       <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px"><span class="small"><b>For</b></span><span class="seg" data-seg="al_next_which"><button type="button" data-v="all">all planned blocks</button><button type="button" data-v="fixed">only fixed times</button></span></div>` : ''}
   </div></div>`).join('') +
   `<div class="hint" style="padding:6px 0 10px">Banner = silent message · Sound = message + one sound · Alarm = rings until you tap it.</div>`;
-const SECTIONS = {
-  tap: ['colour', 'idle', 'shadow', 'mintap', 'bar_suggest', 'bar_morning', 'bar_first', 'bar_bed'],
-  day: ['wake', 'bed', 'daystart', 'planahead', 'sleep_min', 'sleep_max', 'sleep_ideal', 'sleep_suggest', 'sleep_after', 'sleep_notyet', 'untap', 'gap', 'gapto', 'forget', 'forget_min'],
-  plans: ['workdays', 'workfixed', 'workmin', 'workfrom', 'workto', 'slider', 'autofill', 'planday', 'chains', 'chainwhen'],
-  cats: ['selfcare', 'toilet', 'bath'],
-  check: ['comments', 'sounds', 'snd_good', 'snd_neutral', 'snd_bad', 'pack', 'theme', 'plain'],
-  data: ['calsync', 'twoway'],
-  alarm: ['notif', 'al_day_on', 'al_day_type', 'al_check_on', 'al_check_type', 'al_check_t', 'al_next_on', 'al_next_type', 'al_next_lead', 'al_next_which', 'al_bed_on', 'al_bed_type', 'alarmsound', 'vibrate', 'vibpat', 'vibalways']
-};
-// which row (data-key) shows the "default" label for which values (v0.11.007 F-094; was the gold dot)
-const ROWKEY = { workmin: 'workhours', workfrom: 'workhours', workto: 'workhours', workfixed: 'workhours', sleep_min: 'sleeprange', sleep_max: 'sleeprange', gap: 'untap', gapto: 'untap', forget_min: 'forget', chainwhen: 'chains', toilet: 'selfcare', bath: 'selfcare', snd_good: 'sounds', snd_neutral: 'sounds', snd_bad: 'sounds', pack: 'sounds', twoway: 'calsync',
+const ROWKEY = { workmin: 'workhours', workfrom: 'workhours', workto: 'workhours', workfixed: 'workhours', sleep_min: 'sleeprange', sleep_max: 'sleeprange', gap: 'untap', gapto: 'untap', forget_min: 'forget', chainwhen: 'chains', toilet: 'selfcare', bath: 'selfcare', snd_good: 'sounds', snd_neutral: 'sounds', snd_bad: 'sounds', pack: 'sounds', twoway: 'calsync', holiday_country: 'holidays', holiday_region: 'holidays',
   al_day_on: 'al_day', al_day_type: 'al_day', al_check_on: 'al_check', al_check_type: 'al_check', al_check_t: 'al_check',
   al_next_on: 'al_next', al_next_type: 'al_next', al_next_lead: 'al_next', al_next_which: 'al_next', al_bed_on: 'al_bed', al_bed_type: 'al_bed',
   vibpat: 'vibrate', vibalways: 'vibrate' };
@@ -602,40 +585,46 @@ function owned() { const o = new Set(['felt'].concat(TBDefaults.freeThemes ? TBD
 loadSettings();
 if (window.TBBar) TBBar.css(document);
 let last = { ...S };   // F-090: values after the last change; render() turns every difference into one bar step
-let resetNote = '';
-const BAR = TBBar.create({ saved: true, render: () => render() });   // v0.11.011 F-100: settings are saved at once: no Accept
+// v0.11.012 F-103: saved at once; Done / Undo / Reset all on the bar
+const BAR = TBBar.create({ page: 'settings', always: true, render: () => render(), paint: () => paintBar(), reset: () => resetEverything(),
+  apply: d => { Object.keys(d).forEach(k => { S[k] = d[k]; }); last = { ...S }; } });
+function resetEverything() {   // "Reset all": every setting to its default, one step on the bar
+  const prev = { ...S }, n = SL.resetAll(S, DEF);
+  toast(SL.resetText(n));
+  if (!n) return null;
+  const d = {}; Object.keys(S).forEach(k => { if (!eq(S[k], prev[k])) d[k] = prev[k]; });
+  last = { ...S };
+  return { what: 'All settings reset', data: d };
+}
+function valueText(k, v) {   // how the page shows a value ('' = not at hand)
+  if (k === 'holiday_country') return v ? ((holCountries().find(c => c.code === v) || {}).name || v) : 'Off';
+  if (k === 'holiday_region') return '';
+  if (typeof v === 'boolean') return v ? 'on' : 'off';
+  const b = document.querySelector(`[data-seg="${k}"] [data-v="${v}"], [data-opts="${k}"] [data-v="${v}"]`);
+  if (b) { const t = b.querySelector('.t') || b; return [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(); }
+  if (/^\d\d:\d\d$/.test(v)) return v;
+  if (document.querySelector(`[data-mtime="${k}"]`)) return SL.clock(v);
+  if (document.querySelector(`[data-stp="${k}"]`)) return TBSleep.hrs(+v);
+  return '';
+}
 function paintBar() { $('abar').innerHTML = BAR.html(); }
 function barSync() {   // each change = one step; its Undo puts the old values of exactly those settings back
   const ch = Object.keys(last).filter(k => !eq(S[k], last[k]));
   if (!ch.length) return;
   const prev = {}; ch.forEach(k => { prev[k] = last[k]; });
   const main = ch.some(k => k === 'sleep_min' || k === 'sleep_max') ? ch.filter(k => k !== 'sleep_ideal') : ch;   // v0.11.011 F-097: the range takes the ideal along
-  let txt;
-  if (resetNote) txt = resetNote;
-  else if (main.length === 1 || new Set(main.map(k => ROWKEY[k] || k)).size === 1) {
+  const one = main.length === 1 || new Set(main.map(k => ROWKEY[k] || k)).size === 1;
+  let what = `${ch.length} settings changed`, before, after;
+  if (one) {
     const el = document.querySelector(`.row[data-key="${ROWKEY[main[0]] || main[0]}"] .name`);
     const nm = el && [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();   // F-094: without the "default" label
-    txt = (nm || main[0]) + ' changed';
-  } else txt = `${ch.length} settings changed`;
-  resetNote = '';
-  BAR.add(txt, () => { ch.forEach(k => { S[k] = prev[k]; }); last = { ...S }; });
+    if (main.length === 1) { before = valueText(main[0], prev[main[0]]); after = valueText(main[0], S[main[0]]); }
+    what = (nm || main[0]) + (before && after ? '' : ' changed');
+  }
+  BAR.add({ what, before, after, data: prev });
   last = { ...S };
 }
 document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('.abar') && BAR.click(ev.target)) ev.stopImmediatePropagation(); }, true);
-
-// ---------- bar rows ----------
-const BARS = [
-  ['bar_suggest', 'Suggestion ("next" / "pick")', 'Runs out → Stuck "?" tile: "Timer not running – what\'s up?"', [60, 120, 180, 300]],
-  ['bar_morning', 'Morning "Change the plan?"', 'Runs out → Auto-adjust, the first activity comes up.', [30, 60, 120, 180]],
-  ['bar_first', 'First tile of the day', 'Runs out → it starts by itself (counted from when it showed).', [60, 180, 300, 600]],
-  ['bar_bed', 'Bedtime (Sleep tile)', 'Runs out → Sleep starts.', [120, 300, 600, 900]]
-];
-const fmt = s => s < 60 ? s + ' s' : (s / 60) + ' min';
-$('bars').innerHTML = BARS.map(([k, n, h, vals]) => `<div class="row" data-key="${k}">
-  <div class="top"><span class="name">${n}<span class="deflbl">default</span></span><button class="textlink small" type="button" data-demo="${k}">▶ show</button></div>
-  <div class="hint">${h}</div>
-  <div class="ctl"><span class="seg" data-seg="${k}">${vals.map(v => `<button type="button" data-v="${v}">${fmt(v)}</button>`).join('')}</span></div>
-  <div class="bar" id="bar-${k}"><i></i></div></div>`).join('');
 
 // ---------- sound types ----------
 $('soundTypes').innerHTML = [['snd_good', 'good answers'], ['snd_neutral', '"Noted"'], ['snd_bad', '"Damn."']]
@@ -709,7 +698,7 @@ function render() {
       ? `Work is a locked part of each workday: at least this long, inside the usual range. Lowest weekly Work goal = ${h} h${m ? ' ' + m + ' min' : ''} × ${n} workday${n === 1 ? '' : 's'} = ${Math.floor(wk / 60)} h${wk % 60 ? ' ' + wk % 60 + ' min' : ''}. One day can leave the range (move it in Days).`
       : 'No fixed hours: Work has no locked time and no lowest goal. Set the Work goal per week in Plans → Goals; it is planned into free time like other goals.';
   }
-  $('autofillHint').textContent = S.autofill ? 'On: goal time fills the days by itself.' : 'Off: each day in Plans → Days shows Suggest; keep it with Accept changes.';
+  $('autofillHint').textContent = S.autofill ? 'On: goal time fills the days by itself.' : 'Off: each day in Plans → Days shows Suggest; press it to fill the day.';
 
   // sub panels
   $('untapB').hidden = S.untap !== 'B';
@@ -719,6 +708,7 @@ function render() {
   $('calSub').hidden = S.calsync === 'off';           // 05b: calendar sync built (04m had hidden it)
   $('calHint').textContent = { off: 'Off: only "Sync now" brings dates in.', daily: 'Checks for new dates once a day (today + 30 days).', monthly: 'Imports the rest of the month once, at the start of each month. "Sync now" in Plans gets new dates any time.' }[S.calsync] || '';
   calShow();
+  holShow();
 
   // v2: alarms
   $('notifBlock').hidden = !S.notif;
@@ -801,24 +791,14 @@ document.addEventListener('click', e => {
   if (b.dataset.chip) { S[b.dataset.chip] = !S[b.dataset.chip]; render(); return; }
   if (b.dataset.toast) { toast(b.dataset.toast); return; }
   if (b.dataset.act) { act(b.dataset.act); return; }
-  if (b.dataset.demo) {
-    const bar = $('bar-' + b.dataset.demo), secs = +S[b.dataset.demo];
-    bar.classList.remove('run'); void bar.offsetWidth;
-    bar.style.setProperty('--len', (secs / 30) + 's'); bar.classList.add('run');
-    toast(`${fmt(secs)} shown 30× faster.`); return;
-  }
-  if (b.id === 'resetAllTop') { const n = SL.resetAll(S, DEF); if (n) resetNote = SL.resetText(n); render(); toast(SL.resetText(n)); return; }   // F-091: one step; Undo in the bottom bar brings every value back
-  if (b.dataset.reset) {
-    const keys = SECTIONS[b.dataset.reset];
-    keys.forEach(k => { S[k] = DEF[k]; }); render();
-    toast('Section back to defaults.'); return;
-  }
   if (b.dataset.to) { $(b.dataset.to).scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
 });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.time) { S[t.dataset.time] = t.value; render(); }
   if (t.dataset.sel) { S[t.dataset.sel] = t.value; render(); }
+  if (t.id === 'holCountry') { if (t.value !== S.holiday_country) { S.holiday_country = t.value; S.holiday_region = ''; } render(); }   // v0.11.013 F-109
+  if (t.dataset.level === 'region') { S.holiday_region = t.value; render(); }
   if (t.dataset.mtime) {   // 04q6: usual work range; the end must stay after the start
     const k = t.dataset.mtime, v = SL.minutes(t.value), next = { ...S, [k]: v };
     if (v == null || !SL.workCheck(next).ok) { toast('Work must end after it starts. Kept ' + SL.clock(S[k]) + '.'); render(); return; }
@@ -857,7 +837,8 @@ function act(a) {
     render(); toast('Saved ' + link.download); return;
   }
   if (a === 'import') { pickIn.click(); return; }
-  if (a === 'sync' || a === 'rules' || a === 'tour' || a === 'journey') TBDefaults.go(a);
+  if (a === 'holretry') { holRetry(); return; }
+  if (a === 'sync' || a === 'rules' || a === 'more') TBDefaults.go(a);
 }
 
 // highlight the jump chip of the section in view
@@ -868,6 +849,78 @@ page.addEventListener('scroll', () => {
   chips.forEach(c => c.setAttribute('aria-current', c === cur));
 }, { passive: true });
 chips[0].setAttribute('aria-current', 'true');
+
+// v0.11.012 F-101: another screen asks for one row (Plans → "Open Settings"): address #<row> at the start, a message later
+function goRow(key) {
+  const r = /^\w+$/.test(key) && document.querySelector(`.row[data-key="${key}"]`);
+  if (!r) return;
+  page.style.scrollBehavior = 'auto';
+  page.scrollTop += r.getBoundingClientRect().top - page.getBoundingClientRect().top - 8;
+  page.style.scrollBehavior = '';
+}
+window.addEventListener('message', e => { if (e.data && e.data.tbGoto) goRow(String(e.data.tbGoto)); });
+window.addEventListener('load', () => goRow(location.hash.slice(1)));
+
+/* v0.11.013 F-109: public holidays. The lists come from OpenHolidays and are kept on this device; the dates themselves are
+   fetched and stored by data\holidays.js (also from the app frame). Nothing is asked before a country is chosen. */
+const HKEY = 'sam10.timeBudget.local.holidayLists';
+const holCache = (() => { try { return JSON.parse(localStorage.getItem(HKEY)) || {}; } catch (e) { return {}; } })();
+const holBusy = {}, holBad = {};
+let holAsked = '', holDown = false;   // the choice whose dates were asked for · its dates could not be loaded
+const HOL = window.TBHolidays && TBHolidays.createService({ data: TBData, fetch: u => fetch(u), today: () => TBDefaults.dayKey(), online: () => navigator.onLine !== false });
+const holCountries = () => (holCache.countries && holCache.countries.list) || (window.TBHolidays ? TBHolidays.COUNTRIES : []);
+function holLoad(key, url, parse) {
+  const old = holCache[key];
+  if (holBusy[key] || holBad[key] || (old && Date.now() - old.at < TBHolidays.MAX_AGE)) return;
+  holBusy[key] = true;
+  fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => {
+    holCache[key] = { at: Date.now(), list: parse(j) };
+    try { localStorage.setItem(HKEY, JSON.stringify(holCache)); } catch (e) { /* kept in memory */ }
+  }).catch(() => { holBad[key] = true; }).finally(() => { holBusy[key] = false; holShow(); });
+}
+function holDates() {
+  HOL.update().then(r => {
+    const x = TBData.get('holiday_list', 'main');
+    holDown = !!S.holiday_country && (r === 'failed' || r === 'offline') && !(x && x.at);
+    holShow();
+  });
+}
+const holFill = (el, html, value) => { if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } if (value != null) el.value = value; };
+const holOpt = (v, t) => `<option value="${String(v).replace(/"/g, '&quot;')}">${String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</option>`;
+function holShow() {
+  if (!HOL) return;
+  const c = S.holiday_country, key = 'regions_' + c;
+  holFill($('holCountry'), holOpt('', 'Off') + holCountries().map(x => holOpt(x.code, x.name)).join(''), c);
+  let tree = null, selects = [];
+  if (c) {
+    holLoad('countries', TBHolidays.url.countries(), TBHolidays.parseCountries);
+    holLoad(key, TBHolidays.url.regions(c), TBHolidays.parseRegions);
+    tree = holCache[key] && holCache[key].list;
+  }
+  if (tree && tree.length) {   // one box per level: region, then (where the country has them) the places inside it
+    const path = TBHolidays.regionPath(tree, S.holiday_region);
+    let list = tree, parent = '', first = 'Whole country (national holidays only)';
+    for (let i = 0; list && list.length; i++) {
+      const at = path[i];
+      selects.push({ parent, value: at ? at.code : parent, html: holOpt(parent, first) + list.map(x => holOpt(x.code, x.name)).join('') });
+      if (!at) break;
+      list = at.children; parent = at.code; first = 'All of ' + at.name;
+    }
+  } else if (c && S.holiday_region) selects = [{ parent: '', value: S.holiday_region, html: holOpt(S.holiday_region, S.holiday_region) }];
+  const box = $('holRegions');
+  while (box.children.length > selects.length) box.lastChild.remove();
+  selects.forEach((s, i) => {
+    let el = box.children[i];
+    if (!el) { el = document.createElement('select'); el.setAttribute('aria-label', i ? 'Place in the region' : 'State or region'); box.appendChild(el); }
+    el.dataset.hol = s.parent; el.dataset.level = 'region';
+    holFill(el, s.html, s.value);
+  });
+  $('holFail').hidden = !(c && (holDown || (holBad[key] && !tree)));
+  const choice = c + '|' + S.holiday_region;
+  if (choice !== holAsked) { holAsked = choice; holDown = false; setTimeout(holDates, 0); }   // after this draw: the bar has counted the change
+}
+function holRetry() { Object.keys(holBad).forEach(k => { delete holBad[k]; }); holDown = false; holAsked = ''; holShow(); }
+window.addEventListener('online', () => { if (S.holiday_country) holRetry(); });
 
 // 05b: calendar sync status + "Sync now" (the import itself is app\calendar\calendar.js)
 function calShow(msg) {

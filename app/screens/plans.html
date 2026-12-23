@@ -6,8 +6,8 @@
 <title>Time Budget · Plans</title>
 <!-- Real Plans screen (04h2_plans, 2026-11-26), ported from mockup\02a_plans\plans.html v9 (signed off).
      Data: app\data\store.js (TBData records day / template / goal / category / subcategory / calendar_date),
-     logic: plans.logic.js (tests in tests\plans.test.js). Days / Calendar / Templates edits are a draft (device only) until
-     "Accept changes" on the page's bar (04t, 02r A8: abar.js). Goals are saved at once: its bar only undoes (v0.11.011 F-100). -->
+     logic: plans.logic.js (tests in tests\plans.test.js). v0.11.012 F-103: every change is saved at once; "Done" and Undo are
+     on the page's bar (abar.js). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
 <style>
 :root {
@@ -59,6 +59,9 @@ select { font: inherit; color: var(--ink); background: var(--surface); border: 1
 .nav button { flex: 1; border: 0; background: none; padding: 12px 0 14px; font-weight: 700; color: var(--muted); }
 .nav button[aria-pressed="true"] { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
 h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
+.pagehead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }   /* v0.11.013 F-108 */
+.pagehead h2.page { margin: 0; }
+.checkbtn { border: 1px solid var(--line); background: var(--surface); color: var(--accent); border-radius: 999px; padding: 2px 12px; font-size: 13px; font-weight: 700; line-height: 20px; white-space: nowrap; }
 .tabs { display: flex; gap: 4px; margin-bottom: 10px; }
 .tabs button { flex: 1; border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 6px 0; font-weight: 700; font-size: 14px; }
 .tabs button[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
@@ -212,7 +215,6 @@ h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
 .cal button .dn { font-size: 13px; font-weight: 800; }
 .cal button.we .dn { color: var(--wkend); }
 .cal button .em { font-size: 17px; line-height: 1.1; }
-.cal button .dflt { opacity: .45; align-self: stretch; min-width: 0; display: flex; flex-direction: column; align-items: center; }   /* v0.11.010 F-095: default type, faded */
 .cal button .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; }
 .cl .legend2 { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .cl .legend2 .lg { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 10px 3px 7px; font-size: 13px; font-weight: 600; }
@@ -220,6 +222,14 @@ h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
 .cl .legend2 .lg .t { overflow-wrap: anywhere; min-width: 0; }
 .cal button .th { font-size: 8.5px; font-weight: 700; margin-top: 1px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 1px; }
 @media (min-width: 360px) { .cal button .th { font-size: 10px; padding: 0 2px; } }   /* F-060: 4 wide letters (WWWW) fit the cell at 320 px (8.5px) and 375 px (10px) */
+/* v0.11.013 F-109: all-day events and public holidays: dotted, muted, not clickable; only the ✕ is a button */
+.addays { margin: 6px 0 2px; }
+.adrow { display: flex; align-items: center; gap: 6px; min-height: 40px; margin-bottom: 3px; padding: 0 0 0 10px; border: 1.5px dotted var(--muted); border-radius: 8px; color: var(--muted); font-size: 13px; cursor: default; }
+.adrow .adt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adrow .adx { flex: none; width: 44px; height: 40px; border: 0; background: none; padding: 0; color: var(--muted); font-size: 15px; cursor: pointer; }
+.addays .admore { border: 0; background: none; padding: 0 10px; min-height: 40px; color: var(--muted); text-decoration: underline; font-size: 13px; }
+.daypanel .adrow { min-height: 28px; padding-right: 10px; }
+.cal button .adm { position: absolute; left: 3px; bottom: 8px; width: 9px; height: 9px; border: 2px dotted var(--ink); border-radius: 2px; }
 .cal button .evd { position: absolute; top: 2px; right: 3px; font-size: 9px; color: var(--under); font-weight: 800; }
 .cal button.past { opacity: .55; }
 .cal button.today { outline: 2px solid var(--ink); outline-offset: 1px; }
@@ -422,7 +432,8 @@ body { padding: 0; }
 .gl .scard .col i { display: block; position: relative; height: 38px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; margin-bottom: 1px; }
 .gl .scard .col i b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--sleep); }
 .gl .scard .col i b.plan { background: repeating-linear-gradient(45deg, var(--sleep) 0 3px, color-mix(in srgb, var(--sleep) 35%, transparent) 3px 6px); }
-.gl .scard .col i b.red { background: var(--tl-red); }
+.gl .scard .col i b.short { background: var(--tl-red); }
+.gl .scard .col i b.long { background: var(--tl-blue); }
 .gl .scard .quiet { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 .gl .scard .sbody { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 2px; }
 .gl .scard .lbl { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 800; margin: 10px 0 4px; }
@@ -433,16 +444,21 @@ body { padding: 0; }
 .gl .scard .nl .d { font-weight: 800; }
 .gl .scard .nl .tm { font-variant-numeric: tabular-nums; color: var(--muted); }
 .gl .scard .nl .ln { font-weight: 800; text-align: right; white-space: nowrap; }
-.gl .scard .nl .ln.red { color: var(--tl-red); }
 .gl .scard .sbar { position: relative; height: 10px; border-radius: 5px; background: var(--surface); overflow: hidden; margin: 3px 0 0 36px; }
 .gl .scard .sbar .rng { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--sleep) 18%, transparent); }
 .gl .scard .sbar .fill { position: absolute; left: 0; top: 3px; height: 4px; border-radius: 2px; background: var(--sleep); }
 .gl .scard .sbar .fill.plan { background: repeating-linear-gradient(45deg, var(--sleep) 0 3px, color-mix(in srgb, var(--sleep) 40%, transparent) 3px 6px); }
-.gl .scard .sbar .fill.red { background: var(--tl-red); }
+.gl .scard .sbar .fill.short { background: var(--tl-red); }
+.gl .scard .sbar .fill.long { background: var(--tl-blue); }
 .gl .scard .sbar .gmark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: .55; }
 .gl .scard .nsub { margin-left: 36px; font-size: 12px; color: var(--muted); }
 .gl .scard .nsub.warn { color: var(--warn); font-weight: 600; }
 .gl .scard .nsub.way { color: var(--warn); }   /* v0.11.011 F-097: something locked shortens a Fixed night */
+/* v0.11.012 F-107: judged nights as text: darker / lighter than the bar colours, 4.5:1 or more on the card */
+.gl .scard { --t-ok: #4E5296; --t-short: #A5362C; --t-long: #2F6189; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .gl .scard { --t-ok: #A9ADEA; --t-short: #F08A80; --t-long: #85BCE8; } }
+:root[data-theme="dark"] .gl .scard { --t-ok: #A9ADEA; --t-short: #F08A80; --t-long: #85BCE8; }
+.gl .scard .t-ok { color: var(--t-ok); } .gl .scard .t-short { color: var(--t-short); } .gl .scard .t-long { color: var(--t-long); }
 .gl .scard .nr.sug { outline: 2px dashed var(--accent); outline-offset: -2px; border-radius: 10px; padding: 5px 4px; }   /* v0.11.011 F-097: Suggest moved this bedtime */
 .gl .scard .ntag { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; margin-right: 4px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .night .nightline { padding: 4px 0 0; }
@@ -489,13 +505,15 @@ body { padding: 0; }
 .btn.redb { background: #C0453A; border-color: #C0453A; color: #fff; }
 .chip.redc { color: #C0453A; border-color: #C0453A; }
 .x { border: 0; background: none; color: var(--muted); font-size: 18px; padding: 0 4px; line-height: 1; }
+.cl .nextrow [data-cresetday] { flex: 1 1 0; min-width: 84px; line-height: 1.2; }   /* v0.11.012 F-104: the longer second-tap text wraps in place */
+.cl .nextrow .btn.armed { border-color: #C0522F; color: #C0522F; }   /* v0.11.012 F-104: second tap of "Reset all" */
+.cl .nextrow .btn:disabled { opacity: .45; }
 .cl .calbtns { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; align-items: center; }
 .cl .monthhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 .cl .monthhead b { font-size: 17px; }
 .cl .cal { user-select: none; -webkit-user-select: none; }
 .cl .cal.painting { touch-action: none; }
 .cl .cal.painting button { cursor: crosshair; }
-.cl .cal button.empty { background: var(--surface); border-style: dashed; }
 .cl .cal button .newd { top: auto; bottom: 2px; }
 .cl .daypanel .sec { margin: 8px 0 4px; }
 .cl .fixrow { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13.5px; padding: 3px 0; border-top: 1px dashed var(--line); }
@@ -537,7 +555,7 @@ body { padding: 0; }
 .tl .ctot { margin: 0 0 4px 14px; padding: 2px 8px; font-size: 12px; border-left: 3px solid var(--accent); color: var(--muted); }
 .tl .tnewrow { margin-top: 4px; } .tl .tnewrow .gin { flex: 1 1 140px; font-size: 14px; }
 </style>
-<script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="categories.logic.js"></script><script src="../data/plan_engine.js"></script><script src="../data/time24.js"></script><script src="../data/sleep.js"></script><script src="yes_check.logic.js"></script><script src="abar.js"></script>
+<script src="../data/holidays.js"></script><script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="categories.logic.js"></script><script src="../data/plan_engine.js"></script><script src="../data/time24.js"></script><script src="../data/sleep.js"></script><script src="yes_check.logic.js"></script><script src="abar.js"></script><script src="checkin.logic.js"></script>
 <script src="../sync/google.js"></script><script src="../calendar/calendar.logic.js"></script><script src="../calendar/calendar.js"></script>   <!-- 05b: calendar sync -->
 <style id="tb-nosel">/* F-089: no text on any screen is selectable (a tap on a word opened Android's search bar); boxes stay selectable */
 html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -697,10 +715,9 @@ function tileArt(tid) {
 }
 
 // ================= Plans (real screen, 04h2_plans) =================
-// Data: TBData records day / template / goal / category / subcategory / calendar_date (read only).
-// Edits are a draft (device only, localStorage DKEY) until "Accept changes" on the bar (04t) writes the records.
+// Data: TBData records day / template / goal / category / subcategory / calendar_date.
+// v0.11.012 F-103: every change is written at once (commit(), run by each draw).
 const PL = window.TBPlansLogic;
-const DKEY = 'sam10.timeBudget.local.plansDraft';
 const TEXT_TILES = {};
 let TITLE = {}, TINT = {}, ALL8 = [], SUBS = {}, SUBNAME = {}, GOALS = [];
 const PALETTE = ['#6E8CA8', '#B77393', '#8A77BC', '#B08D6C', '#4FA3A0', '#D0904A', '#C9765E', '#6F9A5C'];
@@ -743,63 +760,41 @@ function reloadAll() {
   base = { tpls: tplsFromRecords() };
   draft = { tpls: cp(base.tpls) };
   bindDraft();
-  loadEngineData(); nd = {};   // 04q2: Days draft (new day records)
+  loadEngineData(); nd = {};   // 04q2: days being changed (written by commit)
 }
 
-// ---------- draft / dirty / save ----------
+// ---------- save (v0.11.012 F-103: at once) ----------
 const same = (a, c) => JSON.stringify(a) === JSON.stringify(c);
 function changedDays() { return ndChanged(); }
 function changedTpls() { const ids = new Set(Object.keys(TPLS).concat(Object.keys(base.tpls))); return [...ids].filter(id => !same(TPLS[id] || null, base.tpls[id] || null)); }   // 04q4: a deleted day type counts too
-function isDirty() { return changedDays().length > 0 || changedTpls().length > 0; }
-function saveDraft() {
-  try {
-    const ch = changedDays(), tc = changedTpls();
-    if (!ch.length && !tc.length) { localStorage.removeItem(DKEY); return; }
-    const o = { at: Date.now(), nd: {}, tpls: tc.length ? TPLS : null };
-    ndChanged().forEach(d => { o.nd[d] = nd[d]; });
-    localStorage.setItem(DKEY, JSON.stringify(o));
-  } catch (e) { /* storage full: the draft just stays in memory */ }
-}
-function restoreDraft() {
-  let o; try { o = JSON.parse(localStorage.getItem(DKEY)); } catch (e) { o = null; }
-  if (!o) return false;
-  if (o.tpls) { draft.tpls = cp(o.tpls); bindDraft(); }
-  nd = Object.assign({}, o.nd || {});   // 04q2
-  calRefresh();
-  return isDirty();
-}
-let stickyExtra = '', afterSafe = null;
-// 04t (02r A8): "Accept changes" writes what one page changed. Days owns every day-record field except the day type (base),
-// Calendar owns the day type, Templates the day types (TPLS). scopes = ['days', 'cal', 'tpl'] (all = the safety sheet's "Save").
-// alsoDays = dates saved even when unchanged ("Plan ready").
-const CAL_F = ['base'];
-const pickF = (r, keys) => { const o = {}; keys.forEach(k => { if (r[k] !== undefined) o[k] = r[k]; }); return o; };
-function planDone(scopes, alsoDays) {
-  scopes = scopes || ['days', 'cal', 'tpl'];
+// writes the changed day types and day records. alsoDays = dates written even when unchanged ("Plan ready").
+function planDone(alsoDays) {
   (alsoDays || []).forEach(d => editRec(d));
-  const doD = scopes.includes('days'), doC = scopes.includes('cal');
-  const ch = doD || doC ? [...new Set(ndChanged().concat(alsoDays || []))].sort() : [], tc = scopes.includes('tpl') ? changedTpls() : [];
+  const ch = [...new Set(ndChanged().concat(alsoDays || []))].sort(), tc = changedTpls();
   const at = Date.now(), wrote = [];
-  writing = true;
-  try {
-    tc.forEach(id => { if (TPLS[id]) TBData.put('template', PL.toTemplateRecord(id, TPLS[id])); else TBData.remove('template', id); });   // 04q4: deleted day type
-    ch.forEach(d => {
-      const sv = normDay(Object.assign(cp(savedRec(d) || {}), { id: d })), dr = normDay(nd[d] || editRec(d));
-      let out = doD && doC ? dr : doD ? Object.assign({}, dr, pickF(sv, CAL_F)) : Object.assign({}, sv, pickF(dr, CAL_F));
-      if (doD && !doC && dr.base !== sv.base) ['wake', 'bed', 'bedBy', 'at', 'skip', 'ord'].forEach(f => { if (out[f] == null && sv[f] != null) out[f] = sv[f]; });   // day type change still waiting on Calendar: the saved day keeps the old type's timing until then
-      if (doC && !doD && dr.base !== sv.base) out = PL.retypeDay(sv, dr.base, !!dr.auto);   // F-066: the new day type wins: the old type's wake-up / bedtime / moved / left-out parts go (Days edits made after the change are written by Days' own Accept)
-      { const bs = doC ? dr : sv; ['own', 'auto'].forEach(f => { if (bs[f]) out[f] = true; else delete out[f]; }); }   // v0.11.008 F-095: the hand-picked / default mark goes with the day type it belongs to
-      if (same(out, sv) && !(doC && nd[d] && nd[d]._cal && !savedRec(d)) && !(alsoDays || []).includes(d)) return;
-      TBData.put('day', Object.assign(out, { doneAt: at })); wrote.push(d);
-    });
-  } finally { writing = false; }
-  loadStatic(); base.tpls = tplsFromRecords(); if (tc.length) { tc.forEach(id => { if (base.tpls[id]) draft.tpls[id] = cp(base.tpls[id]); }); bindDraft(); }
-  Object.keys(nd).forEach(d => { if (same(normDay(nd[d]), normDay(savedRec(d) || { id: d })) && !(nd[d]._cal && !savedRec(d))) delete nd[d]; });
-  if (wrote.length) calPush(wrote);   // 05b: "Also add my plans to the calendar"
-  saveDraft();
+  if (ch.length || tc.length) {
+    writing = true;
+    try {
+      tc.forEach(id => { if (TPLS[id]) TBData.put('template', PL.toTemplateRecord(id, TPLS[id])); else TBData.remove('template', id); });   // 04q4: deleted day type
+      ch.forEach(d => { TBData.put('day', Object.assign(normDay(nd[d] || editRec(d)), { doneAt: at })); wrote.push(d); });
+    } finally { writing = false; }
+    loadStatic(); base.tpls = tplsFromRecords();
+    tc.forEach(id => { if (base.tpls[id]) draft.tpls[id] = cp(base.tpls[id]); }); bindDraft();
+  }
+  nd = {};
+  if (wrote.length) pushLater(wrote);
   return wrote.length + tc.length;
 }
-function revert() { draft = cp(base); bindDraft(); nd = {}; sugNew = {}; try { localStorage.removeItem(DKEY); } catch (e) { /* ignore */ } }
+function commit() { if (!cPaintOn) planDone(); }
+// 05b "Also add my plans to the calendar": the changed dates are sent on "Done" (not with every tap)
+const PUSH_KEY = 'sam10.timeBudget.local.plansPush';
+const pushList = () => { try { return JSON.parse(localStorage.getItem(PUSH_KEY)) || []; } catch (e) { return []; } };
+function pushLater(dates) { try { localStorage.setItem(PUSH_KEY, JSON.stringify([...new Set(pushList().concat(dates))])); } catch (e) { /* ignore */ } }
+function pushNow() { const l = pushList(); if (!l.length) return; try { localStorage.removeItem(PUSH_KEY); } catch (e) { /* ignore */ } calPush(l.sort()); }
+// v0.11.012 F-104: dates on their way to Google; a page closed in the middle sends them again next time
+const FLY_KEY = PUSH_KEY + '.sending';
+const flyList = () => { try { return JSON.parse(localStorage.getItem(FLY_KEY)) || []; } catch (e) { return []; } };
+const flySet = l => { try { if (l.length) localStorage.setItem(FLY_KEY, JSON.stringify([...new Set(l)])); else localStorage.removeItem(FLY_KEY); } catch (e) { /* ignore */ } };
 
 // ---------- 05b: Google Calendar ----------
 // calendar dates are calendar_date records, not part of the plan (the engine reads them directly)
@@ -812,9 +807,20 @@ function calLine() {
 function calPush(ch) {
   if (!window.TBCal || !TBCal.status().twoway) return;
   const list = ch.filter(d => d >= TODAY).map(d => { const p = engineDay(d); return { date: d, items: TBCalLogic.planItems(d, layoutDay(p).segs, p.blocks, x => (TITLE[x.k] || x.k) + (x.d ? ' · ' + x.d : '')) }; });   // 04q2: the engine's day
-  if (!list.length) return;
-  TBCal.pushDone(list).then(r => { if (r) toast(`Sent to your calendar: ${r.events} block${r.events === 1 ? '' : 's'}.`); })
-    .catch(e => toast('Calendar not updated (tries again with the next sync): ' + TBCalLogic.errorText(e)));
+  // v0.11.012 F-104: sent now = no longer waiting; a day that already is in the calendar like this is not sent again
+  { const rest = pushList().filter(d => !ch.includes(d)); try { localStorage.setItem(PUSH_KEY, JSON.stringify(rest)); } catch (e) { /* ignore */ } }
+  const waiting = TBCal.status().pending;
+  const news = list.filter(x => { const o = TBData.get('cal_push', x.date); return waiting || !o || JSON.stringify(o.items) !== JSON.stringify(x.items); });
+  if (!news.length) return;
+  const dates = news.map(x => x.date), landed = () => flySet(flyList().filter(d => !dates.includes(d)));
+  flySet(flyList().concat(dates));
+  TBCal.pushDone(news).then(r => { landed(); if (r) toast(`Sent to your calendar: ${r.events} block${r.events === 1 ? '' : 's'}.`); })
+    .catch(e => { landed(); toast('Calendar not updated (tries again with the next sync): ' + TBCalLogic.errorText(e)); });
+}
+// v0.11.012 F-104: the page is left without "Done" → paint mode ends and the changed days go out all the same
+function leavePage() {
+  if (cPaint) { cPaintStop(); render(); } else commit();
+  pushNow();
 }
 async function calNow(btn) {
   if (!window.TBCal) return;
@@ -832,19 +838,6 @@ function calSetK(id, k) {   // approve an imported date and give it a tile (writ
   calRefresh();
 }
 
-function sheetSafety(kind, after) {   // safety check: never leave a half-edited plan behind
-  afterSafe = after;
-  const ch = changedDays();
-  const head = kind === 'leave' ? 'Save your plan?' : 'Unsaved plan changes from last time';
-  const sub = kind === 'leave' ? 'You are leaving Plans with changes that are not saved. A half-saved plan can leave a broken day.' : 'The app was closed before you pressed Accept changes. Sort this out first, then plan.';
-  $('sheet').innerHTML = `<h2>${head}</h2><p class="small muted">${sub}</p>
-    <div class="card" style="border-color:var(--warn);background:var(--warn-soft)"><b>Changed: ${ch.length ? ch.map(dname).join(' · ') : 'templates only'}</b></div>
-    <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
-      <button type="button" class="btn primary" data-safe="save">Save changes now</button>
-      <button type="button" class="btn" data-safe="review">Review changes</button>
-      <button type="button" class="btn" data-safe="revert">Revert (back to the last saved plan)</button></div>`;
-  $('sheet').hidden = false;
-}
 let cur, tab, flow, selTpl, selDay;
 
 const $$ = s => document.querySelector(s);
@@ -871,10 +864,11 @@ function awakeLine(p, d) {
     : `<div class="small muted" style="margin:2px 0 6px 34px">Awake ${fmtD(aw)}.${fixedNight(d) ? '' : ' Wake-up and bedtime move on their own.'}</div>`;
 }
 // ---- v0.11.011 F-097: Days with sleep type Fixed (mockup 02x_sleep_goals scene 7). A night keeps the goal length. ----
+const daySig = () => JSON.stringify(dayRecs().map(r => PL.cleanDay(r)).sort((a, c) => String(a.id).localeCompare(c.id)));
 let nightNo = null;   // { d, box: 'last' | 'tonight', sig, text }: why the last change was refused (gone with the next change)
 const lockName = x => x.name || (!x.work && x.d) || TITLE[x.k] || x.k;
 const blockedText = b => `${lockName(b)} until ${fmtT(b.end)} is in the way`;
-const nightLine = (box, d) => (nightNo && nightNo.box === box && nightNo.d === d && nightNo.sig === JSON.stringify(nd) ? `<div class="warnline nightline" role="alert">${esc(nightNo.text)}</div>` : '');
+const nightLine = (box, d) => (nightNo && nightNo.box === box && nightNo.d === d && nightNo.sig === daySig() ? `<div class="warnline nightline" role="alert">${esc(nightNo.text)}</div>` : '');
 /* One end of the night of date n was changed: which = 'bed' (v = minutes of n) or 'wake' (v = the next day's wake-up, 0…1439).
    Only the wake-up of the next day is written; the bedtime follows from it. Refused when it would newly cut into something locked. */
 function fixedMove(n, which, v, box) {
@@ -882,7 +876,7 @@ function fixedMove(n, which, v, box) {
   const bed = which === 'bed' ? v : v + 1440 - F.sleepGoal, wake = which === 'bed' ? v + F.sleepGoal - 1440 : v;
   nightNo = null;
   if (which === 'bed' ? v === f.bed : v === wake0) { render(); return; }
-  const no = text => { nightNo = { d: cur, box, text, sig: JSON.stringify(nd) }; render(); };
+  const no = text => { nightNo = { d: cur, box, text, sig: daySig() }; render(); };
   const not = which === 'bed' ? `bedtime can’t be ${fmtT(bed)}` : `wake-up can’t be ${fmtT(wake)}`;
   if (wake < 0 || wake >= 1440) return no(`The wake-up ${dname(m)} would not be on that day: ${not}.`);
   if (bed <= f.wake) return no(`Bedtime has to be after the wake-up ${dname(n)}: ${not}.`);
@@ -920,17 +914,28 @@ function renderPlan() {
   const T = [['day', 'Days'], ['goals', 'Goals'], ['month', 'Calendar'], ['templates', 'Templates']];
   stickyExtra = '';
   const body = tab === 'day' ? renderDay() : tab === 'goals' ? renderGoals() : tab === 'month' ? renderCal() : renderTpl();   // 04q4: Calendar + Templates
-  return `<h2 class="page">Plan</h2><div class="stickyhead"><div class="tabs">${T.map(([t, n]) => `<button type="button" data-tab="${t}" aria-pressed="${tab === t}">${n}</button>`).join('')}</div>${stickyExtra}</div>` + body
+  return `<div class="pagehead"><h2 class="page">Plan</h2>${tab === 'day' && cur === TODAY ? checkBtn() : ''}</div><div class="stickyhead"><div class="tabs">${T.map(([t, n]) => `<button type="button" data-tab="${t}" aria-pressed="${tab === t}">${n}</button>`).join('')}</div>${stickyExtra}</div>` + body
     + `<div class="abarwrap" id="abar">${BARS[tab].html()}</div>`;
+}
+// ---------- v0.11.013 F-108: Check-in / Check-out button on Today ----------
+function checkBtn() {
+  const C = TBCheckin, now = Date.now(), daystart = TBData.setting('daystart', '04:00'), date = C.dayKey(now, C.hmMin(daystart));
+  const s = C.dayCheck({ now, planahead: TBData.setting('planahead', 'before'), daystart, bed: weekFor(date).fr[date].bed, entries: TBData.entries(), checkins: TBData.list('checkin') });
+  return `<button type="button" class="checkbtn" data-check="${s.kind || ''}">${s.label}${s.done ? ' ✓' : ''}</button>`;
+}
+function freshCheck() { const b = document.querySelector('[data-check]'); if (b) b.outerHTML = checkBtn(); }   // only the button: a box being typed in stays
+function openCheck(kind) {
+  if (window.parent !== window) TBDefaults.go('checkin', kind);
+  else location.href = 'checkin.html' + (kind ? '#' + kind : '');
 }
 // ---------- 04q2: DAYS tab on the new engine (app\data\plan_engine.js, rules in mockup\02q_plan_rethink\PLAN_RETHINK_NOTES.md) ----------
 // A day = its day type's locked parts (in their range) + calendar dates + picked chains + goal time from the week's goals.
 // Day records (new model): { id, base, wake?, bed?, at?: { part: start }, chains?: [{ id, start }], extra?, adj?: { entryId: ± min }, fill?, skip?: [part] }
-// Edits stay a draft (nd) until Accept changes on the Days bar (04t).
+// nd = records of the days being changed; the next draw writes them (v0.11.012 F-103).
 const PE = window.TBPlanEngine;
 const TMRW = () => PL.addDays(TODAY, 1);
-let nd = {};          // draft day records by date (only days touched in Days)
-let sugNew = {};      // 04t: dates whose Suggest is not accepted yet (dashed until Accept changes; Undo takes it back)
+let nd = {};          // changed, not yet written day records by date
+let sugNew = {};      // 04t: dates whose Suggest is not "Done" yet (dashed until Done; Undo takes it back)
 let openK = null;     // open block (detail) key
 let insK = null;      // 'cal' = the Calendar day panel's add row is open
 let unl = {};         // 'date|part' = locked part unlocked for this visit (needed before Delete)
@@ -1017,6 +1022,7 @@ function renderDay() {
   stickyExtra = chips + `<div class="budget"><div class="sumrow2">${big}<span class="pill" style="background:${t.color}">${esc(t.name)}</span>${sug ? `<span class="sugb">${sug}</span>` : ''}</div>
     <div class="barline"><span title="wake up">☀ ${fmtT(f.wake)}</span>${dayBarN(B, f, st)}<span title="bedtime">☾ ${fmtT(f.bed)}</span></div></div>`;
   h += nightBox('last', cur, f);
+  h += allDayHtml(cur);   // v0.11.013 F-109
   h += `<div class="edge"><span class="ico" aria-hidden="true">☀</span><span class="txt"><b>Wake up</b><span class="small muted">from ${esc(t.name)}${rec.wake != null ? ' · moved for this day' : ''}</span></span>
     <span class="stepper"><button type="button" data-dwake="-5" aria-label="5 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="5" data-dset="wake" data-t24 value="${fmtT(f.wake)}" aria-label="Wake-up time, type it"><button type="button" data-dwake="5" aria-label="5 min later">+</button></span></div>`;
   h += awakeLine(f, cur);
@@ -1031,6 +1037,20 @@ function renderDay() {
   h += `<p class="small muted" style="margin:8px 4px 0">Week row: time left to plan per day (+ = past bedtime), line = day type colour. ● regular (Needs) · ○ optional (Wants) · 📌 fixed = the time cannot move · 🔒 locked = the amount stays, you can still split or move it · ⛓ chain. ▲ ▼ (right side) change the order; the order stays yours. New entries: tap the dashed <b>Tap to add</b> inside unplanned time.</p>`;
   if (flow) h += `<div class="nextrow" style="margin-top:14px"><button type="button" class="btn primary" data-ready="1">Plan ready ✓</button></div>`;
   return h;
+}
+/* v0.11.013 F-109: all-day events and the public holiday of a date (data\holidays.js): names only, no time, no maths.
+   More than 3: the first 3 + "+n more". ✕ hides one on this date (allday_hidden; the bar's Undo brings it back). */
+let adOpen = null;   // the date whose list was opened with "+n more"
+function allDayHtml(d) {
+  const all = window.TBHolidays ? TBHolidays.dayItems(TBData, d) : [];
+  if (!all.length) return '';
+  const show = all.length > 3 && adOpen !== d ? all.slice(0, 3) : all;
+  return '<div class="addays">' + show.map(x => `<div class="adrow"><span class="adt">${esc(x.title)}</span><button type="button" class="adx" data-adhide="${esc(x.id)}" data-addate="${d}" aria-label="Hide ${esc(x.title)} on this day">✕</button></div>`).join('')
+    + (show.length < all.length ? `<button type="button" class="admore" data-admore="${d}">+${all.length - show.length} more</button>` : '') + '</div>';
+}
+function hideAllDay(id, date) {
+  writing = true; try { TBData.put('allday_hidden', { id, date }); } finally { writing = false; }
+  render();
 }
 const rowName = b => esc(b.d || SUBNAME[b.sub] || TITLE[b.k] || b.k);   // 02r v2: the row shows the activity only ("Home", not "Commute · Home")
 const lockedB = b => !!(b && (b.xl || (b.kind === 'goal' && ((ent(b.eid) || {}).acts || []).some(a => a.lock && a.sub === b.sub))));
@@ -1312,7 +1332,7 @@ function daysClick(ev) {
       const after = PL.dayStats((weekFor(cur).blocks[cur] || []).filter(b => b.dur > 0)).left;
       render();
       if (after >= before) toast('Nothing more to add: the ticked goals are already planned this week.');   // F-075
-    }   // 04t: applies at once (dashed until Accept changes)
+    }   // 04t: applies at once (dashed until Done)
     return true;
   }
   if ((e = q('[data-bopen]'))) { const k = e.dataset.bopen; openK = openK === k ? null : k; lsp = null; render(); return true; }
@@ -1511,7 +1531,7 @@ let gSleepOpen = false, gSleepEdit = null;   // card open · date of the night w
 const gSleepGet = (k, d) => TBData.setting(k, d);
 function gSleep() {
   const c = sleepCfg(), goal = TBSleep.goalCfg(gSleepGet, c.ideal), days = PE.weekOf(cur), seen = {};
-  const wk = TBSleep.weekNights({ days, goal, exact: (gWeekRec() || {}).sleep, entries: TBData.entries(), now: Date.now(), frameOf: d => seen[d] || (seen[d] = frameOf(d)) });
+  const wk = TBSleep.weekNights({ days, goal, exact: (gWeekRec() || {}).sleep, entries: TBData.entries(), now: Date.now(), ideal: Math.round(c.ideal * 60), frameOf: d => seen[d] || (seen[d] = frameOf(d)) });
   return { c, goal, wk };
 }
 const gSleepShown = S => (gDay() ? Math.round(S.goal.day) : Math.round(S.wk.goalWeek));   // what the goal box shows
@@ -1533,8 +1553,15 @@ function gSleepType(type) {
 const gSleepName = k => (k === 'stuck' ? 'Stuck' : TITLE[k] || TBDefaults.CAT_NAME[k] || k);
 const gClockOf = ms => { const d = new Date(ms); return fmtT(d.getHours() * 60 + d.getMinutes()); };
 const gPc = m => Math.max(0, Math.min(100, m / 720 * 100));   // bars run 0 to 12 h
-const gOfText = (a, b) => (a % 60 === 0 && b % 60 === 0 ? a / 60 : fmtD(a)) + ' of ' + fmtD(b);
 const gWentText = n => (n.went ? fmtD(n.went.min) + (n.went.k ? ' went to ' + esc(gSleepName(n.went.k)) : ' not tapped') : '');
+// v0.11.012 F-107: the judgment of a night in words (never by colour only); '' = nothing to say
+function gNoteText(S, n) {
+  if (n.tone === 'short') return fmtD(n.shortBy) + ' short of ' + fmtD(n.goal) + (n.went ? ' · ' + gWentText(n) : '');
+  if (n.tone !== 'long') return '';
+  const ideal = Math.round(S.c.ideal * 60), goal = Math.round(n.goal);
+  return goal > ideal ? fmtD(n.total - goal) + ' above your ' + fmtD(goal) + ' goal' : fmtD(n.total - ideal) + ' above your ideal';
+}
+const gTone = n => (n.tone ? ' t-' + n.tone : '');
 const gSleepLen = (m, attrs, label) => lenField(m, attrs, label).replace('maxlength="2" class="lh"', 'maxlength="3" class="lh"');   // a week can be over 99 h
 // v0.11.011 F-097: a bedtime stored for the date without the mark of Suggest = set by hand
 function bedByHand(r, d) { const x = r && PE.forType(r, PL.typeIdFor(d, r, TPLS, WD())); return !!x && x.bed != null && x.bedBy !== 'sug'; }
@@ -1542,12 +1569,13 @@ function gNightRow(S, n, i) {
   const type = S.goal.type, ms = n.from != null, can = type === 'regular' && n.state === 'planned' && !n.noTap, open = can && gSleepEdit === n.date;
   const tag = can ? 'button' : 'div';
   const was = gNightWas[n.date];
-  let h = `<div class="nr${was != null ? ' sug' : ''}"><${tag}${can ? ` type="button" data-gsnight="${n.date}" aria-expanded="${open}"` : ''} class="nl"><span class="d">${DAYN[i]}</span><span class="tm">${ms ? gClockOf(n.from) : fmtT(n.bed)} → ${ms ? (n.state === 'running' ? '…' : gClockOf(n.to)) : fmtT(n.wake)}</span><span class="ln${n.red ? ' red' : ''}">${n.red ? gOfText(n.total, Math.round(n.goal)) : fmtD(n.total)}</span></${tag}>`;
-  h += `<div class="sbar"><span class="rng" style="left:${gPc(S.c.min * 60)}%;width:${gPc(S.c.max * 60) - gPc(S.c.min * 60)}%"></span><span class="fill${n.red ? ' red' : ms ? '' : ' plan'}" style="width:${gPc(n.total)}%"></span>${n.goal != null ? `<span class="gmark" style="left:calc(${gPc(n.goal)}% - 1px)"></span>` : ''}</div>`;
+  let h = `<div class="nr${was != null ? ' sug' : ''}"><${tag}${can ? ` type="button" data-gsnight="${n.date}" aria-expanded="${open}"` : ''} class="nl"><span class="d">${DAYN[i]}</span><span class="tm">${ms ? gClockOf(n.from) : fmtT(n.bed)} → ${ms ? (n.state === 'running' ? '…' : gClockOf(n.to)) : fmtT(n.wake)}</span><span class="ln${gTone(n)}">${fmtD(n.total)}</span></${tag}>`;
+  h += `<div class="sbar"><span class="rng" style="left:${gPc(S.c.min * 60)}%;width:${gPc(S.c.max * 60) - gPc(S.c.min * 60)}%"></span><span class="fill${n.tone && n.tone !== 'ok' ? ' ' + n.tone : ms ? '' : ' plan'}" style="width:${gPc(n.total)}%"></span>${n.goal != null ? `<span class="gmark" style="left:calc(${gPc(n.goal)}% - 1px)"></span>` : ''}</div>`;
   if (was != null) h += `<div class="nsub">bedtime was ${fmtT(was)}</div>`;
-  if (!fixedNight(n.date) && bedByHand(recOf(n.date), n.date)) h += `<div class="nsub"><span class="ntag">set by hand</span>${n.state === 'planned' && n.planGoal != null && n.planGoal - n.planLen >= 5 ? '<span class="ntag">short night</span>' : ''}</div>`;
+  if (!fixedNight(n.date) && bedByHand(recOf(n.date), n.date)) h += `<div class="nsub"><span class="ntag">set by hand</span>${n.state === 'planned' && n.goal != null && n.goal - n.planLen >= 5 ? '<span class="ntag">short night</span>' : ''}</div>`;
   if (n.nap) h += `<div class="nsub">night ${fmtD(n.total - n.nap)} + nap ${fmtD(n.nap)}</div>`;
-  if (n.went) h += `<div class="nsub">${gWentText(n)}</div>`;
+  const note = gNoteText(S, n);
+  if (note) h += `<div class="nsub${gTone(n)}">${note}</div>`;
   const blk = fixedNight(n.date) ? frameOf(n.date).bedBlocked : null;
   if (blk) h += `<div class="nsub way">${esc(blockedText(blk))}</div>`;
   if (n.noTap) h += '<div class="nsub">no tap</div>';
@@ -1562,8 +1590,8 @@ function gSleepCard() {
   const amt = type === 'open' ? (perDay ? avg : fmtD(w.counted) + ' counted') : perDay ? fmtD(S.goal.day) + ' / day' : fmtD(w.goalWeek) + ' / week';
   let h = `<div class="scard${open ? ' open' : ''}" data-gsleep="1"><button type="button" class="shead" data-gstog="1" aria-expanded="${open}"><span class="sico" aria-hidden="true">☾</span><span class="nm">Sleep</span><span class="amt">${amt}</span><span class="chev">▶</span></button>`;
   if (!open) {
-    h += `<div class="cols">${w.nights.map((n, i) => `<span class="col"><i title="${DAYN[i]} ${fmtD(n.total)}"><b class="${n.red ? 'red' : n.from != null ? '' : 'plan'}" style="height:${gPc(n.total)}%"></b></i>${DAYN[i]}<br>${fmtS(n.total)}</span>`).join('')}</div>`;
-    w.nights.forEach((n, i) => { if (n.went) h += `<div class="quiet">${DAYN[i]}: ${n.red ? gOfText(n.total, Math.round(n.goal)) + ' · ' : ''}${gWentText(n)}</div>`; });
+    h += `<div class="cols">${w.nights.map((n, i) => `<span class="col"><i title="${DAYN[i]} ${fmtD(n.total)}${n.tone && n.tone !== 'ok' ? ', ' + gNoteText(S, n) : ''}"><b class="${n.tone && n.tone !== 'ok' ? n.tone : n.from != null ? '' : 'plan'}" style="height:${gPc(n.total)}%"></b></i>${DAYN[i]}<br><span class="num${gTone(n)}">${fmtS(n.total)}</span></span>`).join('')}</div>`;
+    w.nights.forEach((n, i) => { const note = gNoteText(S, n); if (note) h += `<div class="quiet${gTone(n)}">${DAYN[i]}: ${note}</div>`; });
   }
   if (type !== 'open' && below >= 1) h += `<div class="quiet">${fmtD(below)} below your ideal</div>`;
   if (type !== 'open' || !perDay) h += `<div class="quiet">${avg}</div>`;
@@ -1642,7 +1670,7 @@ function gtLabel(a) {
 }
 const GTY = [['open', '∞', 'Open ended', 'No time goal needed. With a time it is a rough goal.'], ['once', '📍', 'One time', 'Happens once.'], ['regular', '🔁', 'Regular', 'A time every week, you choose when.'], ['custom', '🗓️', 'Custom', 'Every N days / weeks / months.'], ['fixed', '📌', 'Fixed', 'Same time each day / week / month.']];
 const gArchivedAct = a => { const s = gSubsAll().find(x => x.id === a.sub); return !!(s && s.archived); };
-// v0.11 (F-057/F-058): the fold-out = the same parts as More → Categories (Name, Time per week - / +, Goal type buttons) + the type's settings.
+// v0.11 (F-057/F-058): the fold-out = the same parts as Settings → More → Categories (Name, Time per week - / +, Goal type buttons) + the type's settings.
 // Move / Remove stay on Categories only.
 function gSetHtml(e, a) {
   const key = e.id + '|' + a.sub, g = gtOf(a), open = !!gSet[key], at = ` data-gk="${key}"`;
@@ -1820,10 +1848,10 @@ function gSplit(W, wr, accepted) {
 // v0.11.011 F-097: what Suggest may do with this week's nights (null = sleep stays as it is: Fixed / Open ended)
 function gSleepPlan() {
   const S = gSleep(); if (S.goal.type !== 'regular') return null;
-  return { nights: S.wk.nights.filter(n => n.state === 'planned' && !n.noTap).map(n => ({ date: n.date, goal: n.planGoal })),
+  return { nights: S.wk.nights.filter(n => n.state === 'planned' && !n.noTap).map(n => ({ date: n.date, goal: n.goal })),
     ideal: Math.round(S.c.ideal * 60), min: S.c.min * 60, may: TBSleep.mayUse(TBData.setting('sleep_suggest', false)), now: Date.now() };
 }
-// Suggest's bedtimes are saved at once: in the day record, and in a Days draft of that date (accepting it keeps them)
+// Suggest's bedtimes are saved at once: in the day record (and in a day still being changed)
 function gSaveBeds(beds) {
   const list = [];
   writing = true;
@@ -1881,7 +1909,7 @@ function gSuggest() {
   if (gMarkIfDone()) msg += ' Every hour has purpose! The check folds away until something comes up.';
   toast(msg);
 }
-// v0.11.011 F-100 (was the Goals "Accept changes", 02r A8 rule 4): Suggest used, nothing over and no try running
+// v0.11.011 F-100 (02r A8 rule 4): Suggest used, nothing over and no try running
 // → the week is accepted and "Something came up" folds. Runs right after Suggest, and after a later change while still waiting.
 function gMarkIfDone() {
   if (!gSug || gSug !== gMon()) return false;
@@ -1996,7 +2024,7 @@ function goalsClick(ev) {
   if (tab !== 'goals') return false;
   const q = s => ev.target.closest(s); let e;
   if ((e = q('[data-gstog]'))) { gSleepOpen = !gSleepOpen; gSleepEdit = null; render(); return true; }   // v0.11.011 F-097: Sleep card
-  if ((e = q('[data-gsstep]'))) { const S = gSleep(), n = +e.dataset.gsstep; gSleepSet(gDay() ? Math.round(S.goal.day) + n * 5 : Math.max(0, S.wk.goalPlanned + n * 30)); render(); return true; }
+  if ((e = q('[data-gsstep]'))) { const S = gSleep(), n = +e.dataset.gsstep; gSleepSet(gDay() ? Math.round(S.goal.day) + n * 5 : Math.max(0, S.wk.goalWeek + n * 30)); render(); return true; }
   if ((e = q('[data-gstype]'))) { gSleepType(e.dataset.gstype); render(); return true; }
   if ((e = q('[data-gsavg]'))) { gSleepNight(e.dataset.gsavg, null); render(); return true; }
   if ((e = q('[data-gsnight]'))) { gSleepEdit = gSleepEdit === e.dataset.gsnight ? null : e.dataset.gsnight; render(); return true; }
@@ -2194,60 +2222,111 @@ function gLenFocusOut(ev) {   // Goals: typed goal per week (two boxes, applied 
 }
 
 // ---------- 04q4: CALENDAR tab (rule 15; design = mockup\02q_plan_rethink\plans.html v5 → vCal / vPanel) ----------
-// Starts empty: a date shows a day type only when it got one (here, or a saved / changed day record). Empty = the default
-// type (Workday Mon–Fri, Weekend Sat–Sun). Day types set here are day records in the Days draft (nd; `_cal` marks them, so
-// even the default type counts as "given") → saved with Accept like every other day change.
+// v0.11.012 F-104: every date looks the same, with or without its own day type: without one it runs on the default type of the
+// Settings workdays (a workday = Workday, else Weekend) and shows that. Day types set here are day records in the Days draft
+// (nd; `_cal` marks them, so even the default type counts as given) → saved at once like every other day change.
 // Calendar dates (📌) are written right away by the shared add row (rule 11); "Sync" also sends them to Google. Undo = the bar (04t).
 let cPaint = null, cPaintOn = false;   // day type being painted · finger / mouse down
 let cPanel = null;      // open date { d, type? = picked, not applied yet }
 const shownType = d => PL.explicitType(recOf(d), TPLS, WD());
-function setBase(r, id, auto) { const n = PL.retypeDay(r, id, auto); Object.keys(r).forEach(k => { if (!(k in n)) delete r[k]; }); Object.assign(r, n); }
-function cSetType(d, id, auto) {   // v0.11.008 F-095: auto = "Default days" (the date keeps following the Settings workdays); else picked by hand
+function setBase(r, id) { const n = PL.retypeDay(r, id); Object.keys(r).forEach(k => { if (!(k in n)) delete r[k]; }); Object.assign(r, n); }
+function cSetType(d, id) {   // picked by hand
   if (!TPLS[id]) return false;
   const r = editRec(d), was = shownType(d);
-  setBase(r, id, auto); r._cal = true;   // F-066: the old type's wake-up / bedtime / moved / left-out parts go with it
+  setBase(r, id); r._cal = true;   // F-066: the old type's wake-up / bedtime / moved / left-out parts go with it
   return was !== id;
+}
+// ---- v0.11.012 F-104: paint mode = one change · "Reset all" for a month (the bar) or one date (the day panel) ----
+function cPaintStop() {   // ends paint mode; everything painted since entering it is one change on the bar
+  if (!cPaint) return;
+  cPaint = null; cPaintOn = false; commit();
+  barCheck(null, 'Painted day types', 'month', true);
+}
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + (TBDefaults.isoOf(d) !== TODAY ? 1440 : 0); };
+// what "Reset all" makes of one date: null = nothing to reset · { rec: null } = the record goes · { rec } = what stays (today)
+function cResetOf(d) {
+  const rec = d >= TODAY ? savedRec(d) : null;
+  if (!rec || !PL.hasOwnDay(rec, TPLS)) return null;
+  if (d > TODAY) return { rec: null };
+  const had = nd[d];
+  const kept = PL.resetToday(rec, {
+    types: TPLS, workdays: WD(), now: nowMin(),
+    dayFor: r => { nd[d] = r; return engineDay(d); },
+    lockedEntry: id => ((ent(id) || {}).acts || []).some(a => a.lock)
+  });
+  if (had) nd[d] = had; else delete nd[d];
+  if (same(kept, PL.cleanDay(rec))) return null;
+  return { rec: PL.hasOwnDay(kept, TPLS) ? kept : null };
+}
+// resets the dates from today on; calendar dates are never touched → what the bar needs for Undo, or null
+function cResetDates(dates) {
+  commit();
+  const old = {};
+  writing = true;
+  try {
+    dates.slice().sort().reverse().forEach(d => {   // today last: it is checked against the other days as they are then
+      const x = cResetOf(d); if (!x) return;
+      old[d] = TBData.get('day', d);
+      if (x.rec) TBData.put('day', Object.assign(x.rec, { doneAt: Date.now() })); else TBData.remove('day', d);
+      loadStatic();
+    });
+  } finally { writing = false; }
+  const done = Object.keys(old).sort(); if (!done.length) return null;
+  pushLater(done); pushNow();   // counts as Done
+  return { what: dates.length === 1 ? `Day reset: ${dname(dates[0])}` : 'Month reset', data: { days: old } };
+}
+let cArm = null, cArmT = null;   // the date whose "Reset all" was tapped once
+function cDisarm() {
+  cArm = null; clearTimeout(cArmT);
+  const b = document.querySelector('[data-cresetday]'); if (b) { b.textContent = 'Reset all'; b.classList.remove('armed'); }
+}
+document.addEventListener('click', ev => { if (cArm && !(ev.target.closest && ev.target.closest('[data-cresetday]'))) cDisarm(); }, true);
+// v0.11.013 F-109: the all-day names of many dates with one read of the records → iso → items
+function adOfDates() {
+  if (!window.TBHolidays) return () => [];
+  const rec = TBData.get('holiday_list', 'main'), ev = TBData.list('allday_event'), hid = TBData.list('allday_hidden');
+  return d => TBHolidays.items(d, rec, ev, hid);
 }
 // F-022: colour always; plus the type's emoji, else its short name (max 4 characters), else nothing
 function markHtml(t) { const m = PL.dayMark(t); return m.kind === 'emoji' ? `<span class="em">${esc(m.text)}</span>` : m.kind === 'short' ? `<span class="th">${esc(m.text)}</span>` : ''; }
-function cCell(d) {   // one date of the month grid → { cls, style, inner }
-  const id = shownType(d), t = id && TPLS[id], evs = calDates.filter(c => c.date === d && !c.deleted);
-  const dt = t ? null : TPLS[PL.typeIdFor(d, null, TPLS, WD())];   // 04r: an empty date still runs on its default type → dashed border in that colour
-  const cls = `${(t ? id : PL.typeIdFor(d, null, TPLS, WD())) === 'weekend' ? 'we ' : ''}${d < TODAY ? 'past ' : ''}${d === TODAY ? 'today ' : ''}${cPanel && cPanel.d === d ? 'selday ' : ''}${t ? '' : 'empty'}`;   // v0.11.010 F-095: pink number = the date runs on Weekend, on any weekday
-  const style = t ? `background:color-mix(in srgb, ${t.color} 28%, var(--bg));border-color:${t.color}` : dt ? `border:1px dashed color-mix(in srgb, ${dt.color} 70%, var(--bg))` : '';
-  const inner = `<span class="dn">${dnum(d)}</span>${t ? markHtml(t) + `<span class="bar" style="background:${t.color}"></span>` : dt && markHtml(dt) ? `<span class="dflt">${markHtml(dt)}</span>` : ''}${evs.length ? '<span class="evd">cal</span>' : ''}${evs.some(c => !c.approved) ? '<span class="newd">new</span>' : ''}`;
+function cCell(d, ad) {   // one date of the month grid → { cls, style, inner }
+  const id = typeOf(d), t = TPLS[id], evs = calDates.filter(c => c.date === d && !c.deleted);
+  const cls = `${id === 'weekend' ? 'we ' : ''}${d < TODAY ? 'past ' : ''}${d === TODAY ? 'today ' : ''}${cPanel && cPanel.d === d ? 'selday' : ''}`;   // v0.11.010 F-095: pink number = the date runs on Weekend, on any weekday
+  const style = t ? `background:color-mix(in srgb, ${t.color} 28%, var(--bg));border-color:${t.color}` : '';
+  const inner = `<span class="dn">${dnum(d)}</span>${t ? markHtml(t) + `<span class="bar" style="background:${t.color}"></span>` : ''}${evs.length ? '<span class="evd">cal</span>' : ''}${(ad || adOfDates())(d).length ? '<span class="adm"></span>' : ''}${evs.some(c => !c.approved) ? '<span class="newd">new</span>' : ''}`;
   return { cls, style, inner };
 }
 function renderCal() {
   const MD = PL.monthOf(selDay), ids = tplIds();
   let h = '<div class="cl"><div class="calbtns">';
   if (!cPaint) {
-    h += `<button type="button" class="btn small" data-calnow="1">⟳ Sync now</button><button type="button" class="btn small" data-cdefault="1">Default days</button><button type="button" class="btn small" data-cpaint="${ids[0] || ''}">🖌 Paint day types</button>`;
+    h += `<button type="button" class="btn small" data-calnow="1">⟳ Sync now</button><button type="button" class="btn small" data-cpaint="${ids[0] || ''}">🖌 Paint day types</button>`;
   } else {
     h += ids.map(id => `<button type="button" class="chip${cPaint === id ? ' on' : ''}" data-cpaint="${id}"><span class="dot" style="background:${TPLS[id].color}"></span>${esc(TPLS[id].name)}</button>`).join('');
-    h += `<button type="button" class="btn small green" data-cpaintdone="1">Done</button>`;
   }
-  h += `</div><div class="small muted" id="calLine" style="margin:0 0 6px">${cPaint ? `Tap or drag across dates to give them <b>${esc((TPLS[cPaint] || {}).name || '')}</b>. Done when finished.` : esc(calLine())}</div>`;
+  h += `</div><div class="small muted" id="calLine" style="margin:0 0 6px">${cPaint ? 'Tap or drag across dates, then Done.' : esc(calLine())}</div>`;
   h += `<div class="monthhead"><button type="button" class="btn small" data-cmon="-1" aria-label="previous month">‹</button><b>${MONL[+selDay.slice(5, 7) - 1]} ${selDay.slice(0, 4)}</b><span><button type="button" class="btn small" data-cmon="1" aria-label="next month">›</button> <button type="button" class="btn small" data-ctoday="1">Today</button></span></div>`;
   h += `<div class="cal${cPaint ? ' painting' : ''}" id="calgrid">${DAYN.map((n, j) => `<span class="h${j >= 5 ? ' we' : ''}">${n}</span>`).join('')}${'<span></span>'.repeat(wdOf(MD[0]))}`;
-  MD.forEach(d => { const c = cCell(d); h += `<button type="button" class="${c.cls}" data-cdate="${d}" style="${c.style}" aria-label="${dname(d)}${shownType(d) ? ', ' + esc(TPLS[shownType(d)].name) : ', no day type given (uses ' + esc((TPLS[PL.typeIdFor(d, null, TPLS, WD())] || {}).name || 'the default') + ')'}">${c.inner}</button>`; });
+  const ad = adOfDates();
+  MD.forEach(d => { const c = cCell(d, ad); h += `<button type="button" class="${c.cls}" data-cdate="${d}" style="${c.style}" aria-label="${dname(d)}, ${esc((TPLS[typeOf(d)] || {}).name || 'no day type')}">${c.inner}</button>`; });
   h += '</div>' + calLegend(MD);
   if (cPanel && !cPaint) h += cPanelHtml();
-  else if (!cPaint) h += `<div class="small muted" style="margin-bottom:8px">${MD.some(d => shownType(d)) ? 'Tap a date to change its day type or add a fixed date.' : 'Empty month: start with "Default days" (your workdays Workday, the other days Weekend), then paint what is different. Empty dates (dashed) use the default type anyway.'} <b style="color:var(--under)">cal</b> = calendar dates · <b style="color:#7A5300">new</b> = not approved yet.</div>`;
+  else if (!cPaint) h += `<div class="small muted" style="margin-bottom:8px">Tap a date to change its day type or add a fixed date. <b style="color:var(--under)">cal</b> = calendar dates · <b style="color:#7A5300">new</b> = not approved yet.</div>`;
   h += cWeekGoals(cPanel ? cPanel.d : MD.includes(TODAY) ? TODAY : MD[0]);
   return h + '</div>';
 }
 function legMark(m) { return m.kind === 'emoji' ? esc(m.text) + ' ' : m.kind === 'short' ? '"' + esc(m.text) + '" ' : ''; }   // F-061: a short name shows in quotes
 function calLegend(MD) {   // F-022: colour + emoji / short name + the FULL name, only the day types used in this month
-  const used = tplIds().filter(id => MD.some(d => (shownType(d) || PL.typeIdFor(d, null, TPLS, WD())) === id));   // v0.11.010 F-095: default types too if (!used.length) return '';
+  const used = tplIds().filter(id => MD.some(d => typeOf(d) === id));
+  if (!used.length) return '';
   return '<div class="legend2">' + used.map(id => { const t = TPLS[id], m = PL.dayMark(t); return `<span class="lg"><span class="sw" style="background:${t.color}"></span>${legMark(m)}<span class="t">${esc(t.name)}</span></span>`; }).join('') + '</div>';
 }
 function cPanelHtml() {
-  const d = cPanel.d, now = shownType(d), pick = cPanel.type || now, t = pick && TPLS[pick], def = PL.typeIdFor(d, null, TPLS, WD());
+  const d = cPanel.d, now = typeOf(d), pick = cPanel.type || now, t = TPLS[pick];
   const evs = calDates.filter(c => c.date === d && !c.deleted).sort((a, c) => a.start - c.start);
   const pending = !!(cPanel.type && cPanel.type !== now);
   let h = `<div class="daypanel" id="cpanel"><h3>${dname(d)}${t ? ` <span class="pill" style="background:${t.color};font-size:11px;vertical-align:2px">${esc(t.name)}</span>` : ''}</h3>`;
-  if (!now && !cPanel.type) h += `<div class="small muted">No day type given: this day uses ${esc((TPLS[def] || {}).name || def)}.</div>`;
+  { const all = adOfDates()(d); if (all.length) h += '<div class="addays">' + all.map(x => `<div class="adrow"><span class="adt">${esc(x.title)}</span></div>`).join('') + '</div>'; }   // v0.11.013 F-109
   h += `<div class="sec" style="margin-top:6px">Day type</div><div class="chips">${tplIds().map(id => `<button type="button" class="chip${pick === id ? ' on' : ''}" data-ctype="${id}"><span class="dot" style="background:${TPLS[id].color}"></span>${esc(TPLS[id].name)}</button>`).join('')}</div>`;
   h += '<div class="sec" style="margin-top:8px">Fixed on this day</div>';
   if (!evs.length) h += '<div class="small muted">Nothing fixed yet.</div>';
@@ -2257,7 +2336,7 @@ function cPanelHtml() {
     if (!c.approved) h += `<div class="small muted">Not approved yet: which category is it?</div><div class="chips" style="margin-bottom:4px">${ALL8.map(k => `<button type="button" class="chip" data-calk="${k}" data-calid="${c.id}">${esc(TITLE[k])}</button>`).join('')}</div>`;
   });
   h += insK === 'cal' && addF ? addRow(false) : `<div class="chips" style="margin-top:6px"><button type="button" class="chip" style="border-style:dashed" data-cadd="1">＋ Add a date</button></div>`;
-  h += `<div class="nextrow" style="justify-content:flex-start;margin-top:10px"><button type="button" class="btn ${pending ? 'yellow' : 'primary'}" data-copen="1">Open this day</button>${pending ? '<button type="button" class="btn green" data-capply="1">Apply</button>' : '<button type="button" class="btn" data-cclose="1">Close</button>'}</div></div>`;
+  h += `<div class="nextrow" style="justify-content:flex-start;margin-top:10px"><button type="button" class="btn ${pending ? 'yellow' : 'primary'}" data-copen="1">Open this day</button>${pending ? '<button type="button" class="btn green" data-capply="1">Apply</button>' : '<button type="button" class="btn" data-cclose="1">Close</button>'}${d < TODAY ? '' : `<button type="button" class="btn" data-cresetday="1"${cResetOf(d) ? '' : ' disabled'}>Reset all</button>`}</div></div>`;
   return h;
 }
 // below the month: this week's goals as traffic-light bars (solid = tapped), like Goals (rule 15)
@@ -2287,14 +2366,14 @@ function calClick(ev) {
   const q = s => ev.target.closest(s); let e;
   if ((e = q('[data-cmon]'))) { selDay = PL.addMonths(selDay, +e.dataset.cmon); cPanel = null; insK = null; addF = null; render(); return true; }
   if ((e = q('[data-ctoday]'))) { selDay = cur = TODAY; cPanel = cPaint ? null : { d: TODAY }; insK = null; addF = null; render(); return true; }
-  if ((e = q('[data-cdefault]'))) {
-    const list = PL.defaultDays(PL.monthOf(selDay), recOf, TPLS, WD());
-    if (!list.length) { toast('Every day of this month already has a day type.'); return true; }
-    list.forEach(([d, id]) => cSetType(d, id, true)); render();
-    toast(`${list.length} days filled in: your workdays (Settings) Workday, the other days Weekend.`); return true;
+  if ((e = q('[data-cresetday]'))) {   // v0.11.012 F-104: two taps; counts as one Done
+    if (!cPanel) return true;
+    const d = cPanel.d;
+    if (cArm !== d) { cDisarm(); cArm = d; cArmT = setTimeout(cDisarm, 5000); e.textContent = 'Tap again: this day'; e.classList.add('armed'); return true; }
+    cDisarm(); const r = cResetDates([d]); if (r) BARS.month.asDone(r);
+    cPanel = { d }; barRebase(); render(); return true;
   }
-  if ((e = q('[data-cpaint]'))) { cPaint = e.dataset.cpaint; cPanel = null; insK = null; addF = null; render(); return true; }
-  if ((e = q('[data-cpaintdone]'))) { cPaint = null; render(); return true; }
+  if ((e = q('[data-cpaint]'))) { if (!cPaint) barCheck(null, '', 'month'); cPaint = e.dataset.cpaint; cPanel = null; insK = null; addF = null; render(); return true; }
   if ((e = q('[data-cdate]'))) {
     if (cPaint) return true;   // painting runs on pointer events
     const d = e.dataset.cdate; cPanel = cPanel && cPanel.d === d ? null : { d }; selDay = d; cur = d; insK = null; addF = null; render();
@@ -2305,7 +2384,7 @@ function calClick(ev) {
   if ((e = q('[data-capply]')) || (e = q('[data-copen]'))) {
     const p = cPanel; if (!p) return true;
     let msg = '';
-    if (p.type && p.type !== shownType(p.d)) { cSetType(p.d, p.type); msg = `${dname(p.d)} is now ${TPLS[p.type].name}.`; }
+    if (p.type && p.type !== typeOf(p.d)) { cSetType(p.d, p.type); msg = `${dname(p.d)} is now ${TPLS[p.type].name}.`; }
     cPanel = null; insK = null; addF = null;
     if (e.dataset.copen) { cur = p.d; tab = 'day'; openK = askK = null; render(); window.scrollTo(0, 0); }
     else render();
@@ -2342,12 +2421,12 @@ document.addEventListener('pointerdown', ev => {
   cPaintOn = true; cLast = null; cPaintLine(ev.clientX, ev.clientY);
 });
 document.addEventListener('pointermove', ev => { if (cPaintOn) cPaintLine(ev.clientX, ev.clientY); });
-const cPaintEnd = () => { if (cPaintOn) { cPaintOn = false; render(); barCheck(null, 'Painted day types'); } };
+const cPaintEnd = () => { if (cPaintOn) { cPaintOn = false; render(); } };   // the step is recorded when paint mode ends (cPaintStop)
 document.addEventListener('pointerup', cPaintEnd);
 document.addEventListener('pointercancel', cPaintEnd);
 
 // ---------- 04q4: TEMPLATES tab (day types: rules 9, 10, 14, 16, 17 · timed chains: rule 13; design = v5 vTpl / chainCard) ----------
-// Day types belong to the plan draft (TPLS → Accept changes). Chains save right away (like Goals); Undo = the bar (04t).
+// Day types (TPLS) and chains save right away; Undo = the bar.
 // Locked part = { k, d, sub, dur (= minimum), pin: null, lock: { from?, to? } (range), work?: true (length + range from Settings) }
 // Normal block = { k, d, sub, dur, pin: null } (length only). Day records point at parts by index (`at`, `skip`): see tDropBlock.
 let tDel = null;   // block index showing the delete question
@@ -2467,7 +2546,7 @@ function chPut(rec, msg) {   // save one chain right away (rec.deleted: delete);
   loadEngineData(); render();
   if (msg) toast(msg);
 }
-// take a template block out; day records of this day type that point at part indexes (`at`, `skip`) follow (saved with Accept changes)
+// take a template block out; day records of this day type that point at part indexes (`at`, `skip`) follow (same change)
 function tDropBlock(i) {
   const t = TPLS[selTpl]; if (!t || !t.blocks[i]) return;
   const x = t.blocks.splice(i, 1)[0];
@@ -2515,8 +2594,8 @@ function tplClick(ev) {
   if ((e = q('[data-tdelno]'))) { tDel = null; tUnl = null; render(); return true; }
   if ((e = q('[data-tdelok]'))) { tDropBlock(+e.dataset.tdelok); return true; }
   if ((e = q('[data-tbdel]'))) { tDropBlock(+e.dataset.tbdel); return true; }
-  if ((e = q('[data-tpaint]'))) { tab = 'month'; cPanel = null; cPaint = e.dataset.tpaint; render(); window.scrollTo(0, 0); return true; }
-  if ((e = q('[data-tgoset]'))) { leaveTo('settings'); return true; }
+  if ((e = q('[data-tpaint]'))) { tab = 'month'; cPanel = null; barCheck(null, '', 'templates'); cPaint = e.dataset.tpaint; render(); window.scrollTo(0, 0); return true; }
+  if ((e = q('[data-tgoset]'))) { leaveTo('settings', 'workhours'); return true; /* v0.11.012 F-101 */ }
   if ((e = q('[data-tnewx]'))) { tNew = null; render(); return true; }
   if ((e = q('[data-tnewok]'))) {
     const nm = cleanName(($('tNewName') || {}).value), key = tNew; if (!nm || !key) { toast('Type a name first.'); return true; }
@@ -2594,7 +2673,7 @@ document.addEventListener('input', ev => {   // F-022: emoji (one) and short nam
     const v = PL.cleanShort(ev.target.value); TPLS[selTpl].short = v;
     const c = ev.target.previousElementSibling && ev.target.previousElementSibling.querySelector('.cnt'); if (c) c.textContent = v.length + ' / ' + PL.SHORT_MAX;
   } else TPLS[selTpl].emoji = PL.cleanEmoji(ev.target.value);
-  saveDraft();
+  commit();
 });
 document.addEventListener('focusout', ev => {   // show what was kept (only one emoji, max 4 characters)
   const id = ev.target && ev.target.id; if (tab !== 'templates' || !TPLS[selTpl]) return;
@@ -2605,7 +2684,7 @@ document.addEventListener('input', ev => {   // the name counts while typing (ma
   if (tab !== 'templates' || ev.target.id !== 'tplName' || !TPLS[selTpl]) return;
   const v = ev.target.value.slice(0, NAME_MAX); TPLS[selTpl].name = PE.typeName(v) || 'Untitled';
   const c = document.querySelector('.tedit .cnt'); if (c) c.textContent = v.length + ' / ' + NAME_MAX;
-  saveDraft();
+  commit();
 });
 // two-box lengths in Calendar (add row) and Templates (parts, blocks, chain steps): applied when focus leaves the pair
 document.addEventListener('focusout', ev => {
@@ -2627,15 +2706,15 @@ document.addEventListener('focusout', ev => {
   }
 });
 
-// ---------- 04t (02r A8): one Undo / Undo all / Accept changes bar per page (abar.js; Goals: without Accept) ----------
+// ---------- v0.11.012 F-103: one Done bar + Undo bar per page (abar.js) ----------
 // Every change shows at once. A change = what it changed in a flat picture of the page's data (day-record fields, day types,
 // goals / weeks / came / activities / calendar dates / chains, the dashed Suggest marks); Undo puts back only those parts, so a
-// change on another page is never touched. Days / Calendar / Templates stay a draft until Accept changes. v0.11.011 F-100: Goals
-// save at once, so their bar has no Accept; Suggest itself accepts the week when nothing is over (gMarkIfDone).
+// change on another page is never touched. Everything is saved at once; in Goals, Suggest itself accepts the week when
+// nothing is over (gMarkIfDone).
 // Add to calendar / delete a date reach Google at once; Undo takes it back.
-const REC_T = ['entry', 'goal', 'week', 'came', 'subcategory', 'calendar_date', 'chain'];
+const REC_T = ['entry', 'goal', 'week', 'came', 'subcategory', 'calendar_date', 'chain', 'allday_hidden'];
 const BAR_LBL = [   // data attribute → what the bar says
-  ['dup', 'Block moved up'], ['ddn', 'Block moved down'], ['dsug', 'Suggest for this day'], ['skipok', 'Part left out'], ['unskip', 'Part put back'],
+  ['dup', 'Block moved up'], ['ddn', 'Block moved down'], ['dsug', 'Suggest for this day'], ['adhide', 'Event hidden'], ['skipok', 'Part left out'], ['unskip', 'Part put back'],
   ['gdel', 'Block taken out'], ['nbadd', 'Entry added'], ['afgoal', 'Goal time added'], ['rlen', 'Block length'], ['rlenf', 'Block length'], ['lssplit', 'Locked entry split'], ['evstart', 'Calendar item start'], ['evdur', 'Calendar item length'],
   ['gyeskeep', 'Said yes'], ['gcdur', 'Length'], ['gfxcal', 'Added to calendar'],
   ['xsub', 'Activity'], ['pmv', 'Part start'], ['pauto', 'Part start'], ['chainpick', 'Chain placed'], ['chainrm', 'Chain removed'],
@@ -2644,7 +2723,7 @@ const BAR_LBL = [   // data attribute → what the bar says
   ['ggoal', 'Goal per week'], ['ggoalf', 'Goal per week'], ['gbuf', 'Buffer'], ['gbuff', 'Buffer'], ['glock', 'Lock'], ['gsug', 'Suggest'],
   ['gfkeep', 'New activity kept'], ['gfdrop', 'New activity dropped'], ['gcdel', 'Item deleted'], ['gcok', 'New item'], ['gchange', 'Week opened again'],
   ['gtype', 'Goal type'], ['gname', 'Activity renamed'], ['gastep', 'Activity time'], ['gview', 'Goals view'], ['gactf', 'Activity time'], ['gattach', 'Goal: calendar date'], ['gevery', 'Goal: every'], ['gunit', 'Goal: every'], ['gfx', 'Goal: fixed'], ['gat', 'Goal: time'], ['guntil', 'Goal: until'], ['guntild', 'Goal: until date'],
-  ['cdefault', 'Default days'], ['capply', 'Day changed'], ['copen', 'Day changed'],
+  ['capply', 'Day changed'], ['copen', 'Day changed'],
   ['tbdel', 'Part removed'], ['tdelok', 'Part removed'], ['tadd', 'Block added'], ['tnorm', 'Part'], ['tlock', 'Part'], ['tk', 'Part'], ['tsub', 'Part'], ['tnewok', 'Part'], ['tfrom', 'Part range'], ['tto', 'Part range'], ['tlen', 'Part length'],
   ['tnewtype', 'Day type added'], ['tdeltype', 'Day type deleted'], ['tcolor', 'Colour'], ['tclock', 'Wake up / bedtime'],
   ['chnew', 'Chain added'], ['chdel', 'Chain removed'], ['chstep', 'Step added'], ['chrm', 'Step removed'], ['chpar', 'Step timing'], ['chname', 'Chain name'], ['chk', 'Step'], ['chsub', 'Step'], ['chlen', 'Step length']
@@ -2657,9 +2736,10 @@ function barPic() {
     const r = nd[d] || savedRec(d); if (!r) return;
     const c = normDay(r); delete c.id; if (nd[d] && nd[d]._cal && !savedRec(d)) c._cal = true;
     Object.keys(c).forEach(f => { days[d + '|' + f] = c[f]; });
+    if (savedRec(d)) days[d + '|#'] = 1;   // there is a saved record for this date
   });
   const recs = {};
-  REC_T.forEach(t => TBData.list(t).forEach(r => { const o = cp(r); delete o.u; recs[t + '|' + r.id] = o; }));
+  REC_T.forEach(t => TBData.list(t).forEach(r => TBBar.recFields(recs, t, r)));
   const sleep = {};   // v0.11.011 F-097: only the Sleep goal settings (exact nights are in the week records)
   Object.keys(SLEEP_SET).forEach(k => { const r = TBData.get('setting', SLEEP_SET[k]); if (r) sleep[k] = r.value; });
   return TBBar.flat({ nd: days, tpl: TPLS, rec: recs, sleep, x: { sug: sugNew, gsug: gSug, gdelta: gDelta, gbed: gNightWas } });
@@ -2668,69 +2748,94 @@ const SLEEP_SET = { goal: 'sleep_goal', type: 'sleep_type', from: 'sleep_fixed_f
 function sleepLabel(d) {   // what the bar says for a Sleep change ('' = not one)
   if ('sleep/goal' in d) return 'Sleep goal';
   if ('sleep/type' in d) return 'Sleep goal type';
-  const night = Object.keys(d).some(p => p.startsWith('rec/week|') && !same((d[p] || {}).sleep || null, (TBData.get('week', p.slice(9)) || {}).sleep || null));
+  const night = Object.keys(d).some(p => /^rec\/week\|[^|]+\|sleep$/.test(p));
   return night ? 'Sleep goal of one night' : '';
 }
 let BASE = null;
 function barRebase() { BASE = barPic(); }
-// after a user action: whatever changed since the last check is one change on the current page's bar
-function barCheck(target, label) {
-  if (!BASE || cPaintOn || Object.values(gYes).some(y => y.st === 'sure2')) return;   // 04u: "Not yet…" + "Sure!" = ONE change
-  if (tab === 'goals') gMarkIfDone();   // v0.11.011 F-100: belongs to the change that ended "over", also when the page is drawn later
-  const post = barPic(), d = TBBar.diff(BASE, post); BASE = post;
+// after a user action: whatever changed since the last check is one change on the bar of the page it was made on
+function barCheck(target, label, page, painted) {   // painted: the end of paint mode (only day records are its change)
+  page = page || tab;
+  if (!BASE || cPaint || cPaintOn || Object.values(gYes).some(y => y.st === 'sure2')) return;   // 04u: "Not yet…" + "Sure!" = ONE change
+  if (page === 'goals') gMarkIfDone();   // v0.11.011 F-100: belongs to the change that ended "over", also when the page is drawn later
+  const post = barPic(), d0 = TBBar.diff(BASE, post), d = painted ? paintPart(d0) : d0; BASE = post;
   const beds = gBedUndo; gBedUndo = null;
   if (!d) return;
   let txt = label || sleepLabel(d);   // v0.11.011 F-097
   for (let el = target; !txt && el && el.dataset; el = el.parentElement) { const hit = BAR_LBL.find(([k]) => el.dataset[k] != null); if (hit) txt = hit[1]; else if (el.id === 'tplName') txt = 'Day type name'; }
-  BARS[tab].add(txt || PAGE_W[tab] + ' changed', () => barUndo(d, beds));
+  BARS[page].add({ what: txt || PAGE_W[page] + ' changed', data: { d, beds } });
   paintBar();
 }
-// put back the parts one change changed (nd fields, day types, records, marks)
-function barUndo(d, beds) {
+// v0.11.012 F-104: of everything that changed during paint mode, the painted part (day records)
+function paintPart(d) {
+  const o = {}; Object.keys(d || {}).filter(p => p.startsWith('nd/')).forEach(p => { o[p] = d[p]; });
+  return Object.keys(o).length ? o : null;
+}
+// put back the parts one change changed (day fields, day types, records, marks)
+function barUndo(data) {
+  const d = data.d || {}, beds = data.beds;
   const bedDays = new Set((beds || []).map(u => u.d));   // v0.11.011 F-097: those day records go back in gRestoreBeds
-  const recPut = [], recDel = [], gids = [], resend = [], sets = [];
+  const gids = [], resend = [], sets = [], days = new Set();
+  if (data.days) {   // v0.11.012 F-104: Undo of "Reset all": every field the date had comes back
+    writing = true;
+    try {
+      Object.keys(data.days).forEach(dt => {
+        const was = data.days[dt], r = TBData.get('day', dt) || { id: dt };
+        Object.keys(was).forEach(f => { if (f !== 'u' && f !== 'id') r[f] = was[f]; });
+        if (was.own) delete r.auto;
+        delete r.u; TBData.put('day', r); days.add(dt);
+      });
+    } finally { writing = false; }
+    loadStatic();
+  }
   Object.keys(d).forEach(path => {
     const i = path.indexOf('/'), area = path.slice(0, i), key = path.slice(i + 1), v = d[path];
-    if (area === 'nd') { const [dt, f] = key.split('|'); if (bedDays.has(dt)) return; const r = editRec(dt); if (v === undefined) delete r[f]; else r[f] = cp(v); }
+    if (area === 'nd') { const [dt, f] = key.split('|'); days.add(dt); if (bedDays.has(dt) || f === '#') return; const r = editRec(dt); if (v === undefined) delete r[f]; else r[f] = cp(v); }
     else if (area === 'sleep') sets.push([SLEEP_SET[key], v]);
     else if (area === 'tpl') { if (v === undefined) delete TPLS[key]; else TPLS[key] = cp(v); }
-    else if (area === 'rec') { const [t, id] = key.split('|'); if (v === undefined) recDel.push([t, id]); else recPut.push([t, v]); }
     else if (area === 'x') { if (key === 'sug') sugNew = cp(v || {}); else if (key === 'gsug') gSug = v || false; else if (key === 'gdelta') gDelta = cp(v || {}); else if (key === 'gbed') gNightWas = cp(v || {}); }
   });
   writing = true;
   try {
     sets.forEach(([k, v]) => { if (v === undefined) TBData.remove('setting', k); else TBData.setSetting(k, v); });
-    recDel.forEach(([t, id]) => { const r = TBData.get(t, id); if (t === 'calendar_date' && r && r.gid) gids.push(r.gid); TBData.remove(t, id); });
-    recPut.forEach(([t, v]) => { const o = cp(v); delete o.deleted; if (t === 'calendar_date' && !TBData.get(t, o.id) && o.gid) { delete o.gid; resend.push(o); } TBData.put(t, o); });
+    TBBar.recGroups(d).forEach(g => {
+      const cur0 = TBData.get(g.type, g.id), x = TBBar.recBack(cur0, g.id, g.fields); if (!x) return;
+      const cal = g.type === 'calendar_date';
+      if (x.remove) { if (cal && cur0.gid) gids.push(cur0.gid); TBData.remove(g.type, g.id); return; }
+      if (cal && !cur0 && x.put.gid) { delete x.put.gid; resend.push(x.put); }
+      TBData.put(g.type, x.put);
+    });
     if (beds) gRestoreBeds(beds);
   } finally { writing = false; }
   // Add to calendar / delete a date reached Google at once: Undo takes it back there too (02r A8 rule 7)
   if (gids.length && window.TBCal && TBCal.removeDates) TBCal.removeDates(gids).catch(e => toast('Undone here; Google Calendar: ' + TBCalLogic.errorText(e)));
   if (resend.length && syncOn()) calSendDates(resend);
-  Object.keys(nd).forEach(dt => { if (same(normDay(nd[dt]), normDay(savedRec(dt) || { id: dt })) && !nd[dt]._cal) delete nd[dt]; });
   if (!TPLS[selTpl]) selTpl = tplIds()[0];
+  commit();
+  // a date that had no record before the change, and holds nothing of its own now, loses the record again
+  writing = true;
+  try {
+    days.forEach(dt => {
+      if (!(('nd/' + dt + '|#') in d) || d['nd/' + dt + '|#'] !== undefined) return;
+      const r = TBData.get('day', dt);
+      if (r && same(normDay(r), normDay({ id: dt }))) TBData.remove('day', dt);
+    });
+  } finally { writing = false; }
   loadStatic(); loadEngineData(); GOALS = TBData.list('goal');
+  if (days.size) calPush([...days].sort());
   if (Object.keys(d).some(p => p.startsWith('rec/week|'))) cameOpen = null;   // v0.11.011 F-100: "Something came up" opens again as before
   nightNo = null;
   openK = askK = insK = null; addF = null; nb = null; lsp = null; gDone = [];   // 04u: the visit's "done" notes would show a change that was just undone
 }
-function barAccept() {
-  const n = planDone([tab === 'day' ? 'days' : tab === 'month' ? 'cal' : 'tpl']);
-  if (tab === 'day') sugNew = {};
-  miniStamp('Accepted', n ? `${n} change${n > 1 ? 's' : ''} saved` : 'saved');
-}
-// a draft the list does not know (e.g. left from the last visit) still needs Accept changes
-function daysPending(scope) {
-  return Object.keys(nd).some(d => {
-    const sv = normDay(Object.assign(cp(savedRec(d) || {}), { id: d })), dr = normDay(nd[d]);
-    if (scope === 'cal') return dr.base !== sv.base || !!(nd[d]._cal && !savedRec(d));
-    return !same(Object.assign({}, dr, { base: sv.base }), sv);
-  });
-}
-const PEND = { day: () => daysPending('days'), month: () => daysPending('cal'), templates: () => changedTpls().length > 0, goals: null };
 Object.keys(PAGE_W).forEach(t => {
-  const redraw = () => { barRebase(); render(); };
-  BARS[t] = TBBar.create(t === 'goals' ? { saved: true, render: redraw } : { accept: barAccept, render: redraw, dirty: PEND[t] });   // v0.11.011 F-100
+  // v0.11.012 F-104: Calendar = "Reset all" for the month on screen, and paint mode inside the bar
+  const cal = t !== 'month' ? {} : {
+    always: true, armedText: 'Tap again: month',
+    reset: () => { const r = cResetDates(PL.monthOf(selDay).filter(d => d >= TODAY)); if (!r) toast('Nothing to reset in this month.'); else if (cPanel) delete cPanel.type; return r; },
+    mode: () => cPaint ? { label: 'Painting', changed: !!(BASE && paintPart(TBBar.diff(BASE, barPic()))), end: cPaintStop } : null
+  };
+  BARS[t] = TBBar.create({ page: 'plans.' + t, apply: barUndo, render: () => { barRebase(); render(); }, paint: () => paintBar(),
+    onDone: () => { if (t === 'day') sugNew = {}; if (t !== 'goals') pushNow(); }, ...cal });
 });
 function paintBar() {
   const w = $('abar'); if (w) w.innerHTML = BARS[tab].html();
@@ -2740,19 +2845,19 @@ TBBar.css();
 document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('.abar') && BARS[tab].click(ev.target)) ev.stopImmediatePropagation(); }, true);
 ['click', 'change', 'focusout', 'pointerup'].forEach(type => window.addEventListener(type, ev => {
   if (ev.target && ev.target.closest && ev.target.closest('.abar')) return;
-  const t = ev.target; setTimeout(() => barCheck(t), 0);
+  const t = ev.target, page = tab; setTimeout(() => barCheck(t, '', page), 0);
 }, true));
 
 // ---------- render + sheets ----------
+let drawnTab = null;
 function render() {
   gRenders++;
+  if (cPaint && tab !== 'month') cPaintStop();   // v0.11.012 F-104: another tab ends paint mode
+  if (drawnTab && drawnTab !== tab) { commit(); pushNow(); }
+  drawnTab = tab;
+  commit();   // v0.11.012 F-103: every change is saved at once
   if (tab !== 'goals') gForget(false);   // v0.11.011 F-100: the +/− chips of Suggest end with a tab change
   $('view').innerHTML = renderPlan();
-  saveDraft();
-}
-function miniStamp(t, sub) {
-  const m = document.createElement('div'); m.className = 'mini-stamp'; m.innerHTML = `${t} ✓<small>${sub}</small>`;
-  $('phone').appendChild(m); setTimeout(() => m.remove(), 2400);
 }
 function sheetReady(d) {
   const p = engineDay(d), L = layoutDay(p), first = L.segs.find(s => s.gap == null);   // 04q2: the engine's day
@@ -2764,30 +2869,26 @@ function sheetReady(d) {
     <div class="nextrow"><button type="button" class="btn primary" data-closesheet="tap">${d === TODAY ? 'Back to tapping' : 'Close'}</button></div>`;
   $('sheet').hidden = false;
 }
-function leaveTo(key, hash) { const go = () => TBDefaults.go(key, hash); if (isDirty()) sheetSafety('leave', go); else go(); }
+function leaveTo(key, hash) { TBDefaults.go(key, hash); }
 
 // ---------- events ----------
 document.addEventListener('click', ev => {
   const q = s => ev.target.closest(s); let e;
-  if ((e = q('[data-safe]'))) {
-    const v = e.dataset.safe, go = afterSafe; afterSafe = null; $('sheet').hidden = true;
-    if (v === 'review') { const ch = changedDays(); tab = ch.length ? 'day' : 'templates'; if (ch.length) cur = ch[0]; render(); window.scrollTo(0, 0); toast('Here are your unsaved changes. When it looks right, press Accept changes at the bottom.'); return; }
-    if (v === 'save') { const n = planDone(); ['day', 'month', 'templates'].forEach(t => BARS[t].markAccepted()); sugNew = {}; miniStamp('Plan saved', n ? `${n} change${n > 1 ? 's' : ''} saved` : 'saved'); }
-    if (v === 'revert') { revert(); ['day', 'month', 'templates'].forEach(t => BARS[t].reset()); toast('Reverted to the last saved plan.'); }
-    barRebase(); render(); if (go) go(); return;
-  }
   if ((e = q('[data-tab]'))) { $('toast').hidden = true; tab = e.dataset.tab;
-  openK = insK = askK = null; addF = null; gAddSec = null; lsp = null; if (tab !== 'goals') Object.keys(gYes).forEach(gYesBack); if (tab === 'month') { selDay = TODAY; cPanel = null; cPaint = null; } tDel = tUnl = tNew = null; render(); return; }   // 04m (row 9): Month opens on today · 04u: an open yes check is put back when Goals is left
+  openK = insK = askK = null; addF = null; gAddSec = null; lsp = null; if (tab !== 'goals') Object.keys(gYes).forEach(gYesBack); if (tab === 'month') { cPaintStop(); selDay = TODAY; cPanel = null; } tDel = tUnl = tNew = null; render(); return; }   // 04m (row 9): Month opens on today · 04u: an open yes check is put back when Goals is left
   if ((e = q('[data-shift]'))) { cur = PL.addDays(cur, +e.dataset.shift); render(); return; }
   if ((e = q('[data-day]'))) { cur = e.dataset.day; render(); return; }
   if ((e = q('[data-openday]')) || (e = q('[data-planday]'))) { cur = e.dataset.openday || e.dataset.planday; tab = 'day'; render(); return; }
   // month
   if ((e = q('[data-calnow]'))) { calNow(e); return; }
+  if ((e = q('[data-adhide]'))) { hideAllDay(e.dataset.adhide, e.dataset.addate); return; }   // v0.11.013 F-109
+  if ((e = q('[data-admore]'))) { adOpen = e.dataset.admore; render(); return; }
   if ((e = q('[data-calk]'))) { calSetK(e.dataset.calid, e.dataset.calk); render(); toast('Calendar date approved.'); return; }
   if ((e = q('[data-ready]'))) {
-    const d = cur; flow = null; planDone(['days', 'cal'], [d]); BARS.day.markAccepted(); BARS.month.markAccepted(); delete sugNew[d]; barRebase(); render(); sheetReady(d);
+    const d = cur; flow = null; planDone([d]); barCheck(null, 'Plan ready', 'day'); delete sugNew[d]; BARS.day.done(); barRebase(); render(); sheetReady(d);   // "Plan ready" counts as Done
     if (d === TMRW()) toast('Tomorrow is planned. Sleep well.'); return;
   }
+  if ((e = q('[data-check]'))) { openCheck(e.dataset.check); return; }
   if ((e = q('[data-closesheet]'))) { $('sheet').hidden = true; if (e.dataset.closesheet === 'tap') TBDefaults.go('tap'); return; }
 });
 document.addEventListener('change', ev => {
@@ -2826,27 +2927,28 @@ function applyHash() {   // #today / #tomorrow = plan-ahead flow (day type + Pla
   selDay = cur; return true;
 }
 TBDefaults.ensure(TBData);
+if (flyList().length) { pushLater(flyList()); flySet([]); }
+{ const old = PL.saveOldDraft(TBData, localStorage); if (old.length) pushLater(old); }   // v0.11.012 F-103: a draft left by the old version is saved once
 reloadAll();
 cur = TODAY; tab = 'day'; flow = null; selTpl = tplIds()[0] || 'work'; selDay = TODAY;
 document.documentElement.style.setProperty('--tint', 'transparent');
 applyHash();
-const resumed = restoreDraft();
 render(); barRebase();
-if (resumed) sheetSafety('resume', null);
 window.addEventListener('hashchange', () => { if (applyHash()) render(); });
-setInterval(() => { const t = TBDefaults.dayKey(); if (t !== TODAY) { TODAY = t; render(); } }, 60000);
-// sync or another screen changed records: refresh what was saved; keep the draft if there is one
+setInterval(() => { const t = TBDefaults.dayKey(); if (t !== TODAY) { TODAY = t; render(); } else freshCheck(); }, 60000);
+// sync or another screen changed records: read them again
 TBData.onChange(where => {
+  freshCheck();
   if (writing || where !== 'records') { if (where === 'entries' && (tab === 'month' || tab === 'goals') && !cPaintOn) render(); return; }
-  if (!isDirty()) { reloadAll(); render(); barRebase(); return; }
-  loadStatic(); loadEngineData();
-  base.tpls = tplsFromRecords();
+  if (cPaintOn) return;
+  nd = {}; reloadAll();
   calRefresh();   // 05b: new calendar dates
-  render(); barRebase();   // a change from another screen / device is not a change of this page
+  render(); if (!cPaint) barRebase();   // a change from another screen / device is not a change of this page
 });
-// for the app frame (04h): ask before leaving with unsaved changes
-window.TBPlans = { isDirty, askLeave(cb) { if (isDirty()) sheetSafety('leave', cb); else cb(); } };
-window.addEventListener('message', ev => { const m = ev.data; if (m && m.tbLeave) leaveTo(m.tbLeave, m.hash); });
+// for the app frame (04h): open another screen
+window.addEventListener('message', ev => { const m = ev.data; if (m && m.tbLeave) leaveTo(m.tbLeave, m.hash); else if (m && m.tbHidden) leavePage(); });
+window.addEventListener('pagehide', leavePage);
+document.addEventListener('visibilitychange', () => { if (document.hidden) leavePage(); });
 })();
 </script>
 </body>

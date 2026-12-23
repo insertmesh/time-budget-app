@@ -211,7 +211,10 @@
   function chainsByTile(chains) { const o = {}; (chains || []).slice().sort(byOrder).forEach(c => { const k = chainHome(c); if (k) (o[k] = o[k] || []).push(c); }); return o; }
 
   // v0.11.007 F-095: a day without its own day type is a Workday on the Settings workdays (default Mon–Fri), else a Weekend
-  const defaultType = (iso, types, workdays) => { const t = types || {}; const w = isWorkday(iso, workdays) ? 'work' : 'weekend'; return t[w] ? w : Object.keys(t)[0] || null; };
+  const plainType = (iso, types, workdays) => { const t = types || {}; const w = isWorkday(iso, workdays) ? 'work' : 'weekend'; return t[w] ? w : Object.keys(t)[0] || null; };
+  // v0.11.013 F-109: a public holiday runs on the day type Holiday (when that type exists); data\holidays.js holds the dates
+  const holidays = () => (typeof module !== 'undefined' && module.exports ? require('./holidays.js') : root.TBHolidays) || null;
+  const defaultType = (iso, types, workdays) => (types && types.holiday && holidays() && holidays().typeDay(iso) ? 'holiday' : plainType(iso, types, workdays));
   /* v0.11.008 F-095: which day type a date runs on. A type the user gave this date by hand stays (rec.own, from Calendar / Days).
      A stored type that only copied the default (rec.auto, e.g. "Default days" or a saved Days edit) follows the Settings workdays.
      Old records carry neither mark: their type counts as hand-given only when it differs from the old default (Mon–Fri Workday, else Weekend). */
@@ -220,7 +223,7 @@
     if (!rec || rec.deleted || !rec.base || !t[rec.base]) return null;
     if (rec.own) return rec.base;
     if (rec.auto) return null;
-    return rec.base !== defaultType(iso, t, '01234') ? rec.base : null;
+    return rec.base !== plainType(iso, t, '01234') ? rec.base : null;
   }
   const dayTypeOf = (iso, rec, types, workdays) => handType(iso, rec, types) || defaultType(iso, types, workdays);
   // a day record whose stored type is not the type the date runs on now: the old type's timing (wake / bed / moved parts / order) goes
