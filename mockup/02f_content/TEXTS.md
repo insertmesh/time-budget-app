@@ -29,8 +29,8 @@ Buttons on every page: `Skip tour` · `Back` · `Next` (last page: `Done`).
 
 ## 2. Rules page ("The rules (there are only a few)")
 Opens with `[phil.1]` and `[phil.2]` as quotes; ends with `[phil.3]`.
-Under the quotes (`rules.purpose`, wording from the web chat, Samuel's answer 2026-11-13): **What's it for?** Looking back at where your hours went, and suggestions for changes. Suggestions you can ignore.
-**Only the 4 core rules** (Samuel's choice 2026-11-13; shortened from the web's `[rule.1-4]`, see `PHILOSOPHY_SHARED.md` §3b):
+Under the quotes (`rules.purpose`, wording from the web chat, answer of 2026-11-13): **What's it for?** Looking back at where your hours went, and suggestions for changes. Suggestions you can ignore.
+**Only the 4 core rules** (chosen 2026-11-13; shortened from the web's `[rule.1-4]`, see `PHILOSOPHY_SHARED.md` §3b):
 1. **Your time needs purpose.** Rest counts. Fun counts. Procrastination doesn't, and neither does overtime nobody chose. Happened anyway? Name it. "Stuck" is a fine name.
 2. **Your time is limited.** Don't know where it goes? Then you're not in charge of it.
 3. **Time is relative.** You can't always decide what to do with it. But with no plan, there's nothing to adjust.
@@ -69,7 +69,7 @@ Under the quotes (`rules.purpose`, wording from the web chat, Samuel's answer 20
 - `stuck.later` Leave it for later (next / checkout) · v9.2
 - `stuck.startOfDay` Your day was planned to start at <07:00>. What's up? · v9.1
 
-### 3c. What counts as what (content v5, draft; Samuel's rename "Chill" → "Self Care", Decision 2026-11-24; web version in sync via PHILOSOPHY_SHARED.md)
+### 3c. What counts as what (content v5, draft; rename "Chill" → "Self Care", Decision 2026-11-24; web version in sync via PHILOSOPHY_SHARED.md)
 One line per main category, shown as a hint where a category is explained (Categories page, onboarding, "pick").
 - `cat.work` **Work** · Paid work and what comes with it: calls, emails, admin for the job.
 - `cat.commute` **Commute** · Any longer time in the car or on the way, whatever the reason. Shopping itself isn't.
@@ -79,7 +79,7 @@ One line per main category, shown as a hint where a category is explained (Categ
 - `cat.friends` **Friends** · Meeting, calling, helping out.
 - `cat.hobby` **Hobby** · What you do for the joy of doing it: music, synths, making things.
 - `cat.selfcare` **Self Care** (was Chill) · Rest and looking after yourself: chilling on the couch, a massage, talking with a therapist.
-- SETTLED (Samuel, 2026-11-24): the old SUBcategory "Self care" is now **Body care** (hygiene, toilet time; stays under Chores; default name, changeable). "Calming down after a meltdown" is its own subcategory under Self Care.
+- SETTLED (2026-11-24): the old SUBcategory "Self care" is now **Body care** (hygiene, toilet time; stays under Chores; default name, changeable). "Calming down after a meltdown" is its own subcategory under Self Care.
 - Old tile lines with "Chill" / "Chilling": none in the app texts (only the demo tile title, now "Self Care"). A line like "Chilling logged. No guilt." would become e.g. "Self Care logged. No guilt." wherever it exists (not in these files).
 
 ## 4. Bedtime and morning
@@ -123,7 +123,7 @@ Label · options · one-line helper. Helpers stay one line.
 - `set.idle` **Tile wiggle** · Off · Low · Medium · Strong · How much a tile moves while it waits.
 - `set.colour` **Colour on tap** · Off · Background · Glow · Both · A soft colour change when you tap a tile.
 - `set.shadow` **Tile shadow** · None · Soft oval · Drop shadow · The shadow under each tile.
-- `set.chains` **Suggestion chains** · On · Off · When: only in unplanned time · also inside planned blocks · only in "pick" · "next" suggests what usually follows. (02e's guess, waits for Samuel.)
+- `set.chains` **Suggestion chains** · On · Off · When: only in unplanned time · also inside planned blocks · only in "pick" · "next" suggests what usually follows. (02e's guess, not yet confirmed.)
 ### 7b. Bar lengths (each bar runs out into a default, because time keeps running)
 - `set.bar.suggest` **Suggestion waits** · 1 · 2 · 3 · 5 min · How long a suggestion waits for your tap before it becomes a gap.
 - `set.bar.plan` **"Change the plan?" waits** · 30 s · 1 · 2 · 3 min · Runs out → auto-adjust.
@@ -147,7 +147,7 @@ Label · options · one-line helper. Helpers stay one line.
 - `set.soundPack` **Sound pack** · Felt · Synth · Chalk · Silly · Locked ones unlock with rewards.
 - `set.theme` **Theme** · Felt (+ unlocked) · The look of your tiles and rewards.
 - `set.plainRewards` **Plain rewards** · On · Off · Neutral look instead of the theme's.
-### 7g. Body care (sub of Chores; renamed from "Self care" 2026-11-24, default name, Samuel can change it)
+### 7g. Body care (sub of Chores; renamed from "Self care" 2026-11-24, default name, the user can change it)
 - `set.selfcare` **Log it** · On · Off · On: toilet time gets its own line and long baths count as Chores or Self Care. Off ("Don't care"): it's counted between activities. No judgement either way.
 ### 7h. Data and calendar
 - `set.calSync` **Calendar sync** · Off · Daily · First day of the month · Brings your dates in, so planning gets easier.
@@ -156,7 +156,7 @@ Label · options · one-line helper. Helpers stay one line.
 - `set.setup` **Setup questions** · `Answer again`
 ### 7i. About (from 02f; 02e adds these in its v2)
 - `set.rules` `Rules` (opens the rules page) · `Show the tour again`
-- Open (Samuel decides, via 02e): Self care + Theme sit in Settings in 02e v1; they might move to Categories / Rewards.
+- Open (the owner decides, via 02e): Self care + Theme sit in Settings in 02e v1; they might move to Categories / Rewards.
 
 ## 8. Empty and error states
 - `empty.firstOpen` Nothing yet. Tap a tile, the clock is already running. · draft

@@ -12,7 +12,12 @@
      bar.click(target)     handles a click inside the bar → true when it was one
    Place: at the end of the page content (04w, S25), not sticky.
    Rules: Undo = one step back (also after Accept: it then makes Accept tappable again) · Undo all = back to before the first
-   change not accepted (only with 2+ waiting) · Accept changes = keep all, then light grey until the next change. */
+   change not accepted (only with 2+ waiting) · Accept changes = keep all, then light grey until the next change.
+
+   v0.11.011 F-100: TBBar.create({ saved: true, render }) = for pages that save every change at once (Settings, Goals,
+   Categories). No Accept button; head "✓ Saved · n changes" (n = steps that can be undone in this visit) or "✓ Saved".
+   Undo = one step back · Undo all = every step of this visit (with 2+). canAccept() is false, accept() does nothing.
+   The list holds MAX steps, so after more changes than that Undo all goes back MAX steps, not to the start. */
 (function (root) {
   'use strict';
   const MAX = 20;
@@ -22,13 +27,14 @@
     o = o || {};
     const S = { log: [], undone: false, open: false, on: false };
     const waiting = () => S.log.filter(l => !l.acc).length;
+    const saved = !!o.saved;   // v0.11.011 F-100: every change is saved at once, nothing to accept
     const dirty = () => { try { return !!(o.dirty && o.dirty()); } catch (e) { return false; } };
     const redraw = () => { if (o.render) o.render(); };
     const bar = {
       get used() { return S.on || dirty(); },
       get waiting() { return waiting(); },
       get list() { return S.log.map(l => ({ txt: l.txt, acc: l.acc })); },
-      canAccept() { return waiting() > 0 || S.undone || dirty(); },
+      canAccept() { return !saved && (waiting() > 0 || S.undone || dirty()); },
       add(txt, undo) {
         S.log.push({ txt: String(txt || 'Change'), undo: typeof undo === 'function' ? undo : null, acc: false });
         if (S.log.length > MAX) S.log.shift();   // the oldest step can't be undone any more
@@ -41,7 +47,7 @@
         return true;
       },
       undoAll() {
-        const i0 = S.log.findIndex(l => !l.acc); if (i0 < 0) return false;
+        const i0 = saved ? (S.log.length ? 0 : -1) : S.log.findIndex(l => !l.acc); if (i0 < 0) return false;
         for (let i = S.log.length - 1; i >= i0; i--) if (S.log[i].undo) S.log[i].undo();
         S.log.splice(i0);
         return true;
@@ -52,15 +58,16 @@
         S.log.forEach(l => { l.acc = true; }); S.undone = false; S.open = false; S.on = true;
         return true;
       },
-      markAccepted() { S.log.forEach(l => { l.acc = true; }); S.undone = false; },   // written by another way (e.g. Journey's own record)
+      markAccepted() { if (saved) return; S.log.forEach(l => { l.acc = true; }); S.undone = false; },   // written by another way (e.g. Journey's own record)
       reset() { S.log = []; S.undone = false; S.open = false; S.on = false; },
       html() {
         if (!bar.used) return '';
-        const n = waiting(), last = S.log[S.log.length - 1];
-        const head = n ? `● ${n} change${n > 1 ? 's' : ''} not accepted` : (S.undone || dirty()) ? '● Changed back, not accepted' : '✓ All accepted';
-        let h = `<div class="abar" role="region" aria-label="Undo and accept changes"><button type="button" class="cnt" data-barlist="1" aria-expanded="${S.open}">${head} <span>${S.open ? '▾' : '▴'}</span><small>${last ? (last.acc ? '✓ ' : '') + esc(last.txt) : 'Nothing to undo on this page.'}</small></button>`;
-        h += `<div class="btns"><button type="button" class="btn undo" data-barundo="1"${S.log.length ? '' : ' disabled'}>Undo</button><button type="button" class="btn undo" data-barundoall="1"${n > 1 ? '' : ' disabled'}>Undo all</button><button type="button" class="btn green" data-baraccept="1"${bar.canAccept() ? '' : ' disabled'}>Accept changes</button></div>`;
-        if (S.open) h += '<div class="list">' + S.log.slice().reverse().map(l => `<div>${l.acc ? '✓ ' : '● '}${esc(l.txt)}</div>`).join('') + '</div>';
+        const n = saved ? S.log.length : waiting(), last = S.log[S.log.length - 1];
+        const head = saved ? (n ? `✓ Saved · ${n} change${n > 1 ? 's' : ''}` : '✓ Saved')
+          : n ? `● ${n} change${n > 1 ? 's' : ''} not accepted` : (S.undone || dirty()) ? '● Changed back, not accepted' : '✓ All accepted';
+        let h = `<div class="abar" role="region" aria-label="${saved ? 'Undo changes' : 'Undo and accept changes'}"><button type="button" class="cnt" data-barlist="1" aria-expanded="${S.open}">${head} <span>${S.open ? '▾' : '▴'}</span><small>${last ? (last.acc ? '✓ ' : '') + esc(last.txt) : 'Nothing to undo on this page.'}</small></button>`;
+        h += `<div class="btns"><button type="button" class="btn undo" data-barundo="1"${S.log.length ? '' : ' disabled'}>Undo</button><button type="button" class="btn undo" data-barundoall="1"${n > 1 ? '' : ' disabled'}>Undo all</button>${saved ? '' : `<button type="button" class="btn green" data-baraccept="1"${bar.canAccept() ? '' : ' disabled'}>Accept changes</button>`}</div>`;
+        if (S.open) h += '<div class="list">' + S.log.slice().reverse().map(l => `<div>${saved || l.acc ? '✓ ' : '● '}${esc(l.txt)}</div>`).join('') + '</div>';
         return h + '</div>';
       },
       click(t) {

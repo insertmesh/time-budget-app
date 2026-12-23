@@ -281,6 +281,13 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
           <span class="stpv" data-stp="sleep_max" data-lo="2" data-hi="14"><button type="button" data-sd="-0.5" aria-label="half an hour less">−</button><b data-sv></b><button type="button" data-sd="0.5" aria-label="half an hour more">+</button></span></span></div>
         <div class="hint">Sleep = bedtime → the next wake-up. A night outside the range gets an orange line in Plans and a "Short night" line in the morning. Shown, not blocked.</div>
       </div>
+      <div class="row" data-key="sleep_ideal">
+        <div class="top"><span class="name">Ideal sleep time<span class="deflbl">default</span></span>
+          <span class="stpv" data-stp="sleep_ideal" data-lo="2" data-hi="14"><button type="button" data-sd="-0.5" aria-label="half an hour less">−</button><b data-sv></b><button type="button" data-sd="0.5" aria-label="half an hour more">+</button></span></div>
+      </div>
+      <div class="row" data-key="sleep_suggest">
+        <div class="top"><span class="name">Suggest may use sleep time<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="sleep_suggest" aria-label="Suggest may use sleep time"></button></div>
+      </div>
       <div class="row" data-key="bed">
         <div class="top"><span class="name">Usual bedtime<span class="deflbl">default</span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="bed"></div>
         <div class="hint">Fills new plans and days without a plan. On a planned day the Sleep tile comes up at the plan's bedtime.</div>
@@ -413,7 +420,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
       </div>
       <div class="row" data-key="planday">
         <div class="top"><span class="name">Plan-week day<span class="deflbl">default</span></span></div>
-        <div class="hint">On this day Plans → Goals asks you to plan the week ("Something came up" → Unplanned time: Suggest, then Accept). You can do it any other day too.</div>
+        <div class="hint">On this day Plans → Goals asks you to plan the week ("Something came up" → Unplanned time: Suggest). You can do it any other day too.</div>
         <div class="ctl"><span class="seg" data-seg="planday"><button type="button" data-v="0">Mon</button><button type="button" data-v="1">Tue</button><button type="button" data-v="2">Wed</button><button type="button" data-v="3">Thu</button><button type="button" data-v="4">Fri</button><button type="button" data-v="5">Sat</button><button type="button" data-v="6">Sun</button></span></div>
       </div>
       <div class="row" data-key="chains">
@@ -531,7 +538,8 @@ const DEF = {
   colour: 'bg', idle: '2', shadow: 'drop', mintap: '60',   /* 04x (02t): also the Undo time on the Tap screen */
   bar_suggest: '120', bar_morning: '60', bar_first: '180', bar_bed: '300',
   wake: '07:00', bed: '22:30', daystart: '04:00', planahead: 'before',
-  ...TBSleep.DEF,                     // 04o: sleep_min '5', sleep_max '10', sleep_after '16', sleep_notyet '60'
+  ...TBSleep.DEF,                     // 04o: sleep_min '5', sleep_max '10', sleep_after '16', sleep_notyet '60' · v0.11.011 F-097: sleep_ideal '8'
+  sleep_suggest: false,               // v0.11.011 F-097
   untap: 'C', gap: '10', gapto: 'next',
   forget: 'BC', forget_min: '10',     // 04k: when I forget to tap (BC = Ask me, A = Autopilot)
   ...TBSettingsLogic.planDefaults(window.TBPlanEngine && TBPlanEngine.SETTINGS),   // 04q6: slider, autofill, planday, workmin, workfrom, workto (engine types)
@@ -566,7 +574,7 @@ $('alerts').innerHTML = ALERTS.map(([k, n, h]) => `<div class="row" data-key="${
   `<div class="hint" style="padding:6px 0 10px">Banner = silent message · Sound = message + one sound · Alarm = rings until you tap it.</div>`;
 const SECTIONS = {
   tap: ['colour', 'idle', 'shadow', 'mintap', 'bar_suggest', 'bar_morning', 'bar_first', 'bar_bed'],
-  day: ['wake', 'bed', 'daystart', 'planahead', 'sleep_min', 'sleep_max', 'sleep_after', 'sleep_notyet', 'untap', 'gap', 'gapto', 'forget', 'forget_min'],
+  day: ['wake', 'bed', 'daystart', 'planahead', 'sleep_min', 'sleep_max', 'sleep_ideal', 'sleep_suggest', 'sleep_after', 'sleep_notyet', 'untap', 'gap', 'gapto', 'forget', 'forget_min'],
   plans: ['workdays', 'workfixed', 'workmin', 'workfrom', 'workto', 'slider', 'autofill', 'planday', 'chains', 'chainwhen'],
   cats: ['selfcare', 'toilet', 'bath'],
   check: ['comments', 'sounds', 'snd_good', 'snd_neutral', 'snd_bad', 'pack', 'theme', 'plain'],
@@ -579,12 +587,14 @@ const ROWKEY = { workmin: 'workhours', workfrom: 'workhours', workto: 'workhours
   al_next_on: 'al_next', al_next_type: 'al_next', al_next_lead: 'al_next', al_next_which: 'al_next', al_bed_on: 'al_bed', al_bed_type: 'al_bed',
   vibpat: 'vibrate', vibalways: 'vibrate' };
 const eq = (a, b) => String(a) === String(b);
+// v0.11.011 F-097: the ideal sleep time stays inside the sleep range
+function keepIdeal() { const lo = +S.sleep_min, hi = +S.sleep_max; S.sleep_ideal = String(TBSleep.clampIdeal(S.sleep_ideal, Math.min(lo, hi), Math.max(lo, hi))); }
 let S = { ...DEF };
 // 04h: real values (type setting, id = key; DATA_MODEL §5). Saved on every change; synced by 04f.
 TBDefaults.ensure(TBData);
 let saved = {};
 const SL = TBSettingsLogic;
-function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(k, DEF[k]); if (SL.PLAN_KEYS.includes(k)) S[k] = SL.coerce(k, S[k]); if (k === 'forget' && S[k] !== 'A') S[k] = 'BC'; saved[k] = S[k]; }); }
+function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(k, DEF[k]); if (SL.PLAN_KEYS.includes(k)) S[k] = SL.coerce(k, S[k]); if (k === 'forget' && S[k] !== 'A') S[k] = 'BC'; if (k === 'sleep_suggest') S[k] = TBSleep.mayUse(S[k]); saved[k] = S[k]; }); keepIdeal(); saved.sleep_ideal = S.sleep_ideal; }
 // 04o fix: write a snapshot. Each setSetting can fire onChange → loadSettings(), which used to reset the other unsaved keys (two keys changed at once lost the second).
 let selfSave = false;   // F-090: our own save fires onChange too; it must not reset the bar snapshot
 function saveSettings() { const ch = Object.keys(DEF).filter(k => !eq(S[k], saved[k])).map(k => [k, S[k]]); ch.forEach(([k, v]) => { saved[k] = v; }); selfSave = true; try { ch.forEach(([k, v]) => TBData.setSetting(k, v)); } finally { selfSave = false; } }
@@ -593,18 +603,19 @@ loadSettings();
 if (window.TBBar) TBBar.css(document);
 let last = { ...S };   // F-090: values after the last change; render() turns every difference into one bar step
 let resetNote = '';
-const BAR = TBBar.create({ accept: () => {}, render: () => render() });
+const BAR = TBBar.create({ saved: true, render: () => render() });   // v0.11.011 F-100: settings are saved at once: no Accept
 function paintBar() { $('abar').innerHTML = BAR.html(); }
 function barSync() {   // each change = one step; its Undo puts the old values of exactly those settings back
   const ch = Object.keys(last).filter(k => !eq(S[k], last[k]));
   if (!ch.length) return;
   const prev = {}; ch.forEach(k => { prev[k] = last[k]; });
+  const main = ch.some(k => k === 'sleep_min' || k === 'sleep_max') ? ch.filter(k => k !== 'sleep_ideal') : ch;   // v0.11.011 F-097: the range takes the ideal along
   let txt;
   if (resetNote) txt = resetNote;
-  else if (ch.length === 1 || new Set(ch.map(k => ROWKEY[k] || k)).size === 1) {
-    const el = document.querySelector(`.row[data-key="${ROWKEY[ch[0]] || ch[0]}"] .name`);
+  else if (main.length === 1 || new Set(main.map(k => ROWKEY[k] || k)).size === 1) {
+    const el = document.querySelector(`.row[data-key="${ROWKEY[main[0]] || main[0]}"] .name`);
     const nm = el && [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();   // F-094: without the "default" label
-    txt = (nm || ch[0]) + ' changed';
+    txt = (nm || main[0]) + ' changed';
   } else txt = `${ch.length} settings changed`;
   resetNote = '';
   BAR.add(txt, () => { ch.forEach(k => { S[k] = prev[k]; }); last = { ...S }; });
@@ -776,6 +787,7 @@ document.addEventListener('click', e => {
     const st = b.closest('[data-stp]'), k = st.dataset.stp, v = Math.min(+st.dataset.hi, Math.max(+st.dataset.lo, +S[k] + +b.dataset.sd));
     S[k] = String(v);
     if (+S.sleep_min > +S.sleep_max) { if (k === 'sleep_min') S.sleep_max = S.sleep_min; else S.sleep_min = S.sleep_max; }
+    keepIdeal();   // v0.11.011 F-097
     render(); return;
   }
   if (g && b.dataset.v !== undefined) { S[g.dataset.seg] = SL.coerce(g.dataset.seg, b.dataset.v); render(); return; }   // 04q6: planday stays a number

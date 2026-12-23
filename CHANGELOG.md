@@ -4,6 +4,28 @@ Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 
 ## [Unreleased]
 
+## [v0.11.011] - 2026-12-23
+### Added
+- Goals: a Sleep card below Wants. It shows the 7 nights of the week (planned and tapped), a goal per day or per week, the goal types Regular, Fixed and Open ended, naps, short nights and what the time went to. With Regular you can give a single planned night its own goal. Sleep is not part of the category sums or the week budget.
+- Settings → Day & sleep: "Ideal sleep time" (8 h at first, half-hour steps, kept inside the sleep range).
+- Goals: with sleep type Regular, "Suggest" now also moves bedtimes (never a wake-up), so each coming night is as long as its goal, at most your ideal sleep time. Bedtimes you set by hand stay and are marked "set by hand". Changed nights are outlined and show the bedtime from before; one Undo takes everything back.
+- Settings → Day & sleep: switch "Suggest may use sleep time" (off at first). On: when the week is still too full after Wants and Needs, later bedtimes give time, never below your sleep range.
+- Sleep goal type Fixed now plans every night with the goal length, from the day you choose it: the wake-up stays and the bedtime follows. In Days, changing the bedtime moves the next wake-up, and changing that wake-up moves the bedtime; a change that would cut into something locked is refused with one line. When something locked ends after the bedtime, the night is shorter and the Sleep card says what is in the way. The tap screen, Overviews, Rewards and Calendar use the same bedtime. Your saved bedtimes are kept and come back with Regular or Open ended.
+
+### Changed
+- Settings, Goals and Categories save every change at once, so their bottom bar now says "Saved" with the number of changes you can undo, and has no "Accept changes" button any more. Undo all goes back through every step of this visit (at most 20).
+- Goals: "Suggest" now marks the week as done by itself when nothing is over ("Every hour has purpose"). One Undo takes all of it back.
+
+### Fixed
+- Names of people were taken out of the notes in the older public design pages and the feedback page; nothing you see in the app changes.
+- A lowest goal that only one week has (for example 48 h of Work in a week with a Work Sunday) is no longer saved as your goal: other weeks keep their own goal.
+- Suggest adds no time to a goal that is below what this week already holds (locked parts, calendar dates, Work hours).
+- Goals "Per day": Work shows your saved weekly goal divided by your workdays, never below your Work hours per workday, the same in every week.
+- Days with sleep type Fixed: a locked part with a time range (for example breakfast 08:15–09:00) now stops a later wake-up only at its latest possible start.
+- Tap screen: the morning question about sleep now uses yesterday's own bedtime.
+- A week without any Work day now says on the Work card that there is no lowest Work goal.
+- Calendar: a date without its own day type shows that default type's emoji or short name, faded. A pink date number now means the date runs on Weekend (also in the week strip in Days).
+
 ## [v0.11.008] - 2026-12-22
 ### Changed
 - Your workdays in Settings now decide each date's day type, also for dates that were saved earlier with the default type. A date you gave a day type yourself (in Calendar or Days) keeps it.

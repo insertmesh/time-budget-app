@@ -342,7 +342,7 @@ function selfCareCard(s) {
 
 function mappingCard() {
   const rows = [['Bureaucracy', 'a11', ['a09','a05'], 'a09'], ['Car repairs', 'a15', ['a08','a05'], 'a08']];
-  let h = `<div class="card"><h2>Where the 3 open activities went (Samuel, 13 Nov)</h2><p class="note">Bureaucracy → Work · Car repairs → Work · Health appointment → part of Self care. Change one to try another place; it moves in the lists above.</p><table>`;
+  let h = `<div class="card"><h2>Where the 3 open activities went (13 Nov)</h2><p class="note">Bureaucracy → Work · Car repairs → Work · Health appointment → part of Self care. Change one to try another place; it moves in the lists above.</p><table>`;
   rows.forEach(([n, , opts]) => {
     let cur = ORDER.find(id => CATS[id].subs.some(s => s.n === n));
     h += `<tr><td>${n}</td><td class="n"><select data-map="${n}">${ORDER.map(id => `<option value="${id}" ${id===cur?'selected':''}>${CATS[id].name}</option>`).join('')}</select></td></tr>`;

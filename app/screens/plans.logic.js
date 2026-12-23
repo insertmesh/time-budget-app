@@ -149,13 +149,16 @@
   function engineCtx(T) {
     const E = engine(); if (!E || !T) return {};
     let entries = []; try { entries = T.list('entry') || []; } catch (e) { entries = []; }
-    if (!entries.length) return {};
+    // v0.11.011 F-097: with sleep type Fixed the engine is needed also without goal entries (it derives the bedtimes)
+    const fix = E.sleepFix((k, d) => T.setting(k, d));
+    if (!entries.length && !fix.sleepFrom) return {};
     const settings = {};
     Object.keys(E.SETTINGS).forEach(k => {
       const d = E.SETTINGS[k], v = T.setting(k, d);
       settings[k] = typeof d === 'number' ? (isFinite(parseFloat(v)) ? parseFloat(v) : d) : typeof d === 'boolean' ? (v !== false && v !== 'false') : v;
     });
     let chains = []; try { chains = T.list('chain') || []; } catch (e) { chains = []; }
+    if (fix.sleepFrom) Object.assign(settings, fix);
     return { entries, chains, settings };
   }
   /* 04r: planFor for many dates (Overviews' month, Rewards' week): one engine run per week instead of one per date.
@@ -439,10 +442,11 @@
   }
   /* v0.11.007 F-085 (v0.11-46): the toast when a typed category goal is below what holds it. floor = the lowest it can be (minutes a week);
      for Work with fixed hours it says where the number comes from: Work hours per workday x workdays (Settings -> Plans). */
-  function floorMsg(name, cat, floor, settings, fmt) {
+  function floorMsg(name, cat, floor, settings, fmt, workDays) {
     const s = settings || {}, n = workdaysOf(s.workdays).length, wm = +s.workmin || 0, fixed = !(s.workfixed === false || s.workfixed === 'false');
     if (cat === 'a09' && fixed && wm > 0) {
       const lock = wm * n, extra = floor > lock ? ` plus ${fmt(floor - lock)} of calendar dates or tapped time` : '';
+      if (workDays > n && floor === wm * workDays) return `${name} can't go below ${fmt(floor)} this week: locked work time = Work hours per workday (${fmt(wm)}) × ${workDays} Work days this week. Set to ${fmt(floor)}.`;   // v0.11.010 F-085
       if (floor < lock) {   // a week with fewer Work days (holiday, other day types): name the days of THIS week
         const d = floor % wm === 0 ? floor / wm : null, dd = d == null ? 'the Work days of this week' : `${d} Work day${d === 1 ? '' : 's'} this week`;
         return `${name} can't go below ${fmt(floor)} this week: locked work time = Work hours per workday (${fmt(wm)}) × ${dd} (the other days are holidays or other day types). Set to ${fmt(floor)}.`;
@@ -459,6 +463,17 @@
     const lock = wm * workDays;
     return goal > lock ? `${fmt(goal - lock)} above your work hours (${fmt(wm)} × ${workDays} = ${fmt(lock)})` : '';
   }
+  // v0.11.010 F-085: the line on the Work card in a week without any Work day ('' = no line)
+  function noWorkDaysMsg(settings, workDays) {
+    const s = settings || {};
+    if (s.workfixed === false || s.workfixed === 'false' || !+s.workmin || workDays !== 0) return '';
+    return 'No Work days this week, so no lowest Work goal.';
+  }
+  // v0.11.010 F-095: Work "per day" = saved weekly goal / Settings workdays, never below the Work hours per workday; the same in every week
+  function workDayGoal(stored, settings) {
+    const s = settings || {}, v = dayOf(stored, workdaysOf(s.workdays).length);
+    return s.workfixed === false || s.workfixed === 'false' ? v : Math.max(v, +s.workmin || 0);
+  }
   /* v0.11.007 F-092: the categories "＋ Add" in a Goals section offers. Work is one tile only: not offered while a Work entry exists.
      Every other category may sit in several sections. */
   function addChoices(all, entries) {
@@ -472,7 +487,7 @@
     return { weeks, min: Math.round((+weekMin || 0) * weeks) };
   }
   // a day record as saved by the Days tab: only the fields that carry something (so "no change" compares equal)
-  const DAY_FIELDS = ['base', 'own', 'auto', 'wake', 'bed', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord', 'gapAt'];   // 04s: ord = the day's own block order (▲ / ▼) · 04u: gapAt = unplanned time kept right after an entry
+  const DAY_FIELDS = ['base', 'own', 'auto', 'wake', 'bed', 'bedBy', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord', 'gapAt'];   // 04s: ord = the day's own block order (▲ / ▼) · 04u: gapAt = unplanned time kept right after an entry
   function cleanDay(rec) {
     const out = { id: rec.id };
     DAY_FIELDS.forEach(f => {
@@ -690,7 +705,7 @@
     if (auto) { o.auto = true; delete o.own; } else { o.own = true; delete o.auto; }
     if (o.base === base) return o;
     o.base = base;
-    ['wake', 'bed', 'at', 'skip', 'ord'].forEach(f => { delete o[f]; });
+    ['wake', 'bed', 'bedBy', 'at', 'skip', 'ord'].forEach(f => { delete o[f]; });
     ['adj', 'gapAt'].forEach(f => {
       if (!o[f]) return;
       const n = {}; Object.keys(o[f]).forEach(k => { if (!/^t\d+$/.test(k)) n[k] = o[f][k]; });
@@ -777,7 +792,7 @@
     return { ok: need <= 0, entries: es, who };
   }
 
-  const api = { workdaysOf, isWorkday, handType, workAboveMsg, goalDayDiv, floorMsg, addChoices, typedLen, lenTracker, STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, dayOf, actFromBoxesDay, actStepDay, totalUntil, cleanDay, DAY_FIELDS, addDays,
+  const api = { workdaysOf, isWorkday, handType, workAboveMsg, noWorkDaysMsg, workDayGoal, goalDayDiv, floorMsg, addChoices, typedLen, lenTracker, STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, dayOf, actFromBoxesDay, actStepDay, totalUntil, cleanDay, DAY_FIELDS, addDays,
     chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, retypeDay, defaultDays,
     entryDiff, goalDiff, mergeDupEntries, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,

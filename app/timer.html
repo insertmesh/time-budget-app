@@ -1014,7 +1014,7 @@ function startMorning(t) {
   if (r && r.tile === 'sleep') { F.morning = { step: 'asleep' }; return; }    // "Still asleep" or "I'm up"
   if (r && (M.isAutopilot(r) || (M.isUnplanned(r) && S.entries.some(e => e.id === r.autoFrom && e.tile === 'sleep')))) return;   // Sleep already ended: the missed screen (or the autopilot) takes it from here
   const since = r ? r.start : lastEnd();
-  const prevBed = atOf(dayStart(dayStart(t) - 1), BEDTIME);
+  const prevBed = ENV.day(ldKey(dayStart(t) - 1)).bed;   // v0.11.011 F-097: yesterday's own bedtime (bedtimes differ from day to day)
   const from = clamp(Math.max(since, prevBed), since, t);
   F.morning = { step: 'sleepq', since, pick: null, from: clockTime(from), to: clockTime(t), fromT: from };
 }
@@ -1801,12 +1801,14 @@ function planSource(iso) {
 function engineCtx(T) {
   const E = window.TBPlanEngine; if (!E || !T) return {};
   let entries = []; try { entries = T.list('entry'); } catch (e) { entries = []; }
-  if (!entries.length) return {};
+  const fix = E.sleepFix((k, d) => T.setting(k, d));   // v0.11.011 F-097: Fixed sleep = derived bedtimes, also without goal entries
+  if (!entries.length && !fix.sleepFrom) return {};
   const settings = {};
   Object.keys(E.SETTINGS).forEach(k => {
     const d = E.SETTINGS[k], v = T.setting(k, d);
     settings[k] = typeof d === 'number' ? (isFinite(parseFloat(v)) ? parseFloat(v) : d) : typeof d === 'boolean' ? (v !== false && v !== 'false') : v;
   });
+  if (fix.sleepFrom) Object.assign(settings, fix);
   return { entries, chains: T.list('chain'), settings };
 }
 // 04q5: a block list from the engine has a start (pin) on every block → slots straight from it, with the chain step info

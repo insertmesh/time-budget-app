@@ -226,26 +226,99 @@
   // a day record whose stored type is not the type the date runs on now: the old type's timing (wake / bed / moved parts / order) goes
   function forType(rec, type) {
     if (!rec || rec.base === type) return rec;
-    const o = Object.assign({}, rec); ['wake', 'bed', 'at', 'skip', 'ord'].forEach(f => { delete o[f]; });
+    const o = Object.assign({}, rec); ['wake', 'bed', 'bedBy', 'at', 'skip', 'ord'].forEach(f => { delete o[f]; });
     ['adj', 'gapAt'].forEach(f => { if (!o[f]) return; const n = {}; Object.keys(o[f]).forEach(k => { if (!/^t\d+$/.test(k)) n[k] = o[f][k]; }); o[f] = n; });
     return o;
   }
   // a Work day for the weekly Work minimum: its day type is the Workday type or has a Work part that is not left out
   const isWorkType = (id, t) => id === 'work' || !!(t && (t.blocks || []).some(b => b && b.work && !b.skipped));
   const recOf = (dayRecords, iso) => { if (!dayRecords) return null; if (Array.isArray(dayRecords)) return dayRecords.find(r => r && r.id === iso && !r.deleted) || null; const r = dayRecords[iso]; return r && !r.deleted ? r : null; };
+  // ---------- v0.11.011 F-097: sleep goal type Fixed ----------
+  /* get(key, default) = TBData.setting → the two settings frameDay needs: { sleepGoal: minutes per night, sleepFrom: first app day it counts }.
+     Both null unless the sleep type is Fixed. Every caller that builds engine settings adds this. No saved goal = the ideal (like TBSleep.goalCfg). */
+  function sleepFix(get) {
+    const g = k => { try { const v = get ? get(k, null) : null; return v == null ? null : v; } catch (e) { return null; } };
+    const num = (k, d, lo, hi) => { const x = parseFloat(g(k)); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
+    const from = String(g('sleep_fixed_from') || '');
+    if (g('sleep_type') !== 'fixed' || !/^\d{4}-\d{2}-\d{2}$/.test(from)) return { sleepGoal: null, sleepFrom: null };
+    let goal = parseFloat(g('sleep_goal'));
+    if (!isFinite(goal)) {
+      const a = num('sleep_min', 5, 1, 16), b = num('sleep_max', 10, 1, 16);
+      goal = 60 * Math.min(Math.max(a, b), Math.max(Math.min(a, b), Math.round(num('sleep_ideal', 8, 1, 16) * 2) / 2));
+    }
+    return { sleepGoal: Math.round(Math.min(960, Math.max(0, goal))), sleepFrom: from };
+  }
+  // the day type, record and wake-up a date runs on
+  function dayOn(iso, ctx, set) {
+    const types = ctx.types || {}, rec0 = recOf(ctx.dayRecords, iso);
+    const type = dayTypeOf(iso, rec0, types, set.workdays), rec = forType(rec0, type);   // v0.11.008 F-095
+    const t = types[type] || { wake: 420, bed: 1350, blocks: [] };
+    return { type, rec, t, wake: rec && rec.wake != null ? rec.wake : (t.wake != null ? t.wake : 420) };
+  }
+  const calOn = (iso, ctx) => (ctx.calendar || []).filter(e => e.date === iso && e.start != null)
+    .map(e => ({ k: e.k, sub: e.sub || null, d: e.d || null, start: e.start, dur: Math.max(STEP, r5(e.dur || 0)), src: 'cal', calId: e.id }));
+  /* v0.11.011 F-097: the latest start of every locked unit, as placeParts places it: range end (no end: the bedtime) minus its
+     length, before the unit that follows and before calendar dates in the way. null = no limit / moved by hand (at). */
+  function latestStarts(units, at, cal, bed) {
+    const out = [], fx = (cal || []).slice().sort((a, b) => b.start - a.start);
+    let limit = Infinity;
+    for (let n = units.length - 1; n >= 0; n--) {
+      const u = units[n], pin = u.members.find(m => at && at[m.i] != null);
+      out[n] = null;
+      if (pin) { limit = Math.min(limit, at[pin.i] - pin.off); continue; }
+      const end = Math.min(u.to != null ? u.to : u.from != null ? bed : Infinity, limit);
+      if (end === Infinity) continue;
+      let s = end - u.dur;
+      for (let moved = true, g = 0; moved && g < 50; g++) { moved = false; fx.forEach(f => { if (s < f.start + f.dur && f.start < s + u.dur) { s = f.start - u.dur; moved = true; } }); }
+      out[n] = limit = s;
+    }
+    return out;
+  }
+  /* Everything locked on a date (locked parts, calendar dates with a time, picked chains), earliest first:
+     [{ src: 'lock'|'cal'|'chain', k, d, sub, work?, name?, start, end, hold }]
+     hold = the latest wake-up that does not cut into it (null = it moves along with the wake-up).
+     end = where the engine has it now = also the earliest it can end (the engine already takes the earliest spot). */
+  function dayLocks(iso, ctx) {
+    ctx = ctx || {};
+    const set = settingsOf(ctx.settings), x = dayOn(iso, ctx, set), cal = calOn(iso, ctx), at = x.rec && x.rec.at;
+    const units = lockedUnits(x.t.blocks, set);
+    const latest = latestStarts(units, at, cal, x.rec && x.rec.bed != null ? x.rec.bed : (x.t.bed != null ? x.t.bed : 1350));
+    const out = placeParts(x.t.blocks, { wake: x.wake, bed: x.wake, fixed: cal, at, settings: set }).filter(p => !p.b.skipped).map(p => {
+      const n = units.findIndex(v => v.members.some(m => m.i === p.i)), m = units[n].members.find(y => y.i === p.i);
+      const hold = p.pinned ? p.start : latest[n] != null ? latest[n] + m.off : null;   // v0.11.011 F-097: a range blocks only at its latest start
+      return { src: 'lock', k: p.b.k, d: p.b.d || null, sub: p.b.sub || null, work: !!p.b.work, start: p.start, end: p.start + p.dur, hold };
+    });
+    cal.forEach(f => out.push({ src: 'cal', k: f.k, d: f.d, sub: f.sub, start: f.start, end: f.start + f.dur, hold: f.start }));
+    ((x.rec && x.rec.chains) || []).forEach(pick => {
+      const ch = (ctx.chains || []).find(c => c.id === pick.id); if (!ch) return;
+      const start = Math.max(pick.start, x.wake), tl = chainTimeline(ch, start);
+      if (!tl.steps.length) return;
+      out.push({ src: 'chain', k: tl.steps[0].k, d: null, sub: null, name: ch.name || 'Chain', start, end: start + tl.window, hold: pick.start > x.wake ? pick.start : null });
+    });
+    return out.sort((a, b) => a.start - b.start);
+  }
+  /* Fixed: bedtime of D = wake-up of D+1 + 24 h − goal (only the next wake-up is needed, so no recursion). Something locked on D that ends
+     later moves the bedtime to its end (the night is then shorter, `blocked` says what). Day records and day types are not written.
+     → { bed, blocked: { src, k, d, sub, work?, name?, end } | null } · null = not Fixed on this date */
+  function fixedBed(iso, ctx, set, wake) {
+    if (!set.sleepFrom || set.sleepGoal == null || iso < set.sleepFrom) return null;
+    const want = Math.max(wake + STEP, dayOn(addDays(iso, 1), ctx, set).wake + 1440 - set.sleepGoal);
+    const last = dayLocks(iso, ctx).reduce((a, x) => (!a || x.end > a.end ? x : a), null);
+    if (!last || last.end <= want) return { bed: want, blocked: null };
+    const blocked = Object.assign({}, last); delete blocked.start; delete blocked.hold;
+    return { bed: last.end, blocked };
+  }
   /* ctx = { types, dayRecords, calendar, chains, settings } → the day's frame
      { iso, type, wake, bed, frame: [seg], freeRuns: [{ s, e }], usable, small, pre: [block], fill, adj }
      seg = { k, sub, d, start, dur, src: 'lock'|'cal'|'chain', part?, work?, calId?, chain?, late? }
      A calendar date wins over a locked part where they overlap; the part is cut around it. */
   function frameDay(iso, ctx) {
     ctx = ctx || {};
-    const set = settingsOf(ctx.settings), types = ctx.types || {}, rec0 = recOf(ctx.dayRecords, iso);
-    const type = dayTypeOf(iso, rec0, types, set.workdays), rec = forType(rec0, type);   // v0.11.008 F-095
-    const t = types[type] || { wake: 420, bed: 1350, blocks: [] };
-    const wake = rec && rec.wake != null ? rec.wake : (t.wake != null ? t.wake : 420);
-    const bed = rec && rec.bed != null ? rec.bed : (t.bed != null ? t.bed : 1350);
-    const fixed = (ctx.calendar || []).filter(e => e.date === iso && e.start != null)
-      .map(e => ({ k: e.k, sub: e.sub || null, d: e.d || null, start: e.start, dur: Math.max(STEP, r5(e.dur || 0)), src: 'cal', calId: e.id }));
+    const set = settingsOf(ctx.settings), types = ctx.types || {};
+    const { type, rec, t, wake } = dayOn(iso, ctx, set);
+    const sl = fixedBed(iso, ctx, set, wake);   // v0.11.011 F-097
+    const bed = sl ? sl.bed : rec && rec.bed != null ? rec.bed : (t.bed != null ? t.bed : 1350);
+    const fixed = calOn(iso, ctx);
     const items = placeParts(t.blocks, { wake, bed, fixed, at: rec && rec.at, settings: set })
       .map(p => ({ k: p.b.k, sub: p.b.sub || null, d: p.b.d || null, start: p.start, dur: p.dur, src: 'lock', part: p.i, work: !!p.b.work, late: p.late || 0 }));
     ((rec && rec.chains) || []).forEach((pick, j) => {
@@ -276,7 +349,8 @@
       .concat(((rec && rec.extra) || []).map((b, i) => Object.assign({ id: 'x' + (b.id || '#' + i), k: b.k, sub: b.sub || null, d: b.d || null, dur: b.dur, extra: true }, b.xl ? { xl: true } : {})));
     // 04q3: a locked part left out for this day (plans.logic withSkips: skipped + was) lowers its entry's week goal instead of coming back as goal time
     const skipped = (t.blocks || []).filter(b => b.skipped).map(b => ({ k: b.k, sub: b.sub || null, d: b.d || null, dur: b.wasWork ? (fixedHours(set) ? set.workmin : 0) : (b.was || 0) }));
-    return { iso, type, workDay: isWorkType(type, types[type]), wake, bed, frame, freeRuns, usable, small, pre, skipped, fillRule: t.fill || null, fill: !!(rec && rec.fill), adj: adj0, ord: (rec && rec.ord) || null, gapAt: (rec && rec.gapAt) || {} };
+    return Object.assign({ iso, type, workDay: isWorkType(type, types[type]), wake, bed, frame, freeRuns, usable, small, pre, skipped, fillRule: t.fill || null, fill: !!(rec && rec.fill), adj: adj0, ord: (rec && rec.ord) || null, gapAt: (rec && rec.gapAt) || {} },
+      sl && sl.blocked ? { bedBlocked: sl.blocked } : null);
   }
 
   /* goal time into the free runs, in priority order; what doesn't fit runs past bedtime (late)
@@ -447,7 +521,7 @@
       a.min += d; if (hasT && actSum(e) > e.total) e.total = actSum(e);
       e.goal = goalOf(e); return { goal: e.goal - g0, toUnplanned: 0 };
     }
-    if (!hasT && g0 + d < (o.floor || 0)) e.total = o.floor;   // older data: not below the locked floor; the freed part stays shared
+    if (!hasT && g0 + d < (o.floor || 0)) e.total = Math.min(o.floor, g0);   // older data: not below the locked floor; the freed part stays shared · v0.11.010 F-085: never stores more than the old goal
     a.min += d; e.goal = goalOf(e);
     const ch = e.goal - g0; return { goal: ch, toUnplanned: ch ? -ch : 0 };
   }
@@ -455,7 +529,7 @@
   // Only a total below what the activities hold takes the difference from them (never tapped or locked time).
   function _setGoal(e, v, o) {                          // → real change in minutes
     const mode = o.mode || SETTINGS.slider, old = goalOf(e), S = stepOf(o); o = Object.assign({}, o, { tapped: snapTapped(o) });
-    v = Math.max(o.floor || 0, r5(v)); let d = v - old; if (!d) return 0;
+    v = Math.max(r5(v), Math.min(o.floor || 0, old)); let d = v - old; if (!d) return 0;   // v0.11.010 F-085: one week's floor is never saved as the goal (all weeks share it)
     if (!e.acts || !e.acts.length) { e.goal = v; return d; }
     const held = actSum(e);
     if (v < held) takeFrom(e, held - v, null, mode, o.tapped, S);
@@ -468,7 +542,10 @@
      floor = floorOf(week, entryId) (fixed + locked time this week) */
   function setActivity(entries, eid, sub, v, opts) { const es = cp(entries || []), e = es.find(x => x.id === eid); if (!e) return { entries: es, goal: 0, toUnplanned: 0 }; const r = _setAct(e, sub, v, opts || {}); return { entries: es, goal: r.goal, toUnplanned: r.toUnplanned }; }
   function setGoal(entries, eid, v, opts) { const es = cp(entries || []), e = es.find(x => x.id === eid); if (!e) return { entries: es, change: 0 }; return { entries: es, change: _setGoal(e, v, opts || {}) }; }
-  function stepGoal(entries, eid, dir, opts) { const e = (entries || []).find(x => x.id === eid); return setGoal(entries, eid, (e ? Math.max(goalOf(e), (opts && opts.floor) || 0) : 0) + (dir < 0 ? -GOAL_STEP : GOAL_STEP), opts); }   // 04w (S28): from the shown goal
+  function stepGoal(entries, eid, dir, opts) {   // 04w (S28): from the shown goal · v0.11.010 F-085: − below this week's floor changes nothing
+    const e = (entries || []).find(x => x.id === eid), fl = (opts && opts.floor) || 0, v = (e ? Math.max(goalOf(e), fl) : 0) + (dir < 0 ? -GOAL_STEP : GOAL_STEP);
+    return dir < 0 && fl > 0 && v < fl ? { entries: cp(entries || []), change: 0 } : setGoal(entries, eid, v, opts);
+  }
 
   // ---------- progress (traffic light) ----------
   // now = { iso, min } (min = minutes since midnight)
@@ -488,18 +565,98 @@
     return { tl, tap, target, pace, diff: tap - pace, toGo };
   }
 
+  /* ---------- v0.11.011 F-097: Suggest moves bedtimes (sleep type Regular; never a wake-up) ----------
+     opts.sleep = { nights: [{ date, goal: minutes }] (only planned nights), ideal, min: minutes, may: bool, now: ms }
+     A night is left alone when: its bedtime was set by hand (rec.bed without rec.bedBy 'sug'), it is a Fixed night, or its
+     bedtime has passed. A new bedtime is never in the past and, moving earlier, never before the end of something locked. */
+  const ceil5 = m => Math.ceil(m / STEP) * STEP;
+  const wallMin = (iso, ms) => { const d = new Date(ms); return (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - toUTC(iso)) / 6e4 + d.getHours() * 60 + d.getMinutes(); };   // ms → clock minutes of date iso
+  // a day record with a suggested bedtime; on another day type than the stored one the old type's timing goes (as the engine reads it)
+  function bedRecord(iso, rec, types, workdays, bed) {
+    const type = dayTypeOf(iso, rec, types, workdays);
+    let o = Object.assign({}, rec || { id: iso });
+    if (o.base !== type) { o = Object.assign({}, forType(o, type)); o.base = type; o.auto = true; delete o.own; }
+    o.bed = bed; o.bedBy = 'sug';
+    return o;
+  }
+  function withBeds(input, beds) {
+    if (!Object.keys(beds).length) return input;
+    const set = settingsOf(input.settings), src = input.dayRecords;
+    const list = Array.isArray(src) ? src : Object.values(src || {});
+    const out = list.filter(r => r && !beds.hasOwnProperty(r.id));
+    Object.keys(beds).forEach(d => { out.push(bedRecord(d, recOf(list, d), input.types || {}, set.workdays, beds[d])); });
+    return Object.assign({}, input, { dayRecords: out });
+  }
+  // the nights Suggest may move → [{ date, goal, bed (now), wake, next (wake-up after it), least (no earlier than) }]
+  function sleepNights(input, sl) {
+    const set = settingsOf(input.settings), ctx = { types: input.types, dayRecords: input.dayRecords, calendar: input.calendar, chains: input.chains, settings: set };
+    const out = [];
+    ((sl && sl.nights) || []).forEach(n => {
+      if (set.sleepFrom && n.date >= set.sleepFrom) return;
+      const x = dayOn(n.date, ctx, set), r = x.rec;
+      if (r && r.bed != null && r.bedBy !== 'sug') return;
+      const bed = r && r.bed != null ? r.bed : (x.t.bed != null ? x.t.bed : 1350), now = wallMin(n.date, sl.now);
+      if (bed <= now) return;
+      out.push({ date: n.date, goal: n.goal, bed, wake: x.wake, next: dayOn(addDays(n.date, 1), ctx, set).wake, least: Math.max(x.wake + STEP, ceil5(now)), ctx });
+    });
+    return out;
+  }
+  // night = min(goal, ideal) → { date: new bedtime } for the nights that change
+  function alignBeds(nights, ideal) {
+    const beds = {};
+    nights.forEach(n => {
+      const want = n.next + 1440 - Math.round(Math.min(n.goal, ideal));
+      let bed = Math.max(want, n.least);
+      if (want < n.bed) {
+        const locked = dayLocks(n.date, n.ctx).reduce((a, x) => Math.max(a, x.end), 0);
+        bed = Math.min(n.bed, Math.max(bed, locked));
+      }
+      if (bed !== n.bed) beds[n.date] = bed;
+    });
+    return beds;
+  }
+  /* The switch "Suggest may use sleep time": still over → later bedtimes, 15 min per night in turn, never under `min`;
+     steps that turn out to free nothing are given back. → { beds, week, cut: minutes of sleep used } */
+  function sleepGive(input, nights, beds, min) {
+    const out = Object.assign({}, beds), list = nights.map(n => ({ date: n.date, bed: out[n.date] != null ? out[n.date] : n.bed, next: n.next, was: n.bed, taken: 0 }));
+    const plan = b => planWeek(Object.assign({}, withBeds(input, b), { buffer: null }));
+    const put = (n, bed) => { const b = Object.assign({}, out); if (bed === n.was) delete b[n.date]; else b[n.date] = bed; return b; };
+    const use = (n, b, bed, step) => { delete out[n.date]; Object.assign(out, b); n.bed = bed; n.taken += step; };
+    let week = plan(out);
+    for (let moved = true; week.over > 0 && moved;) {
+      moved = false;
+      list.forEach(n => {
+        if (week.over <= 0 || n.next + 1440 - n.bed - 15 < min) return;
+        const b = put(n, n.bed + 15); use(n, b, n.bed + 15, 15); week = plan(out); moved = true;
+      });
+    }
+    list.slice().reverse().forEach(n => {
+      while (n.taken > 0) {
+        const b = put(n, n.bed - 15), w = plan(b); if (w.over > week.over) break;
+        use(n, b, n.bed - 15, -15); week = w;
+      }
+    });
+    return { beds: out, week, cut: list.reduce((a, n) => a + n.taken, 0) };
+  }
+
   /* ---------- Suggest (rule 7, one mode) ----------
      suggest(input, { tapped, now, mode }) with input = planWeek's input
      → { entries, delta: { entryId: ± minutes }, buffer, week }   (week = the plan with the new entries and buffer)
      more time than goals: Needs behind their bar first; the rest by priority (Needs > Wants, higher = more, 30 min steps);
      what is left equally in 15 min steps; the usual buffer (Settings) stays free; a rest under 15 min joins the buffer.
-     over: lowest priority gives first (Wants from the bottom, then Needs), never below the fixed time. Musts never change. */
+     over: lowest priority gives first (Wants from the bottom, then Needs), never below the fixed time. Musts never change.
+     v0.11.011 F-097: opts.sleep (see above) sets the bedtimes first, which changes the week's free time; with `may` sleep gives
+     after Wants and Needs, before Musts. Also returns beds / wasBeds { date: minutes } and sleepCut. */
   function suggest(input, opts) {
     opts = opts || {};
-    const P = planWeek(input), set = P.settings, es = cp(input.entries || []), delta = {};
+    const nights = opts.sleep ? sleepNights(input, opts.sleep) : [];   // v0.11.011 F-097
+    let beds = opts.sleep ? alignBeds(nights, opts.sleep.ideal) : {}, sleepCut = 0;
+    let inp = withBeds(input, beds);
+    const P = planWeek(inp), set = P.settings, es = cp(input.entries || []), delta = {};
     const o = e => ({ mode: opts.mode || set.slider, tapped: opts.tapped, floor: floorOf(P, e.id), step: opts.step });
     let rest = P.left - set.buffer;
-    const ord = ordered(es), needs = ord.filter(e => e.kind === 'need'), wants = ord.filter(e => e.kind === 'want');
+    // v0.11.010 F-085: a goal below this week's floor gets no extra time (adding to it would save this week's floor for all weeks)
+    const ord = ordered(es), open = ord.filter(e => goalOf(e) >= floorOf(P, e.id)), needs = open.filter(e => e.kind === 'need'), wants = open.filter(e => e.kind === 'want');
     const add = (e, m) => { m = Math.floor(m / MINCHUNK) * MINCHUNK; if (m <= 0) return; const r = _setGoal(e, goalOf(e) + m, o(e)); rest -= r; delta[e.id] = (delta[e.id] || 0) + r; };
     if (rest > 0) {
       if (opts.now) needs.forEach(e => { if (rest < MINCHUNK) return; const s = status(P, e, opts.tapped, opts.now), behind = s.pace - s.tap; if (behind >= MINCHUNK) add(e, Math.min(rest, Math.ceil(behind / MINCHUNK) * MINCHUNK)); });
@@ -515,7 +672,11 @@
         const r = _setGoal(e, goalOf(e) - take, o(e)); need += r; delta[e.id] = (delta[e.id] || 0) + r;
       });
     }
-    let P2 = planWeek(Object.assign({}, input, { entries: es, buffer: null }));
+    let P2 = planWeek(Object.assign({}, inp, { entries: es, buffer: null }));
+    if (P2.over > 0 && opts.sleep && opts.sleep.may && nights.length) {   // v0.11.011 F-097
+      const g = sleepGive(Object.assign({}, input, { entries: es }), nights, beds, opts.sleep.min);
+      beds = g.beds; sleepCut = g.cut; P2 = g.week; inp = withBeds(input, beds);
+    }
     // 04s: still over after the Wants and Needs gave what they can (e.g. a slider raised a Must) → last resort: Musts above their locked / fixed time give too
     let mustCut = false;
     if (P2.over > 0) {
@@ -525,12 +686,13 @@
         const take = Math.min(Math.max(0, goalOf(e) - floorOf(P, e.id)), Math.ceil(need / MINCHUNK) * MINCHUNK); if (take <= 0) return;
         const r = _setGoal(e, goalOf(e) - take, o(e)); if (r) { need += r; delta[e.id] = (delta[e.id] || 0) + r; mustCut = true; }
       });
-      P2 = planWeek(Object.assign({}, input, { entries: es, buffer: null }));
+      P2 = planWeek(Object.assign({}, inp, { entries: es, buffer: null }));
     }
     const room = Math.max(0, P2.left), buffer = room - set.buffer < MINCHUNK ? room : set.buffer;   // a rest under 15 min stays buffer
-    const week = planWeek(Object.assign({}, input, { entries: es, buffer }));
+    const week = planWeek(Object.assign({}, inp, { entries: es, buffer }));
+    const wasBeds = {}; nights.forEach(n => { if (beds[n.date] != null) wasBeds[n.date] = n.bed; });
     // over > 0 = Suggest could not fix it: what is left is locked parts, calendar dates and time already tapped
-    return { entries: es, delta, buffer, week, over: week.over, mustCut };
+    return { entries: es, delta, buffer, week, over: week.over, mustCut, beds, wasBeds, sleepCut };
   }
 
   // ---------- Need rules ("not longer than") ----------
@@ -559,7 +721,7 @@
     STEP, MINGAP, MINCHUNK, GOAL_STEP, NAME_MAX, KINDS, SLIDER_MODES, SETTINGS,
     settingsOf, workdaysOf, isWorkday, fixedHours, workMinWeek, addDays, weekdayOf, mondayOf, weekOf,
     goalOf, actEnd, actWeekMin, weekEntries, ordered, owner, mainSub, fillAllows, tickAllows, entryProblems, tileList, missingSubs, typeName,
-    isLocked, lockedUnits, placeParts, chainTimeline, chainHome, chainsByTile, defaultType, handType, dayTypeOf, forType, isWorkType, frameDay, layDay,
+    isLocked, lockedUnits, placeParts, chainTimeline, chainHome, chainsByTile, defaultType, handType, dayTypeOf, forType, bedRecord, isWorkType, sleepFix, dayLocks, frameDay, layDay,
     planWeek, floorOf, goalShown, plannedWeek, dayBlocks,
     tappedByEntry, tapSum, setActivity, setGoal, stepGoal, plannedSoFar, status, suggest, overdueNeeds
   };

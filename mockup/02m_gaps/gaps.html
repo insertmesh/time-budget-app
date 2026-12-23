@@ -286,7 +286,7 @@ function playArt(root) {
   (ELS[tid] || []).forEach(el => root.querySelectorAll(`[data-el="${tid}-${el.e}"]`).forEach(n => n.animate(el.track, { duration: D, easing: 'linear' })));
 }
 
-// Felt Stuck "?" and Sleep tiles (Button Tiles CO-22d, 2026-11-13; approved by Samuel 2026-11-13).
+// Felt Stuck "?" and Sleep tiles (Button Tiles CO-22d, 2026-11-13; approved 2026-11-13).
 // Taken from felt_stuck_sleep_tap_prototype.html: every layer is a full 512 px PNG; place = move + scale, pv = pivot.
 const FELT_LAYERS = {
   stuck: { clip: 'inset(12.3% 11.5% 12.9% 11.7% round 7%)', els: [

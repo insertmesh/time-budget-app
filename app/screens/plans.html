@@ -7,7 +7,7 @@
 <!-- Real Plans screen (04h2_plans, 2026-11-26), ported from mockup\02a_plans\plans.html v9 (signed off).
      Data: app\data\store.js (TBData records day / template / goal / category / subcategory / calendar_date),
      logic: plans.logic.js (tests in tests\plans.test.js). Days / Calendar / Templates edits are a draft (device only) until
-     "Accept changes" on the page's bar (04t, 02r A8: abar.js). -->
+     "Accept changes" on the page's bar (04t, 02r A8: abar.js). Goals are saved at once: its bar only undoes (v0.11.011 F-100). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
 <style>
 :root {
@@ -212,6 +212,7 @@ h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
 .cal button .dn { font-size: 13px; font-weight: 800; }
 .cal button.we .dn { color: var(--wkend); }
 .cal button .em { font-size: 17px; line-height: 1.1; }
+.cal button .dflt { opacity: .45; align-self: stretch; min-width: 0; display: flex; flex-direction: column; align-items: center; }   /* v0.11.010 F-095: default type, faded */
 .cal button .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; }
 .cl .legend2 { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .cl .legend2 .lg { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 10px 3px 7px; font-size: 13px; font-weight: 600; }
@@ -408,6 +409,44 @@ body { padding: 0; }
 .gl .types button[aria-pressed=true] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
 .gl .types i { font-style: normal; } .gl .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .gl .gsub .info { grid-column: 2 / 5; font-size: 12px; color: var(--muted); }
+/* v0.11.011 F-097: the Sleep card (mockup 02x) */
+.gl .scard { --sleep: #5B5FA8; margin: 16px 0 4px; border: 1px solid var(--line); border-left: 4px solid var(--sleep); border-radius: 14px; background: var(--bg); padding: 8px 10px; }
+.gl .scard .shead { display: grid; grid-template-columns: 30px 1fr auto 14px; gap: 8px; align-items: center; width: 100%; border: 0; background: none; color: inherit; font: inherit; padding: 0; text-align: left; cursor: pointer; }
+.gl .scard .shead .sico { width: 30px; height: 30px; border-radius: 8px; background: var(--sleep); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; }
+.gl .scard .shead .nm { font-weight: 800; }
+.gl .scard .shead .amt { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.gl .scard .shead .chev { color: var(--muted); font-size: 12px; transition: transform .2s; }
+.gl .scard.open .shead .chev { transform: rotate(90deg); }
+.gl .scard .cols { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+.gl .scard .col { text-align: center; font-size: 10px; color: var(--muted); line-height: 1.3; }
+.gl .scard .col i { display: block; position: relative; height: 38px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; margin-bottom: 1px; }
+.gl .scard .col i b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--sleep); }
+.gl .scard .col i b.plan { background: repeating-linear-gradient(45deg, var(--sleep) 0 3px, color-mix(in srgb, var(--sleep) 35%, transparent) 3px 6px); }
+.gl .scard .col i b.red { background: var(--tl-red); }
+.gl .scard .quiet { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.gl .scard .sbody { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 2px; }
+.gl .scard .lbl { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 800; margin: 10px 0 4px; }
+.gl .scard .lenf input.lh { width: 32px; }
+.gl .scard .nr { border-top: 1px dashed var(--line); padding: 5px 0; }
+.gl .scard .nl { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 6px; align-items: center; width: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; padding: 0; text-align: left; }
+.gl .scard button.nl { cursor: pointer; }
+.gl .scard .nl .d { font-weight: 800; }
+.gl .scard .nl .tm { font-variant-numeric: tabular-nums; color: var(--muted); }
+.gl .scard .nl .ln { font-weight: 800; text-align: right; white-space: nowrap; }
+.gl .scard .nl .ln.red { color: var(--tl-red); }
+.gl .scard .sbar { position: relative; height: 10px; border-radius: 5px; background: var(--surface); overflow: hidden; margin: 3px 0 0 36px; }
+.gl .scard .sbar .rng { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--sleep) 18%, transparent); }
+.gl .scard .sbar .fill { position: absolute; left: 0; top: 3px; height: 4px; border-radius: 2px; background: var(--sleep); }
+.gl .scard .sbar .fill.plan { background: repeating-linear-gradient(45deg, var(--sleep) 0 3px, color-mix(in srgb, var(--sleep) 40%, transparent) 3px 6px); }
+.gl .scard .sbar .fill.red { background: var(--tl-red); }
+.gl .scard .sbar .gmark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: .55; }
+.gl .scard .nsub { margin-left: 36px; font-size: 12px; color: var(--muted); }
+.gl .scard .nsub.warn { color: var(--warn); font-weight: 600; }
+.gl .scard .nsub.way { color: var(--warn); }   /* v0.11.011 F-097: something locked shortens a Fixed night */
+.gl .scard .nr.sug { outline: 2px dashed var(--accent); outline-offset: -2px; border-radius: 10px; padding: 5px 4px; }   /* v0.11.011 F-097: Suggest moved this bedtime */
+.gl .scard .ntag { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; margin-right: 4px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.night .nightline { padding: 4px 0 0; }
+.gl .scard .nedit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0 2px 36px; font-size: 13px; }
 .gl .addent { width: 100%; margin-top: 4px; border: 1px dashed var(--line); background: none; color: var(--muted); border-radius: 10px; padding: 6px; font-weight: 700; }
 .gl .grid8 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }
 .gl .grid8 button { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 4px 2px; font-size: 11.5px; font-weight: 700; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -675,7 +714,6 @@ const DAYN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const wdOf = d => PL.weekdayOf(d);
-const isWE = d => PL.isWeekend(d);
 const dnum = d => +d.slice(8);
 const dname = d => `${DAYN[wdOf(d)]} ${dnum(d)} ${MON[+d.slice(5, 7) - 1]}`;
 // 04r: Days wording for the picked date: "today" / "tomorrow" / "on Fri 5 Dec" (noun = true → "Fri 5 Dec" after "for / of / to")
@@ -748,7 +786,7 @@ function planDone(scopes, alsoDays) {
     ch.forEach(d => {
       const sv = normDay(Object.assign(cp(savedRec(d) || {}), { id: d })), dr = normDay(nd[d] || editRec(d));
       let out = doD && doC ? dr : doD ? Object.assign({}, dr, pickF(sv, CAL_F)) : Object.assign({}, sv, pickF(dr, CAL_F));
-      if (doD && !doC && dr.base !== sv.base) ['wake', 'bed', 'at', 'skip', 'ord'].forEach(f => { if (out[f] == null && sv[f] != null) out[f] = sv[f]; });   // day type change still waiting on Calendar: the saved day keeps the old type's timing until then
+      if (doD && !doC && dr.base !== sv.base) ['wake', 'bed', 'bedBy', 'at', 'skip', 'ord'].forEach(f => { if (out[f] == null && sv[f] != null) out[f] = sv[f]; });   // day type change still waiting on Calendar: the saved day keeps the old type's timing until then
       if (doC && !doD && dr.base !== sv.base) out = PL.retypeDay(sv, dr.base, !!dr.auto);   // F-066: the new day type wins: the old type's wake-up / bedtime / moved / left-out parts go (Days edits made after the change are written by Days' own Accept)
       { const bs = doC ? dr : sv; ['own', 'auto'].forEach(f => { if (bs[f]) out[f] = true; else delete out[f]; }); }   // v0.11.008 F-095: the hand-picked / default mark goes with the day type it belongs to
       if (same(out, sv) && !(doC && nd[d] && nd[d]._cal && !savedRec(d)) && !(alsoDays || []).includes(d)) return;
@@ -827,11 +865,38 @@ function art(tid, cls = '') { if (!TILES[tid] && !TEXT_TILES[tid]) TEXT_TILES[ti
 const layoutDay = PL.layoutDay;
 // ---------- 04o: sleep between two days (design 02o) ----------
 const sleepCfg = () => TBSleep.cfg((k, d) => TBData.setting(k, d));
-function awakeLine(p) {
+function awakeLine(p, d) {
   const c = sleepCfg(), aw = p.bed - p.wake;
   return aw > c.after * 60 ? `<div class="warnline">Awake ${fmtD(aw)}: over the ${c.after} h after which the app suggests sleep. Shown, not blocked.</div>`
-    : `<div class="small muted" style="margin:2px 0 6px 34px">Awake ${fmtD(aw)}. Wake-up and bedtime move on their own.</div>`;
+    : `<div class="small muted" style="margin:2px 0 6px 34px">Awake ${fmtD(aw)}.${fixedNight(d) ? '' : ' Wake-up and bedtime move on their own.'}</div>`;
 }
+// ---- v0.11.011 F-097: Days with sleep type Fixed (mockup 02x_sleep_goals scene 7). A night keeps the goal length. ----
+let nightNo = null;   // { d, box: 'last' | 'tonight', sig, text }: why the last change was refused (gone with the next change)
+const lockName = x => x.name || (!x.work && x.d) || TITLE[x.k] || x.k;
+const blockedText = b => `${lockName(b)} until ${fmtT(b.end)} is in the way`;
+const nightLine = (box, d) => (nightNo && nightNo.box === box && nightNo.d === d && nightNo.sig === JSON.stringify(nd) ? `<div class="warnline nightline" role="alert">${esc(nightNo.text)}</div>` : '');
+/* One end of the night of date n was changed: which = 'bed' (v = minutes of n) or 'wake' (v = the next day's wake-up, 0…1439).
+   Only the wake-up of the next day is written; the bedtime follows from it. Refused when it would newly cut into something locked. */
+function fixedMove(n, which, v, box) {
+  const F = fixedNight(n), m = PL.addDays(n, 1), f = frameOf(n), wake0 = frameOf(m).wake;
+  const bed = which === 'bed' ? v : v + 1440 - F.sleepGoal, wake = which === 'bed' ? v + F.sleepGoal - 1440 : v;
+  nightNo = null;
+  if (which === 'bed' ? v === f.bed : v === wake0) { render(); return; }
+  const no = text => { nightNo = { d: cur, box, text, sig: JSON.stringify(nd) }; render(); };
+  const not = which === 'bed' ? `bedtime can’t be ${fmtT(bed)}` : `wake-up can’t be ${fmtT(wake)}`;
+  if (wake < 0 || wake >= 1440) return no(`The wake-up ${dname(m)} would not be on that day: ${not}.`);
+  if (bed <= f.wake) return no(`Bedtime has to be after the wake-up ${dname(n)}: ${not}.`);
+  if (wake > wake0) {
+    const hit = PE.dayLocks(m, engIn(m)).filter(x => x.hold != null && x.hold >= wake0 && x.hold < wake).sort((a, b) => a.hold - b.hold)[0];
+    if (hit) return no(`${lockName(hit)} is locked at ${fmtT(hit.hold)}: ${not}.`);
+  }
+  if (which === 'bed' ? v < f.bed : v < wake0) {
+    const hit = PE.dayLocks(n, engIn(n)).filter(x => x.end > bed).sort((a, b) => b.end - a.end)[0];
+    if (hit) return no(`${lockName(hit)} is locked until ${fmtT(hit.end)}: ${not}.`);
+  }
+  editRec(m).wake = wake; render();
+}
+const dayMin = v => ((v % 1440) + 1440) % 1440;
 // kind 'last' = previous bedtime → this day's wake-up (top of the day) · 'tonight' = this bedtime → tomorrow's wake-up (end of the day, editable)
 // 04q2: wake-up / bedtime come from the engine's day frames (day type + the day's own changes), f = this day's frame
 function nightBox(kind, d, f) {
@@ -840,11 +905,13 @@ function nightBox(kind, d, f) {
   const len = TBSleep.nightLen(bed, wake), chk = TBSleep.rangeCheck(c, len), pc = m => Math.max(0, Math.min(100, m / 720 * 100));
   const bar = `<div class="sbar" role="img" aria-label="Sleep ${fmtD(len)}, range ${TBSleep.hrs(c.min)} to ${TBSleep.hrs(c.max)}"><span class="rng" style="left:${pc(c.min * 60)}%;width:${pc(c.max * 60) - pc(c.min * 60)}%"></span><span class="fill${chk ? ' out' : ''}" style="width:${pc(len)}%"></span></div>
     <div class="scale"><span>0 h</span><span>range ${TBSleep.hrs(c.min)}–${TBSleep.hrs(c.max)}</span><span>12 h</span></div>`;
+  const night = kind === 'last' ? prev : d, fx = fixedNight(night), blk = fx ? frameOf(night).bedBlocked : null;   // v0.11.011 F-097
+  const inWay = (blk ? `<div class="warnline nightline">${esc(blockedText(blk))}</div>` : '') + nightLine(kind, d);
   const warn = chk ? `<div class="warnline">${chk === 'short' ? 'Short night' : 'Long night'}: ${fmtD(len)}, outside your sleep range (${TBSleep.hrs(c.min)}–${TBSleep.hrs(c.max)}). Shown, not blocked.</div>` : '';
-  if (kind === 'last') return `<div class="night"><div class="nrow"><b>☾ Last night</b><span class="small muted">${dname(prev)} bedtime ${fmtT(bed)} → wake-up ${fmtT(wake)} · sleep <b>${fmtD(len)}</b></span></div>${bar}${warn}</div>`;
-  return `<div class="night"><div class="nrow"><b>☾ Tonight</b><span class="small muted">bedtime ${fmtT(bed)} → sleep <b>${fmtD(len)}</b></span></div>
+  if (kind === 'last') return `<div class="night"><div class="nrow"><b>☾ Last night</b><span class="small muted">${dname(prev)} bedtime ${fmtT(bed)} → wake-up ${fmtT(wake)} · ${fx ? 'Fixed · ' : ''}sleep <b>${fmtD(len)}</b></span></div>${bar}${warn}${inWay}</div>`;
+  return `<div class="night"><div class="nrow"><b>☾ Tonight</b><span class="small muted">${fx ? 'Fixed · ' : `bedtime ${fmtT(bed)} → `}sleep <b>${fmtD(len)}</b></span></div>
     <div class="nrow" style="margin-top:6px"><span class="small"><b>Wake-up ${dname(next)}</b><br><span class="muted">= the start of ${dname(next)}</span></span>
-    <span class="stepper"><button type="button" data-dnwake="-5" aria-label="5 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="5" data-dset="nwake" data-t24 value="${fmtT(wake)}" aria-label="Wake-up ${dname(next)}, type it"><button type="button" data-dnwake="5" aria-label="5 min later">+</button></span></div>${bar}${warn}</div>`;
+    <span class="stepper"><button type="button" data-dnwake="-5" aria-label="5 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="5" data-dset="nwake" data-t24 value="${fmtT(wake)}" aria-label="Wake-up ${dname(next)}, type it"><button type="button" data-dnwake="5" aria-label="5 min later">+</button></span></div>${bar}${warn}${inWay}</div>`;
 }
 
 // ---------- PLAN view ----------
@@ -876,6 +943,8 @@ let lsp = null;       // 04u: a locked entry being shortened: the two-part panel
 let nbBack = null;    // 04u: "＋ Add activity…" in a new entry → Goals; { d, start, k, ready } for "← Back to Days"
 function loadEngineData() {
   EN = TBData.list('entry'); CH = TBData.list('chain');
+  // v0.11.011 F-097: Fixed chosen before the bedtimes followed it: it counts from today, past days stay
+  if (TBData.setting('sleep_type', null) === 'fixed' && !TBData.setting('sleep_fixed_from', null)) { writing = true; try { TBData.setSetting('sleep_fixed_from', TODAY); } finally { writing = false; } }
   // v0.11.006 F-086: one tile once. A second entry of the same category (Work in any section, or the same section twice) is merged into the first, minutes kept
   { const m = PL.mergeDupEntries(EN); if (m.changed) { try { gSave(m.entries); } catch (x) { /* keep the list as it is */ } } }
   const ex = PL.engineCtx(TBData);   // 04r: same coerced settings as the tap screen / Overviews ("false" / "480" from sync → false / 480)
@@ -895,8 +964,11 @@ function ndChanged() { return Object.keys(nd).filter(d => !same(normDay(nd[d]), 
 function dayRecs() { return savedDays.filter(r => !nd[r.id]).concat(Object.values(nd)); }
 function engIn(d, more) {
   const x = PL.withSkips(TPLS, dayRecs(), WD());
-  return Object.assign({ date: d, types: x.types, dayRecords: x.dayRecords, calendar: calDates, chains: CH, entries: EN, settings: SET }, more || {});
+  return Object.assign({ date: d, types: x.types, dayRecords: x.dayRecords, calendar: calDates, chains: CH, entries: EN, settings: Object.assign({}, SET, sleepFixNow()) }, more || {});
 }
+// v0.11.011 F-097: sleep type Fixed ({ sleepGoal, sleepFrom }, read fresh so the Sleep card counts at once)
+const sleepFixNow = () => PE.sleepFix((k, d) => TBData.setting(k, d));
+const fixedNight = d => { const x = sleepFixNow(); return x.sleepFrom && d >= x.sleepFrom ? x : null; };   // d = the bedtime's day
 const weekFor = d => PE.planWeek(engIn(d));
 const frameOf = d => PE.frameDay(d, engIn(d));
 // the day as the tap screen / calendar push see it ({ wake, bed, blocks with pin }), from the draft
@@ -935,7 +1007,7 @@ function renderDay() {
   const chips = `<div class="daychips"><button type="button" class="wknav" data-shift="-7" aria-label="previous week">‹</button>${W.days.map((d, j) => {
     const s = PL.dayStats((W.blocks[d] || []).filter(b => b.dur > 0)), tt = TPLS[typeOf(d)] || {};
     const fr = s.over ? `<span class="fr over" title="${fmtD(s.over)} past bedtime">+${fmtS(s.over)}</span>` : s.left >= 15 ? `<span class="fr" title="${fmtD(s.left)} left to plan">${fmtS(s.left)}</span>` : '<span class="fr">full</span>';
-    return `<button type="button" data-day="${d}" aria-pressed="${d === cur}" class="${d === TODAY ? 'today' : ''}${j >= 5 ? ' we' : ''}">${d === TODAY ? 'Today' : d === TMRW() ? 'Tmrw' : DAYN[j]}<small>${dnum(d)} ${MON[+d.slice(5, 7) - 1]}</small>${fr}<span class="ty" style="background:${tt.color || '#ccc'}"></span></button>`;
+    return `<button type="button" data-day="${d}" aria-pressed="${d === cur}" class="${d === TODAY ? 'today' : ''}${typeOf(d) === 'weekend' ? ' we' : ''}">${d === TODAY ? 'Today' : d === TMRW() ? 'Tmrw' : DAYN[j]}<small>${dnum(d)} ${MON[+d.slice(5, 7) - 1]}</small>${fr}<span class="ty" style="background:${tt.color || '#ccc'}"></span></button>`;
   }).join('')}<button type="button" class="wknav" data-shift="7" aria-label="next week">›</button></div>`;
   // budget box (04w, S27): label + amount + day type name on one line (+ Suggest when auto-fill is off), then the coloured bar
   const big = st.over ? `<span class="cap">Past bedtime</span><span class="big over">+${fmtD(st.over)}</span>`
@@ -947,11 +1019,11 @@ function renderDay() {
   h += nightBox('last', cur, f);
   h += `<div class="edge"><span class="ico" aria-hidden="true">☀</span><span class="txt"><b>Wake up</b><span class="small muted">from ${esc(t.name)}${rec.wake != null ? ' · moved for this day' : ''}</span></span>
     <span class="stepper"><button type="button" data-dwake="-5" aria-label="5 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="5" data-dset="wake" data-t24 value="${fmtT(f.wake)}" aria-label="Wake-up time, type it"><button type="button" data-dwake="5" aria-label="5 min later">+</button></span></div>`;
-  h += awakeLine(f);
+  h += awakeLine(f, cur);
   dayFlexB = B.filter(b => b.cid && (b.kind === 'goal' || b.kind === 'block')); dayFlex = dayFlexB.map(b => b.cid).filter((c, i, a) => a.indexOf(c) === i);
   if (!B.some(b => b.kind === 'gap' && b.dur >= PE.MINGAP)) h += `<div class="dnote">This day is fully planned. To add something, shorten an entry (open it, − or the length box): the freed time becomes unplanned time you can tap to fill.</div>`;
   B.forEach(b => { h += dayRow(b, f, rec); });
-  h += `<div class="edge"><span class="ico" aria-hidden="true">☾</span><span class="txt"><b>Planned bedtime</b><span class="small muted">from ${esc(t.name)}${rec.bed != null ? ' · moved for this day' : ''}</span></span>
+  h += `<div class="edge"><span class="ico" aria-hidden="true">☾</span><span class="txt"><b>Planned bedtime</b><span class="small muted">${fixedNight(cur) ? 'Fixed: follows the wake-up' : `from ${esc(t.name)}${rec.bed != null ? ' · moved for this day' : ''}`}</span></span>
     <span class="stepper"><button type="button" data-dbed="-5" aria-label="5 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="5" data-dset="bed" data-t24 value="${fmtT(f.bed)}" aria-label="Bedtime, type it"><button type="button" data-dbed="5" aria-label="5 min later">+</button></span></div>`;
   const tb = (TPLS[tid] && TPLS[tid].blocks) || [], sk = (rec.skip || []).filter(i => tb[i]);
   if (sk.length) h += `<div class="small muted" style="margin:8px 4px">Left out ${dayW()}: ${sk.map(i => `<b>${btitle(tb[i])}</b> <button type="button" class="textlink" style="font-size:13px;padding:0 4px" data-unskip="${i}">put back</button>`).join(' · ')}</div>`;
@@ -1201,11 +1273,15 @@ function nudgeAdj(d, eid, delta) {
   const r = editRec(d); r.adj = Object.assign({}, r.adj); r.adj[eid] = (r.adj[eid] || 0) + delta; if (!r.adj[eid]) delete r.adj[eid];
 }
 function setTypedDay(key, val, el) {
-  const r = editRec(cur), f = frameOf(cur);
+  const f = frameOf(cur);
   let v = PL.parseClock(val, key === 'bed' ? f.wake : undefined);
   if (v == null) { toast('Could not read that. Type e.g. 07:30.'); render(); return; }
+  if (key === 'wake' && fixedNight(PL.addDays(cur, -1))) return fixedMove(PL.addDays(cur, -1), 'wake', dayMin(v), 'last');   // v0.11.011 F-097
+  if (key === 'bed' && fixedNight(cur)) return fixedMove(cur, 'bed', v, 'tonight');
+  if (key === 'nwake' && fixedNight(cur)) return fixedMove(cur, 'wake', dayMin(v), 'tonight');
+  const r = editRec(cur);   // only now: a refused Fixed change leaves no draft behind
   if (key === 'wake') r.wake = v >= 1440 ? v - 1440 : v;
-  else if (key === 'bed') r.bed = v;
+  else if (key === 'bed') { if (v !== f.bed) { r.bed = v; delete r.bedBy; } }   // v0.11.011 F-097: set by hand now
   else if (key === 'nwake') { const n = editRec(PL.addDays(cur, 1)); n.wake = v >= 1440 ? v - 1440 : v; }
   else if (key.startsWith('at:')) { r.at = Object.assign({}, r.at); r.at[key.slice(3)] = v < f.wake ? v + 1440 : v; }
   render();
@@ -1281,9 +1357,20 @@ function daysClick(ev) {
     const r = editRec(cur), j = e.dataset.chainrm, id = e.dataset.chainid;
     r.chains = (r.chains || []).filter((c, i) => (j !== '' ? i !== +j : c.id !== id)); openK = null; render(); return true;
   }
-  if ((e = q('[data-dwake]'))) { const r = editRec(cur); r.wake = frameOf(cur).wake + +e.dataset.dwake; render(); return true; }
-  if ((e = q('[data-dbed]'))) { const r = editRec(cur); r.bed = frameOf(cur).bed + +e.dataset.dbed; render(); return true; }
-  if ((e = q('[data-dnwake]'))) { const n = PL.addDays(cur, 1), r = editRec(n); r.wake = ((frameOf(n).wake + +e.dataset.dnwake) % 1440 + 1440) % 1440; render(); return true; }
+  if ((e = q('[data-dwake]'))) {
+    const prev = PL.addDays(cur, -1);
+    if (fixedNight(prev)) { fixedMove(prev, 'wake', dayMin(frameOf(cur).wake + +e.dataset.dwake), 'last'); return true; }   // v0.11.011 F-097
+    const r = editRec(cur); r.wake = frameOf(cur).wake + +e.dataset.dwake; render(); return true;
+  }
+  if ((e = q('[data-dbed]'))) {
+    if (fixedNight(cur)) { fixedMove(cur, 'bed', frameOf(cur).bed + +e.dataset.dbed, 'tonight'); return true; }
+    const r = editRec(cur); r.bed = frameOf(cur).bed + +e.dataset.dbed; delete r.bedBy; render(); return true;
+  }
+  if ((e = q('[data-dnwake]'))) {
+    const n = PL.addDays(cur, 1), v = dayMin(frameOf(n).wake + +e.dataset.dnwake);
+    if (fixedNight(cur)) { fixedMove(cur, 'wake', v, 'tonight'); return true; }
+    const r = editRec(n); r.wake = v; render(); return true;
+  }
   if ((e = q('[data-dtype]'))) { setBase(editRec(cur), e.dataset.dtype); render(); return true; }
   if (hadAsk && !askK) { render(); return true; }   // clicked somewhere else → close the question
   return false;
@@ -1305,13 +1392,15 @@ document.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.keyCo
 // ---------- 04q3: GOALS tab (rules: mockup\02q_plan_rethink\PLAN_RETHINK_NOTES.md → "Rules (final)" 3–8, 11, 16, 17; design = that folder's plans.html v5) ----------
 // Goals save right away (records entry + the old goal records via TBDefaults.legacyGoals, week, came); they are not part of the Days draft.
 // "Something came up": 1 New (activities added on the tap screen = subcategory.fresh; remembered items = record `came`; "Can I say yes?")
-//                      2 Unplanned time (Buffer | Unplanned bar + Buffer box → Suggest → Accept → "✓ Every hour has purpose"; Change reopens it).
-// week record { id: Monday, buffer, accepted: ms, sig } · sig = PL.weekSig (goals + plannable time): a different sig = changed after Accept.
+//                      2 Unplanned time (Buffer | Unplanned bar + Buffer box → Suggest → "✓ Every hour has purpose"; Change reopens it).
+// week record { id: Monday, buffer, accepted: ms, sig } · sig = PL.weekSig (goals + plannable time): a different sig = changed after it was accepted.
 // came record { id, name, k, how: 'week' | 'irregular', date?, start?, dur, series?, at }   ('week' = a repeating date added in Days)
 let gOpen = {};        // open tiles (entry id → true)
 let cameOpen = null;   // null = automatic (open until accepted)
-let gDelta = {};       // last Suggest's changes per entry (+/− chips until Accept)
-let gSug = false;      // 04t: Suggest used since the last Accept changes (Accept then folds "Something came up" when nothing is over)
+let gDelta = {};       // last Suggest's changes per entry (+/− chips until the next goal, week or tab change)
+let gNightWas = {};    // v0.11.011 F-097: nights the last Suggest moved { date: bedtime before } (marked as long as the chips)
+let gBedUndo = null;   // v0.11.011 F-097: day records Suggest wrote since the last bar step
+let gSug = false;      // v0.11.011 F-100: Monday of the week where Suggest ran and the week is not marked accepted yet (false = none)
 let gAddSec = null;    // section whose category picker is open
 let gSet = {};         // 04t: open goal settings ("⚙ <type>") per 'entryId|sub'
 let gArch = false;     // 04t: Archived section open
@@ -1347,7 +1436,7 @@ function gTapsOf(W, s) {
   });
   return Math.round(m);
 }
-// save entries (+ the old goal records) right away · msg = plain toast. Undo / Accept = the Goals bar (04t, 02r A8)
+// save entries (+ the old goal records) right away · msg = plain toast. Undo = the Goals bar (04t, 02r A8)
 function gSave(next, msg) {
   const d = PL.entryDiff(EN, next);
   const gd = PL.goalDiff(TBData.list('goal'), TBDefaults.legacyGoals(next));
@@ -1356,7 +1445,10 @@ function gSave(next, msg) {
     d.put.forEach(e => TBData.put('entry', e)); d.remove.forEach(id => TBData.remove('entry', id));
     gd.put.forEach(g => TBData.put('goal', g)); gd.remove.forEach(id => TBData.remove('goal', id));
   } finally { writing = false; }
+  const goals = es => JSON.stringify(es.map(e => [e.id, PE.goalOf(e)]).sort());
+  const goalChange = goals(EN) !== goals(TBData.list('entry'));
   EN = TBData.list('entry'); GOALS = TBData.list('goal');
+  if (goalChange) { gDelta = {}; gNightWas = {}; }   // v0.11.011 F-100: the +/− chips of the last Suggest stay until the next goal change
   if (msg) toast(msg);
 }
 function gPutWeek(fields) {
@@ -1370,6 +1462,8 @@ const gDiv = e => PL.goalDayDiv(e && e.cat, SET);
 const gNoDay = e => gDay() && gDiv(e) == null;
 const gShow = (wk, e) => gDay() && !gNoDay(e) ? PL.dayOf(wk, gDiv(e)) : Math.max(0, Math.round(wk || 0));   // what the boxes / steppers show
 const gUnit = e => gDay() && !gNoDay(e) ? (e && e.cat === 'a09' ? 'workday' : 'day') : 'week';
+const gWorkDay = e => gDay() && !!e && e.cat === 'a09' && !gNoDay(e);
+const gGoalShow = (W, e) => gWorkDay(e) ? PL.workDayGoal(PE.goalOf(e), SET) : gShow(PE.goalShown(W, e), e);   // v0.11.010 F-095: the category box
 const gOpts = (W, eid, tapped, mode) => ({ mode: mode || SET.slider, tapped, floor: PE.floorOf(W, eid), step: 15 });   // 04s: the boxes and the − / + snap to 15 min
 // the entry a tile's new activity joins: the tile's Must, else its first entry; none → a new Want
 function gHome(k, es) {
@@ -1389,6 +1483,7 @@ function gArchive() {   // 04t (02r v3): finished goals (one time after its week
 
 function renderGoals() {
   gArchive();
+  gMarkIfDone();   // v0.11.011 F-100: a change after Suggest brought the week from over to not over
   const W = gWeek(), tapped = gTapped(W), now = gNow(W);
   let h = `<div class="gl">` + gCameBox(W, tapped, now);
   h += `<div class="weekline"><button type="button" class="wknav" data-gshift="-7" aria-label="previous week">‹</button><span>Week ${PL.isoWeek ? PL.isoWeek(W.days[0]) + ' · ' : ''}${dname(W.days[0])} – ${dname(W.days[6])}${W.days.includes(TODAY) ? ' · this week' : ''}</span><button type="button" class="wknav" data-gshift="7" aria-label="next week">›</button></div>`;
@@ -1400,13 +1495,87 @@ function renderGoals() {
     h += `<div class="gsec" data-gsec="${kind}"><div class="sechead"><span>${label} · ${sub}</span><span>${fmtD(es.reduce((a, e) => a + (W.target[e.id] || 0), 0)) + ' / week'}</span></div>`;
     es.forEach(e => { h += gTile(W, e, tapped, now); });
     h += gAddSec === kind
-      ? `<div class="small muted" style="margin-top:6px">Which category? (it can be in other sections too; Work stays one tile)</div><div class="grid8">${PL.addChoices(ALL8, EN).map(k => `<button type="button" data-gaddent="${k}" data-kind="${kind}">${art(k, 'xs')}<span>${esc(TITLE[k])}</span></button>`).join('')}</div><button type="button" class="btn small" data-gaddsec="">cancel</button>`
+      ? `<div class="small muted" style="margin-top:6px">Which category? (it can be in other sections too; Work stays one category)</div><div class="grid8">${PL.addChoices(ALL8, EN).map(k => `<button type="button" data-gaddent="${k}" data-kind="${kind}">${art(k, 'xs')}<span>${esc(TITLE[k])}</span></button>`).join('')}</div><button type="button" class="btn small" data-gaddsec="">cancel</button>`
       : `<button type="button" class="addent" data-gaddsec="${kind}">＋ Add</button>`;
     h += '</div>';
   });
+  h += gSleepCard();   // v0.11.011 F-097: below the Wants section and its "+ Add"
   h += gArchived();
   h += `<div class="glegend"><span><i class="tl-red"></i>won't reach it at this rate</span><span><i class="tl-yellow"></i>off your plan, still OK</span><span><i class="tl-green"></i>on your plan</span><span><i class="tl-blue"></i>reached</span><span><i class="lg-tap"></i>tapped</span><span><i class="lg-plan"></i>planned, not tapped yet</span><span>▲ ▼ set priority: higher up = gives time last. Tapped time can't be taken away. Times move in 15 min steps. <span class="lgl">${LOCKI(true)} locked: never gives time</span> <span class="lgl">${LOCKI(false)} unlocked</span></span></div>`;
   return h + '</div>';
+}
+
+// ---------- v0.11.011 F-097: the Sleep card (mockup 02x_sleep_goals). Rules: app\data\sleep.js ----------
+// Sleep is no goal entry: it is not in the section sums or the week budget, and saving it never reopens an accepted week.
+let gSleepOpen = false, gSleepEdit = null;   // card open · date of the night whose exact goal is edited
+const gSleepGet = (k, d) => TBData.setting(k, d);
+function gSleep() {
+  const c = sleepCfg(), goal = TBSleep.goalCfg(gSleepGet, c.ideal), days = PE.weekOf(cur), seen = {};
+  const wk = TBSleep.weekNights({ days, goal, exact: (gWeekRec() || {}).sleep, entries: TBData.entries(), now: Date.now(), frameOf: d => seen[d] || (seen[d] = frameOf(d)) });
+  return { c, goal, wk };
+}
+const gSleepShown = S => (gDay() ? Math.round(S.goal.day) : Math.round(S.wk.goalWeek));   // what the goal box shows
+function gSleepSet(value) {   // value = minutes in the current view (per day / per week)
+  const r = TBSleep.goalInput(value, gDay());
+  gNightWas = {};
+  writing = true; try { TBData.setSetting('sleep_goal', String(r.day)); } finally { writing = false; }
+  if (r.clearExact && (gWeekRec() || {}).sleep) gPutWeek({ sleep: undefined });
+}
+function gSleepNight(date, min) { gNightWas = {}; gPutWeek({ sleep: TBSleep.exactSet((gWeekRec() || {}).sleep, date, min) }); }
+function gSleepType(type) {
+  if (!TBSleep.TYPES.includes(type) || type === TBSleep.goalCfg(gSleepGet, sleepCfg().ideal).type) return;
+  gSleepEdit = null; gNightWas = {}; writing = true;
+  try {
+    TBData.setSetting('sleep_type', type);
+    if (type === 'fixed') TBData.setSetting('sleep_fixed_from', TODAY);   // past nights keep their bedtimes
+  } finally { writing = false; }
+}
+const gSleepName = k => (k === 'stuck' ? 'Stuck' : TITLE[k] || TBDefaults.CAT_NAME[k] || k);
+const gClockOf = ms => { const d = new Date(ms); return fmtT(d.getHours() * 60 + d.getMinutes()); };
+const gPc = m => Math.max(0, Math.min(100, m / 720 * 100));   // bars run 0 to 12 h
+const gOfText = (a, b) => (a % 60 === 0 && b % 60 === 0 ? a / 60 : fmtD(a)) + ' of ' + fmtD(b);
+const gWentText = n => (n.went ? fmtD(n.went.min) + (n.went.k ? ' went to ' + esc(gSleepName(n.went.k)) : ' not tapped') : '');
+const gSleepLen = (m, attrs, label) => lenField(m, attrs, label).replace('maxlength="2" class="lh"', 'maxlength="3" class="lh"');   // a week can be over 99 h
+// v0.11.011 F-097: a bedtime stored for the date without the mark of Suggest = set by hand
+function bedByHand(r, d) { const x = r && PE.forType(r, PL.typeIdFor(d, r, TPLS, WD())); return !!x && x.bed != null && x.bedBy !== 'sug'; }
+function gNightRow(S, n, i) {
+  const type = S.goal.type, ms = n.from != null, can = type === 'regular' && n.state === 'planned' && !n.noTap, open = can && gSleepEdit === n.date;
+  const tag = can ? 'button' : 'div';
+  const was = gNightWas[n.date];
+  let h = `<div class="nr${was != null ? ' sug' : ''}"><${tag}${can ? ` type="button" data-gsnight="${n.date}" aria-expanded="${open}"` : ''} class="nl"><span class="d">${DAYN[i]}</span><span class="tm">${ms ? gClockOf(n.from) : fmtT(n.bed)} → ${ms ? (n.state === 'running' ? '…' : gClockOf(n.to)) : fmtT(n.wake)}</span><span class="ln${n.red ? ' red' : ''}">${n.red ? gOfText(n.total, Math.round(n.goal)) : fmtD(n.total)}</span></${tag}>`;
+  h += `<div class="sbar"><span class="rng" style="left:${gPc(S.c.min * 60)}%;width:${gPc(S.c.max * 60) - gPc(S.c.min * 60)}%"></span><span class="fill${n.red ? ' red' : ms ? '' : ' plan'}" style="width:${gPc(n.total)}%"></span>${n.goal != null ? `<span class="gmark" style="left:calc(${gPc(n.goal)}% - 1px)"></span>` : ''}</div>`;
+  if (was != null) h += `<div class="nsub">bedtime was ${fmtT(was)}</div>`;
+  if (!fixedNight(n.date) && bedByHand(recOf(n.date), n.date)) h += `<div class="nsub"><span class="ntag">set by hand</span>${n.state === 'planned' && n.planGoal != null && n.planGoal - n.planLen >= 5 ? '<span class="ntag">short night</span>' : ''}</div>`;
+  if (n.nap) h += `<div class="nsub">night ${fmtD(n.total - n.nap)} + nap ${fmtD(n.nap)}</div>`;
+  if (n.went) h += `<div class="nsub">${gWentText(n)}</div>`;
+  const blk = fixedNight(n.date) ? frameOf(n.date).bedBlocked : null;
+  if (blk) h += `<div class="nsub way">${esc(blockedText(blk))}</div>`;
+  if (n.noTap) h += '<div class="nsub">no tap</div>';
+  if (n.state === 'running') h += '<div class="nsub">Sleep still running</div>';
+  if (type !== 'open' && n.state !== 'running' && n.total < S.c.min * 60) h += `<div class="nsub warn">Short night: under ${TBSleep.hrs(S.c.min)}</div>`;
+  if (open) h += `<div class="nedit"><b>Goal ${DAYN[i]}</b>${gSleepLen(Math.round(n.goal), `data-gsln="${n.date}"`, 'Sleep goal ' + DAYN[i])}${n.exact ? `<button type="button" class="btn small" data-gsavg="${n.date}">Use the average</button>` : ''}</div>`;
+  return h + '</div>';
+}
+function gSleepCard() {
+  const S = gSleep(), w = S.wk, type = S.goal.type, perDay = gDay(), open = gSleepOpen, below = Math.round(S.c.ideal * 60 - S.goal.day);
+  const avg = w.average == null ? 'no taps yet' : 'average ' + fmtD(w.average);
+  const amt = type === 'open' ? (perDay ? avg : fmtD(w.counted) + ' counted') : perDay ? fmtD(S.goal.day) + ' / day' : fmtD(w.goalWeek) + ' / week';
+  let h = `<div class="scard${open ? ' open' : ''}" data-gsleep="1"><button type="button" class="shead" data-gstog="1" aria-expanded="${open}"><span class="sico" aria-hidden="true">☾</span><span class="nm">Sleep</span><span class="amt">${amt}</span><span class="chev">▶</span></button>`;
+  if (!open) {
+    h += `<div class="cols">${w.nights.map((n, i) => `<span class="col"><i title="${DAYN[i]} ${fmtD(n.total)}"><b class="${n.red ? 'red' : n.from != null ? '' : 'plan'}" style="height:${gPc(n.total)}%"></b></i>${DAYN[i]}<br>${fmtS(n.total)}</span>`).join('')}</div>`;
+    w.nights.forEach((n, i) => { if (n.went) h += `<div class="quiet">${DAYN[i]}: ${n.red ? gOfText(n.total, Math.round(n.goal)) + ' · ' : ''}${gWentText(n)}</div>`; });
+  }
+  if (type !== 'open' && below >= 1) h += `<div class="quiet">${fmtD(below)} below your ideal</div>`;
+  if (type !== 'open' || !perDay) h += `<div class="quiet">${avg}</div>`;
+  if (!open) return h + '</div>';
+  h += '<div class="sbody">';
+  if (type !== 'open') {
+    const shown = gSleepShown(S);
+    h += `<div class="catedit"><span class="lbl0">Goal per ${perDay ? 'day' : 'week'}</span><span class="stepper"><button type="button" data-gsstep="-1" aria-label="${perDay ? 5 : 30} min less">−</button>${gSleepLen(shown, 'data-gslg="goal"', 'Sleep goal per ' + (perDay ? 'day' : 'week'))}<button type="button" data-gsstep="1" aria-label="${perDay ? 5 : 30} min more">+</button></span></div>`;
+  }
+  h += `<div class="lbl">Goal type</div><div class="types">${[['regular', '🔁', 'Regular'], ['fixed', '📌', 'Fixed'], ['open', '∞', 'Open ended']].map(([v, ic, l]) => `<button type="button" data-gstype="${v}" aria-pressed="${type === v}"><i>${ic}</i>${l}</button>`).join('')}</div>`;
+  h += '<div class="lbl">Nights</div>' + w.nights.map((n, i) => gNightRow(S, n, i)).join('');
+  return h + '</div></div>';
 }
 
 // v0.11.005 F-079: activities of a category that no goal entry lists (e.g. just added in Categories). Shown under the tile's home entry at 0 h;
@@ -1431,11 +1600,12 @@ function gTile(W, e, tapped, now) {
   h += '<div class="gbody">';
   const noDay = gNoDay(e), dv = gDay() && !noDay;   // F-095: Work with "No fixed hours" in the Per day view = shown per week, not typeable
   h += noDay ? `<div class="catedit"><span class="lbl0">Goal per week</span><span class="amt">${fmtD(goal)}</span><span class="small muted nodaywork">Set Work per week <button type="button" class="textlink" style="font-size:12px;padding:0" data-gview="week">Per week</button></span>`
-    : `<div class="catedit"><span class="lbl0">Goal per ${gUnit(e)}</span><span class="stepper"><button type="button" data-ggoal="${e.id}" data-n="-1" aria-label="${dv ? '5' : '30'} min less">−</button>${lenField(gShow(goal, e), `data-ggoalf="${e.id}" data-cur="${gShow(goal, e)}"`, 'Goal per ' + gUnit(e))}<button type="button" data-ggoal="${e.id}" data-n="1" aria-label="${dv ? '5' : '30'} min more">+</button></span>`;
+    : `<div class="catedit"><span class="lbl0">Goal per ${gUnit(e)}</span><span class="stepper"><button type="button" data-ggoal="${e.id}" data-n="-1" aria-label="${dv ? '5' : '30'} min less">−</button>${lenField(gGoalShow(W, e), `data-ggoalf="${e.id}" data-cur="${gGoalShow(W, e)}"`, 'Goal per ' + gUnit(e))}<button type="button" data-ggoal="${e.id}" data-n="1" aria-label="${dv ? '5' : '30'} min more">+</button></span>`;
   // C7: ⋯ menu at the top: move the category to another section (it cannot be taken out)
   h += `<details class="mini"><summary aria-label="more">⋯</summary><div class="pop"><div class="lbl">Move to</div><div class="seg">${SECS.map(([kd, lb]) => `<button type="button" data-gmoveto="${e.id}" data-v="${kd}" aria-pressed="${e.kind === kd}">${lb}</button>`).join('')}</div><div class="info">A category cannot be taken out: move it to another section.</div></div></details></div>`;
   if (fx || sk) h += `<div class="fxnote">${fx ? `🔒 ${N(fx)} ${e.cat === 'a09' && fx === W.workLock ? 'locked work time (Settings → Plans)' : 'locked parts / 📌 calendar dates'} this week: the goal can't go lower.` : ''}${sk ? ` ${N(sk)} left out this week (Days) · the week's goal is that much lower.` : ''}</div>`;
   if (e.cat === 'a09') { const ab = PL.workAboveMsg(goal, SET, W.workDays, N); if (ab) h += `<div class="small muted workabove">${esc(ab)}</div>`; }   // v0.11.008 F-095 (v0.11-61): more work is allowed; a quiet line, no warning
+  if (e.cat === 'a09') { const nw = PL.noWorkDaysMsg(SET, W.workDays); if (nw) h += `<div class="small muted workabove">${esc(nw)}</div>`; }   // v0.11.010 F-085
   // v0.11.007 F-085: the category goal IS the total; activity times only divide it (the "More time comes from" switch no longer applies here)
   h += `<div class="small muted gshare">Activity times share the goal: more time for one activity uses the free part of the goal first, then the goal goes up. Less leaves the time in the goal, shared.</div>`;
   (e.acts || []).forEach((a, i) => {
@@ -1452,7 +1622,7 @@ function gTile(W, e, tapped, now) {
     if (t) h += `<span class="info">${fmtD(t)} tapped so far</span>`;
     h += '</div>';
   });
-  { const held = (e.acts || []).reduce((x, a) => x + (a.min || 0), 0), slack = Math.max(0, goal - held); if (slack > 0 && e.acts && e.acts.length) h += `<div class="info" style="margin:4px 0">${gShow(slack, e) ? fmtD(gShow(slack, e)) : '0'} of the category goal belongs to no activity: shared, tap any activity. Give an activity a time only if it needs its own slice.</div>`; }
+  { const held = (e.acts || []).reduce((x, a) => x + (a.min || 0), 0), slack = Math.max(0, (gWorkDay(e) ? gGoalShow(W, e) * gDiv(e) : goal) - held); if (slack > 0 && e.acts && e.acts.length) h += `<div class="info" style="margin:4px 0">${gShow(slack, e) ? fmtD(gShow(slack, e)) : '0'} of the category goal belongs to no activity: shared, tap any activity. Give an activity a time only if it needs its own slice.</div>`; }
   if (tp.other) h += `<div class="small muted" style="margin:4px 0">Other (no activity picked): ${N(tp.other)} tapped.</div>`;
   // C7: no ＋ activity and no take-out here (an activity at 0 = its time goes to Unplanned)
   h += `<div class="acts"><button type="button" class="textlink" style="font-size:13px;padding:0" data-gcats="${e.cat}">Add or change activities in Categories ›</button></div>`;
@@ -1517,7 +1687,7 @@ function gFixedCal(key) {
   toast(`${SUBNAME[a.sub] || TITLE[e.cat]}: ${recs.length} dates at ${fmtT(recs[0].start)} in your calendar${syncOn() ? ' and in Google ("Time Budget plans")' : ''}.`);
   if (syncOn()) { if (gids.length && TBCal.removeDates) TBCal.removeDates(gids).catch(() => {}); calSendDates(recs); }
 }
-// change one activity's goal type fields (saved right away; Undo / Accept = the Goals bar)
+// change one activity's goal type fields (saved right away; Undo = the Goals bar)
 function gSetGt(key, fields) {
   const [eid, sub] = key.split('|'), es = cp(EN), e = es.find(x => x.id === eid), a = e && (e.acts || []).find(x => x.sub === sub); if (!a) return;
   const g = Object.assign(gtOf(a), fields);
@@ -1640,36 +1810,91 @@ function gSplit(W, wr, accepted) {
   const ok = p.left >= 0 && p.unplanned === 0 && p.buffer <= SET.plannedmax;
   h += `<div class="rw${ok ? ' ok' : ''}">${ok ? '★ Counts as a planned week' : `☆ Planned week: nothing over, nothing unplanned, buffer up to ${fmtD(SET.plannedmax)}`}</div>`;
   if (accepted && !tries.length) return h + `<div class="acts"><button type="button" class="btn small" data-gchange="1">Change</button><span class="small muted">accepted ✓</span></div>`;
-  // 04t (02r A8): Suggest applies at once; Undo and Accept changes are the bar at the bottom
-  if (!gSug) h += `<div class="acts"><button type="button" class="btn primary" data-gsug="1">Suggest</button><span class="small muted">${p.left < 0 ? 'takes time back, lowest priority first' : `Needs behind first, then by priority; keeps ~${fmtD(SET.buffer)} buffer`}</span></div>`;
-  else h += `<div class="acts">${p.left < 0 || p.unplanned ? '<button type="button" class="btn small" data-gsug="1">Suggest again</button>' : ''}<span class="small muted">${tryM ? 'Answer "Can I say yes?" first (Sure! or Decide later)' : p.left < 0 ? 'still over: Suggest again or lower goals' : 'Changed goals show +/− below. Happy? Press Accept changes at the bottom.'}</span></div>`;
+  // 04t (02r A8): Suggest applies at once; Undo is the bar at the bottom
+  if (gSug !== gMon()) h += `<div class="acts"><button type="button" class="btn primary" data-gsug="1">Suggest</button><span class="small muted">${p.left < 0 ? 'takes time back, lowest priority first' : `Needs behind first, then by priority; keeps ~${fmtD(SET.buffer)} buffer`}</span></div>`;
+  else h += `<div class="acts">${p.left < 0 || p.unplanned ? '<button type="button" class="btn small" data-gsug="1">Suggest again</button>' : ''}<span class="small muted">${tryM ? 'Answer "Can I say yes?" first (Sure! or Decide later)' : p.left < 0 ? 'still over: Suggest again or lower goals' : 'Saved at once. Changed goals show +/− below. Undo is at the bottom.'}</span></div>`;
   return h;
 }
 
 // ---------- Goals: actions ----------
+// v0.11.011 F-097: what Suggest may do with this week's nights (null = sleep stays as it is: Fixed / Open ended)
+function gSleepPlan() {
+  const S = gSleep(); if (S.goal.type !== 'regular') return null;
+  return { nights: S.wk.nights.filter(n => n.state === 'planned' && !n.noTap).map(n => ({ date: n.date, goal: n.planGoal })),
+    ideal: Math.round(S.c.ideal * 60), min: S.c.min * 60, may: TBSleep.mayUse(TBData.setting('sleep_suggest', false)), now: Date.now() };
+}
+// Suggest's bedtimes are saved at once: in the day record, and in a Days draft of that date (accepting it keeps them)
+function gSaveBeds(beds) {
+  const list = [];
+  writing = true;
+  try {
+    Object.keys(beds).forEach(d => {
+      const sv = savedRec(d), u = { d };
+      if (!bedByHand(sv, d)) {   // (a draft that changed the day type has no hand bedtime, the saved day may still have one)
+        const post = PE.bedRecord(d, sv, TPLS, WD(), beds[d]);
+        u.saved = { pre: sv ? cp(sv) : null, post: cp(post) }; TBData.put('day', post);
+      }
+      if (nd[d]) { const post = PE.bedRecord(d, nd[d], TPLS, WD(), beds[d]); u.draft = { pre: cp(nd[d]), post: cp(post) }; nd[d] = post; }
+      list.push(u);
+    });
+  } finally { writing = false; }
+  savedDays = TBData.list('day');
+  if (list.length) gBedUndo = (gBedUndo || []).concat(list);
+}
+// Undo of those: only what Suggest changed. → the record to keep, null = it did not exist before and holds nothing else
+function gBedBack(rec, w) {
+  const eq = (a, b) => PL.DAY_FIELDS.every(f => same(a[f], b[f])), o = cp(rec);
+  if (eq(rec, w.post)) {
+    if (!w.pre) return null;
+    PL.DAY_FIELDS.forEach(f => { if (w.pre[f] === undefined) delete o[f]; else o[f] = cp(w.pre[f]); });
+  } else if (rec.bed === w.post.bed && rec.bedBy === 'sug') {   // changed elsewhere since: only the bedtime goes back
+    ['bed', 'bedBy'].forEach(f => { if (!w.pre || w.pre[f] === undefined) delete o[f]; else o[f] = w.pre[f]; });
+  }
+  return o;
+}
+function gRestoreBeds(list) {   // inside barUndo's write block
+  list.slice().reverse().forEach(u => {
+    if (u.saved) {
+      const r = TBData.get('day', u.d);
+      if (r) { const o = gBedBack(r, u.saved); if (o) TBData.put('day', o); else TBData.remove('day', u.d); }
+    }
+    savedDays = TBData.list('day');
+    const w = u.draft || u.saved;
+    if (nd[u.d] && w) { const o = gBedBack(nd[u.d], w); if (o) nd[u.d] = o; else delete nd[u.d]; }
+  });
+}
 function gSuggest() {
   const W = gWeek(), tapped = gTapped(W);
-  const r = PE.suggest(engIn(cur, { buffer: null }), { tapped, now: gNow(W), step: 15 });
+  const r = PE.suggest(engIn(cur, { buffer: null }), { tapped, now: gNow(W), step: 15, sleep: gSleepPlan() });
   const pre = cp(EN);
-  gSave(r.entries); gSug = true; gPutWeek({ buffer: r.buffer, accepted: null, sig: null });
+  gSave(r.entries); gSaveBeds(r.beds); gSug = gMon(); gPutWeek({ buffer: r.buffer, accepted: null, sig: null });
+  gNightWas = r.wasBeds;
   gDelta = {}; Object.keys(r.delta).forEach(id => { const was = (pre.find(e => e.id === id) || {}); const now = EN.find(e => e.id === id); const d = PE.goalOf(now || {}) - PE.goalOf(was); if (d) gDelta[id] = d; });
   const ch = Object.entries(gDelta);
   // 04s (C5): numbers off → names only, no minutes. Still over → say where the rest sits (Suggest cannot touch it)
-  let msg = ch.length ? 'Suggested: ' + ch.map(([id, v]) => `${TITLE[(EN.find(e => e.id === id) || {}).cat] || id} ${(v > 0 ? '+' : '−') + fmtD(Math.abs(v))}`).join(', ') + '.' : 'Nothing to change: Accept changes, or change the Buffer.';
+  const parts = ch.map(([id, v]) => `${TITLE[(EN.find(e => e.id === id) || {}).cat] || id} ${(v > 0 ? '+' : '−') + fmtD(Math.abs(v))}`);
+  const nights = Object.keys(r.beds), slept = nights.reduce((a, d) => a + r.wasBeds[d] - r.beds[d], 0);   // v0.11.011 F-097: + = more sleep
+  if (nights.length) parts.push(slept ? (r.sleepCut && slept < 0 ? 'Sleep −' : 'Nights ' + (slept > 0 ? '+' : '−')) + fmtD(Math.abs(slept)) : 'Nights moved');
+  let msg = parts.length ? 'Suggested: ' + parts.join(', ') + '.' : 'Nothing to change. You can change the Buffer.';
   if (r.mustCut) msg += ' A Must was lowered too (above its locked time).';
   if (r.over > 0) msg += ` Still over${' by ' + fmtD(r.over)}: the rest is locked parts, calendar dates and time you already tapped. Suggest cannot take those back: move or shorten them in Days, or let something go in Templates.`;
+  if (gMarkIfDone()) msg += ' Every hour has purpose! The check folds away until something comes up.';
   toast(msg);
 }
-// the Goals bar's "Accept changes" (02r A8 rule 4): Suggest used and nothing over → the week is accepted and "Something came up" folds
-function gAccept() {
+// v0.11.011 F-100 (was the Goals "Accept changes", 02r A8 rule 4): Suggest used, nothing over and no try running
+// → the week is accepted and "Something came up" folds. Runs right after Suggest, and after a later change while still waiting.
+function gMarkIfDone() {
+  if (!gSug || gSug !== gMon()) return false;
   const W = gWeek(), tryM = gCame().filter(c => gTry[c.id]).reduce((a, c) => a + (c.dur || 0), 0);
-  if (gSug && W.left >= 0 && !tryM) {
-    gPutWeek({ buffer: W.buffer, accepted: Date.now(), sig: PL.weekSig(W), changed: null });
-    gDelta = {}; gSug = false; cameOpen = null; gDone = [];
-    toast('Accepted. Every hour has purpose! The check folds away until something comes up.'); return;
-  }
-  gDelta = {}; gSug = false;
-  toast(W.left < 0 ? 'Accepted. The week is still over: Suggest again or lower goals.' : 'Accepted.');
+  if (W.left < 0 || tryM) return false;
+  gPutWeek({ buffer: W.buffer, accepted: Date.now(), sig: PL.weekSig(W), changed: null });
+  gSug = false; cameOpen = null; gDone = [];
+  return true;
+}
+// v0.11.011 F-100: leaving the week or the Goals tab drops the Suggest marks; that is not a change on the bar
+function gForget(week) {
+  gDelta = {}; gNightWas = {}; if (week) gSug = false;
+  if (BASE) { BASE['x/gdelta'] = JSON.stringify(gDelta); BASE['x/gbed'] = JSON.stringify(gNightWas); if (week) BASE['x/gsug'] = JSON.stringify(gSug); }
 }
 function gReopen() { const wr = gWeekRec(); if (wr && wr.accepted) gPutWeek({ accepted: null, sig: null, changed: Date.now() }); }   // rule 6: a change after Accept reopens it with a note
 function gKeepFresh(id) {
@@ -1747,7 +1972,7 @@ function gActSet(key, v, dir) {
   const W = gWeek(), g0 = PE.goalShown(W, e), r = PE.setActivity(EN, eid, sub, want, Object.assign(gOpts(W, eid, gTapped(W)), dayV ? { step: 5 } : {})), ne = r.entries.find(x => x.id === eid), na = (ne.acts || []).find(x => x.sub === sub);
   if (na.min !== want && want < a.min) toast("Can't go lower: tapped time holds it.");
   gSave(r.entries); gReopen();
-  { const g1 = PE.goalShown(gWeek(), EN.find(x => x.id === eid) || ne); if (g1 > g0) toast(`${TITLE[e.cat] || 'Category'} goal is now ${fmtD(gShow(g1, e))} a ${gUnit(e)}: the activities need more than the goal had free.`); }
+  { const g1 = PE.goalShown(gWeek(), EN.find(x => x.id === eid) || ne); if (g1 > g0) toast(`${TITLE[e.cat] || 'Category'} goal is now ${fmtD(gGoalShow(gWeek(), EN.find(x => x.id === eid) || ne))} a ${gUnit(e)}: the activities need more than the goal had free.`); }
   return na.min === want;
 }
 // v0.11: Rename from Goals = the Categories rename (TBCatsLogic.rename: name changes in the activity, the goal entries, chains, templates, taps)
@@ -1770,6 +1995,11 @@ function gRename(key, name) {
 function goalsClick(ev) {
   if (tab !== 'goals') return false;
   const q = s => ev.target.closest(s); let e;
+  if ((e = q('[data-gstog]'))) { gSleepOpen = !gSleepOpen; gSleepEdit = null; render(); return true; }   // v0.11.011 F-097: Sleep card
+  if ((e = q('[data-gsstep]'))) { const S = gSleep(), n = +e.dataset.gsstep; gSleepSet(gDay() ? Math.round(S.goal.day) + n * 5 : Math.max(0, S.wk.goalPlanned + n * 30)); render(); return true; }
+  if ((e = q('[data-gstype]'))) { gSleepType(e.dataset.gstype); render(); return true; }
+  if ((e = q('[data-gsavg]'))) { gSleepNight(e.dataset.gsavg, null); render(); return true; }
+  if ((e = q('[data-gsnight]'))) { gSleepEdit = gSleepEdit === e.dataset.gsnight ? null : e.dataset.gsnight; render(); return true; }
   if ((e = q('[data-gcats]'))) { leaveTo('categories', e.dataset.gcats && e.dataset.gcats !== '1' ? 'cat=' + e.dataset.gcats : ''); return true; }
   if ((e = q('[data-gmoveto]'))) { const d = e.closest('details'); if (d) d.open = false; gMoveTo(e.dataset.gmoveto, e.dataset.v); render(); return true; }
   if ((e = q('[data-garch]'))) { gArch = !gArch; render(); return true; }
@@ -1782,7 +2012,7 @@ function goalsClick(ev) {
   if ((e = q('[data-gdn]'))) { gMoveEntry(e.dataset.gdn, 1); render(); return true; }
   if ((e = q('[data-gsup]'))) { const [id, i] = e.dataset.gsup.split('|'); gSave(PL.moveAct(EN, id, +i, +i - 1)); render(); return true; }
   if ((e = q('[data-gsdn]'))) { const [id, i] = e.dataset.gsdn.split('|'); gSave(PL.moveAct(EN, id, +i, +i + 1)); render(); return true; }
-  if ((e = q('[data-gshift]'))) { Object.keys(gYes).forEach(gYesBack); cur = PL.addDays(cur, +e.dataset.gshift); selDay = cur; gDelta = {}; gSug = false; gTry = {}; gDone = []; cameOpen = null; render(); return true; }
+  if ((e = q('[data-gshift]'))) { Object.keys(gYes).forEach(gYesBack); cur = PL.addDays(cur, +e.dataset.gshift); selDay = cur; gSleepEdit = null; gForget(true); gTry = {}; gDone = []; cameOpen = null; render(); return true; }
   if ((e = q('[data-gcame]'))) { const wr = gWeekRec(), acc = !!(wr && wr.accepted && wr.sig === PL.weekSig(gWeek())) && !gItemsOpen(); cameOpen = !(cameOpen != null ? cameOpen : !acc); render(); return true; }
   if ((e = q('[data-gchange]'))) { gReopen(); cameOpen = true; render(); return true; }
   if ((e = q('[data-gsug]'))) { gSuggest(); render(); return true; }
@@ -1813,7 +2043,12 @@ function goalsClick(ev) {
   if ((e = q('[data-ggoal]'))) {
     const W = gWeek(), id = e.dataset.ggoal, ee = EN.find(x => x.id === id);
     const dv = gDiv(ee);   // F-095: Work steps per workday (x workdays), others per day (x 7)
-    const r = gDay() && dv ? PE.setGoal(EN, id, Math.max(0, PL.dayOf(Math.max(PE.goalOf(ee), PE.floorOf(W, id)), dv) + (+e.dataset.n < 0 ? -5 : 5)) * dv, Object.assign(gOpts(W, id, gTapped(W)), { step: 5 })) : PE.stepGoal(EN, id, +e.dataset.n, gOpts(W, id, gTapped(W)));
+    let r;
+    if (gDay() && dv) {   // v0.11.010 F-095: Work per day has its own floor (Work hours per workday), the same in every week
+      const wd = gWorkDay(ee), fl = wd ? PE.workMinWeek(SET) : PE.floorOf(W, id), down = +e.dataset.n < 0;
+      const next = Math.max(0, (wd ? PL.workDayGoal(PE.goalOf(ee), SET) : PL.dayOf(Math.max(PE.goalOf(ee), PE.floorOf(W, id)), dv)) + (down ? -5 : 5)) * dv;
+      r = down && fl > 0 && next < fl ? { entries: EN, change: 0 } : PE.setGoal(EN, id, next, Object.assign(gOpts(W, id, gTapped(W)), { step: 5, floor: fl }));
+    } else r = PE.stepGoal(EN, id, +e.dataset.n, gOpts(W, id, gTapped(W)));
     if (!r.change && +e.dataset.n < 0) toast("Can't go lower: locked parts, calendar dates or tapped time hold it."); else { gSave(r.entries); gReopen(); }
     render(); return true;
   }
@@ -1848,7 +2083,9 @@ let gRenders = 0, gLast = null;
 const gShownOf = (k, id) => {   // the value the box shows now (per day in the day view), read from the MODEL, not from the DOM
   if (k === 'a') { const [eid, sub] = id.split('|'), e = EN.find(x => x.id === eid), a = e && (e.acts || []).find(x => x.sub === sub); return a ? gShow(a.min, e) : gIsUnplanned(e, sub) ? 0 : null; }
   if (k === 'b') return gBufShown();
-  const e = EN.find(x => x.id === id); return e ? gShow(PE.goalShown(gWeek(), e), e) : null;
+  if (k === 's') { const S = gSleep(); return S.goal.type === 'open' ? null : gSleepShown(S); }   // v0.11.011 F-097
+  if (k === 'n') { const n = gSleep().wk.nights.find(x => x.date === id); return n && n.goal != null ? Math.round(n.goal) : null; }
+  const e = EN.find(x => x.id === id); return e ? gGoalShow(gWeek(), e) : null;
 };
 // F-080 (v0.11.005): the Buffer box. Shown = the Buffer of the bar (after the "Can I say yes?" preview); saved like the old handle: week.buffer, free time is the cap.
 const gTryMin = () => gCame().filter(c => gTry[c.id]).reduce((a, c) => a + (c.dur || 0), 0);
@@ -1867,6 +2104,13 @@ function gApplyLen(t) {   // save what was typed in ONE Goals box -> true when t
     if (v === cur) return ((+t.h || 0) * 60 + (+t.m || 0)) !== cur;
     gBufSet(v, 0); return true;
   }
+  if (t.kind === 's' || t.kind === 'n') {   // v0.11.011 F-097: the Sleep goal (per day / week) or one night's exact goal
+    if ((+t.h || 0) * 60 + (+t.m || 0) === cur) return false;   // untouched: a value like 7 h 51 is not snapped by looking at it
+    const max = TBSleep.GOAL_MAX * (t.kind === 's' && !gDay() ? 7 : 1), v = PL.lenFromBoxes(t.h, t.m, max);
+    if (v == null) { toast('Could not read that. Type hours and minutes, e.g. 1 h 30 min.'); return true; }
+    if (v !== cur) { if (t.kind === 's') gSleepSet(v); else gSleepNight(t.id, v); return true; }
+    return ((+t.h || 0) * 60 + (+t.m || 0)) !== cur;
+  }
   const te = EN.find(x => x.id === (t.kind === 'a' ? t.id.split('|')[0] : t.id));
   if (gNoDay(te)) { toast('Set Work per week: with "No fixed hours" Work has no per-day value.'); return true; }   // F-095
   const r = PL.typedLen(t.kind, t.h, t.m, gDay(), cur, gDiv(te));
@@ -1875,9 +2119,11 @@ function gApplyLen(t) {   // save what was typed in ONE Goals box -> true when t
   if (r.st === 'save') {
     if (t.kind === 'a') gActSet(t.id, r.v, 0);
     else {
-      const W = gWeek(), r2 = PE.setGoal(EN, t.id, r.v, Object.assign(gOpts(W, t.id, gTapped(W)), { step: 5 })), got = PE.goalOf(r2.entries.find(e => e.id === t.id));   // typed values stay exact (5 min)
-      if (got > r.v) toast(PL.floorMsg(TITLE[(te || {}).cat] || 'This category', (te || {}).cat, got, SET, fmtD));   // v0.11-46: below the locked minimum -> snaps back, says why
-      gSave(r2.entries); gReopen();
+      const W = gWeek(), wd = gWorkDay(te), low = wd ? PE.workMinWeek(SET) : PE.floorOf(W, t.id);   // v0.11.010 F-095: Work per day = its own floor
+      const r2 = PE.setGoal(EN, t.id, r.v, Object.assign(gOpts(W, t.id, gTapped(W)), { step: 5, floor: low }));   // typed values stay exact (5 min)
+      const got = Math.max(PE.goalOf(r2.entries.find(e => e.id === t.id)), low);   // v0.11.010 F-085: what is shown, not what is saved
+      if (got > r.v) toast(PL.floorMsg(TITLE[(te || {}).cat] || 'This category', (te || {}).cat, got, SET, fmtD, wd ? 0 : W.workDays));   // v0.11-46: below the locked minimum -> snaps back, says why
+      if (r2.change) { gSave(r2.entries); gReopen(); }
     }
     return true;
   }
@@ -1907,7 +2153,7 @@ document.addEventListener('keyup', ev => {   // some Android keyboards send OK w
   ev.target.blur();
   if (gTrk.pending() && !gFoBusy) { gFoBusy = true; let did = false; try { did = gTrk.flush(null); } finally { gFoBusy = false; } if (did) render(); }
 });
-const gLenKey = w => w.dataset.gactf != null ? 'a' + w.dataset.gactf : w.dataset.ggoalf != null ? 'g' + w.dataset.ggoalf : w.dataset.gbuff != null ? 'bbuf' : w.dataset.gcdur != null ? 'c' + w.dataset.gcdur : null;
+const gLenKey = w => w.dataset.gactf != null ? 'a' + w.dataset.gactf : w.dataset.ggoalf != null ? 'g' + w.dataset.ggoalf : w.dataset.gbuff != null ? 'bbuf' : w.dataset.gcdur != null ? 'c' + w.dataset.gcdur : w.dataset.gslg != null ? 's' + w.dataset.gslg : w.dataset.gsln != null ? 'n' + w.dataset.gsln : null;
 document.addEventListener('focusout', ev => {
   if (gFoBusy || tab !== 'goals') return;
   const w = ev.target.closest && ev.target.closest('.lenf'); if (!w) return;
@@ -1930,6 +2176,13 @@ function gLenFocusOut(ev) {   // Goals: typed goal per week (two boxes, applied 
     writing = true; try { const o = Object.assign(cp(c), { dur: PL.r5(v) }); delete o.u; TBData.put('came', o); } finally { writing = false; }
     if (open) { gYes[c.id] = { st: 'ask' }; toast('Length changed: ask "Can I say yes?" again.'); }
     render(); return;
+  }
+  if (w.dataset.gslg != null || w.dataset.gsln != null) {   // v0.11.011 F-097: the Sleep boxes commit like the other goal boxes
+    const key = gLenKey(w), kind = key[0], id = key.slice(1), p = gTrk.pending();
+    if (p && p.kind === kind && p.id === id) gTrk.clear();
+    gLast = { kind, id, h: w.querySelector('.lh').value, m: w.querySelector('.lm').value };
+    if (gApplyLen(gLast)) render();
+    return;
   }
   if (w.dataset.gactf != null || w.dataset.ggoalf != null || w.dataset.gbuff != null) {   // v0.11 / v0.11.005: the activity's typed time (rounds to 15) or the category goal (rounds to 5); same save as - / +
     const act = w.dataset.gactf != null, buf = w.dataset.gbuff != null, kind = act ? 'a' : buf ? 'b' : 'g', id = act ? w.dataset.gactf : buf ? 'buf' : w.dataset.ggoalf, p = gTrk.pending();
@@ -1959,10 +2212,10 @@ function cSetType(d, id, auto) {   // v0.11.008 F-095: auto = "Default days" (th
 function markHtml(t) { const m = PL.dayMark(t); return m.kind === 'emoji' ? `<span class="em">${esc(m.text)}</span>` : m.kind === 'short' ? `<span class="th">${esc(m.text)}</span>` : ''; }
 function cCell(d) {   // one date of the month grid → { cls, style, inner }
   const id = shownType(d), t = id && TPLS[id], evs = calDates.filter(c => c.date === d && !c.deleted);
-  const cls = `${isWE(d) ? 'we ' : ''}${d < TODAY ? 'past ' : ''}${d === TODAY ? 'today ' : ''}${cPanel && cPanel.d === d ? 'selday ' : ''}${t ? '' : 'empty'}`;
   const dt = t ? null : TPLS[PL.typeIdFor(d, null, TPLS, WD())];   // 04r: an empty date still runs on its default type → dashed border in that colour
+  const cls = `${(t ? id : PL.typeIdFor(d, null, TPLS, WD())) === 'weekend' ? 'we ' : ''}${d < TODAY ? 'past ' : ''}${d === TODAY ? 'today ' : ''}${cPanel && cPanel.d === d ? 'selday ' : ''}${t ? '' : 'empty'}`;   // v0.11.010 F-095: pink number = the date runs on Weekend, on any weekday
   const style = t ? `background:color-mix(in srgb, ${t.color} 28%, var(--bg));border-color:${t.color}` : dt ? `border:1px dashed color-mix(in srgb, ${dt.color} 70%, var(--bg))` : '';
-  const inner = `<span class="dn">${dnum(d)}</span>${t ? markHtml(t) + `<span class="bar" style="background:${t.color}"></span>` : ''}${evs.length ? '<span class="evd">cal</span>' : ''}${evs.some(c => !c.approved) ? '<span class="newd">new</span>' : ''}`;
+  const inner = `<span class="dn">${dnum(d)}</span>${t ? markHtml(t) + `<span class="bar" style="background:${t.color}"></span>` : dt && markHtml(dt) ? `<span class="dflt">${markHtml(dt)}</span>` : ''}${evs.length ? '<span class="evd">cal</span>' : ''}${evs.some(c => !c.approved) ? '<span class="newd">new</span>' : ''}`;
   return { cls, style, inner };
 }
 function renderCal() {
@@ -1980,13 +2233,13 @@ function renderCal() {
   MD.forEach(d => { const c = cCell(d); h += `<button type="button" class="${c.cls}" data-cdate="${d}" style="${c.style}" aria-label="${dname(d)}${shownType(d) ? ', ' + esc(TPLS[shownType(d)].name) : ', no day type given (uses ' + esc((TPLS[PL.typeIdFor(d, null, TPLS, WD())] || {}).name || 'the default') + ')'}">${c.inner}</button>`; });
   h += '</div>' + calLegend(MD);
   if (cPanel && !cPaint) h += cPanelHtml();
-  else if (!cPaint) h += `<div class="small muted" style="margin-bottom:8px">${MD.some(d => shownType(d)) ? 'Tap a date to change its day type or add a fixed date.' : 'Empty month: start with "Default days" (weekdays Workday, weekends Weekend), then paint what is different. Empty dates (dashed) use the default type anyway.'} <b style="color:var(--under)">cal</b> = calendar dates · <b style="color:#7A5300">new</b> = not approved yet.</div>`;
+  else if (!cPaint) h += `<div class="small muted" style="margin-bottom:8px">${MD.some(d => shownType(d)) ? 'Tap a date to change its day type or add a fixed date.' : 'Empty month: start with "Default days" (your workdays Workday, the other days Weekend), then paint what is different. Empty dates (dashed) use the default type anyway.'} <b style="color:var(--under)">cal</b> = calendar dates · <b style="color:#7A5300">new</b> = not approved yet.</div>`;
   h += cWeekGoals(cPanel ? cPanel.d : MD.includes(TODAY) ? TODAY : MD[0]);
   return h + '</div>';
 }
 function legMark(m) { return m.kind === 'emoji' ? esc(m.text) + ' ' : m.kind === 'short' ? '"' + esc(m.text) + '" ' : ''; }   // F-061: a short name shows in quotes
 function calLegend(MD) {   // F-022: colour + emoji / short name + the FULL name, only the day types used in this month
-  const used = tplIds().filter(id => MD.some(d => shownType(d) === id)); if (!used.length) return '';
+  const used = tplIds().filter(id => MD.some(d => (shownType(d) || PL.typeIdFor(d, null, TPLS, WD())) === id));   // v0.11.010 F-095: default types too if (!used.length) return '';
   return '<div class="legend2">' + used.map(id => { const t = TPLS[id], m = PL.dayMark(t); return `<span class="lg"><span class="sw" style="background:${t.color}"></span>${legMark(m)}<span class="t">${esc(t.name)}</span></span>`; }).join('') + '</div>';
 }
 function cPanelHtml() {
@@ -2165,6 +2418,7 @@ function renderTpl() {
     h += `<div class="tlab">Short name on calendar days <span class="cnt">${PL.cleanShort(t.short).length} / ${PL.SHORT_MAX}</span></div><input type="text" class="gin" id="tplShort" maxlength="${PL.SHORT_MAX}" value="${esc(PL.cleanShort(t.short))}" aria-label="Day type short name" placeholder="optional, max ${PL.SHORT_MAX} characters" style="width:100%"><div class="small muted">If both are filled, the emoji is shown. If neither, only the colour.</div>`;
     h += `<div class="tlab">Colour</div><div class="palette">${PALETTE.map(c => `<button type="button" aria-label="colour ${c}" class="${c === t.color ? 'on' : ''}" data-tcolor="${c}" style="background:${c}"></button>`).join('')}</div>`;
     h += `<div class="tlab">Wake up · bedtime</div><div class="afrow">☀ <input class="tin" type="text" inputmode="numeric" maxlength="5" data-t24 data-tclock="wake" value="${fmtT(t.wake)}" aria-label="Wake up"> ☾ <input class="tin" type="text" inputmode="numeric" maxlength="5" data-t24 data-tclock="bed" value="${fmtT(t.bed)}" aria-label="Bedtime"><span class="small muted">awake ${fmtD(t.bed - t.wake)}</span></div>`;
+    if (TBData.setting('sleep_type', null) === 'fixed') h += '<div class="small muted">Sleep is Fixed: the bedtime follows the wake-up.</div>';   // v0.11.011 F-097
     h += tFillRow(t);
     h += `<div class="tlab">🔒 Locked parts</div><div class="small muted" style="margin-bottom:4px">At least this long, placed inside its range (empty = any time). Days can move one for a day; a calendar date pushes it. To delete one, unlock it first.</div>`;
     const lk = bl.filter(o => isLk(o.x));
@@ -2373,11 +2627,12 @@ document.addEventListener('focusout', ev => {
   }
 });
 
-// ---------- 04t (02r A8): one Undo / Undo all / Accept changes bar per page (abar.js) ----------
+// ---------- 04t (02r A8): one Undo / Undo all / Accept changes bar per page (abar.js; Goals: without Accept) ----------
 // Every change shows at once. A change = what it changed in a flat picture of the page's data (day-record fields, day types,
 // goals / weeks / came / activities / calendar dates / chains, the dashed Suggest marks); Undo puts back only those parts, so a
-// change on another page is never touched. Days / Calendar / Templates stay a draft until Accept changes; Goals save at once
-// and Accept changes accepts the week (02r rule 4). Add to calendar / delete a date reach Google at once; Undo takes it back.
+// change on another page is never touched. Days / Calendar / Templates stay a draft until Accept changes. v0.11.011 F-100: Goals
+// save at once, so their bar has no Accept; Suggest itself accepts the week when nothing is over (gMarkIfDone).
+// Add to calendar / delete a date reach Google at once; Undo takes it back.
 const REC_T = ['entry', 'goal', 'week', 'came', 'subcategory', 'calendar_date', 'chain'];
 const BAR_LBL = [   // data attribute → what the bar says
   ['dup', 'Block moved up'], ['ddn', 'Block moved down'], ['dsug', 'Suggest for this day'], ['skipok', 'Part left out'], ['unskip', 'Part put back'],
@@ -2405,34 +2660,49 @@ function barPic() {
   });
   const recs = {};
   REC_T.forEach(t => TBData.list(t).forEach(r => { const o = cp(r); delete o.u; recs[t + '|' + r.id] = o; }));
-  return TBBar.flat({ nd: days, tpl: TPLS, rec: recs, x: { sug: sugNew, gsug: gSug, gdelta: gDelta } });
+  const sleep = {};   // v0.11.011 F-097: only the Sleep goal settings (exact nights are in the week records)
+  Object.keys(SLEEP_SET).forEach(k => { const r = TBData.get('setting', SLEEP_SET[k]); if (r) sleep[k] = r.value; });
+  return TBBar.flat({ nd: days, tpl: TPLS, rec: recs, sleep, x: { sug: sugNew, gsug: gSug, gdelta: gDelta, gbed: gNightWas } });
+}
+const SLEEP_SET = { goal: 'sleep_goal', type: 'sleep_type', from: 'sleep_fixed_from' };
+function sleepLabel(d) {   // what the bar says for a Sleep change ('' = not one)
+  if ('sleep/goal' in d) return 'Sleep goal';
+  if ('sleep/type' in d) return 'Sleep goal type';
+  const night = Object.keys(d).some(p => p.startsWith('rec/week|') && !same((d[p] || {}).sleep || null, (TBData.get('week', p.slice(9)) || {}).sleep || null));
+  return night ? 'Sleep goal of one night' : '';
 }
 let BASE = null;
 function barRebase() { BASE = barPic(); }
 // after a user action: whatever changed since the last check is one change on the current page's bar
 function barCheck(target, label) {
   if (!BASE || cPaintOn || Object.values(gYes).some(y => y.st === 'sure2')) return;   // 04u: "Not yet…" + "Sure!" = ONE change
+  if (tab === 'goals') gMarkIfDone();   // v0.11.011 F-100: belongs to the change that ended "over", also when the page is drawn later
   const post = barPic(), d = TBBar.diff(BASE, post); BASE = post;
+  const beds = gBedUndo; gBedUndo = null;
   if (!d) return;
-  let txt = label;
+  let txt = label || sleepLabel(d);   // v0.11.011 F-097
   for (let el = target; !txt && el && el.dataset; el = el.parentElement) { const hit = BAR_LBL.find(([k]) => el.dataset[k] != null); if (hit) txt = hit[1]; else if (el.id === 'tplName') txt = 'Day type name'; }
-  BARS[tab].add(txt || PAGE_W[tab] + ' changed', () => barUndo(d));
+  BARS[tab].add(txt || PAGE_W[tab] + ' changed', () => barUndo(d, beds));
   paintBar();
 }
 // put back the parts one change changed (nd fields, day types, records, marks)
-function barUndo(d) {
-  const recPut = [], recDel = [], gids = [], resend = [];
+function barUndo(d, beds) {
+  const bedDays = new Set((beds || []).map(u => u.d));   // v0.11.011 F-097: those day records go back in gRestoreBeds
+  const recPut = [], recDel = [], gids = [], resend = [], sets = [];
   Object.keys(d).forEach(path => {
     const i = path.indexOf('/'), area = path.slice(0, i), key = path.slice(i + 1), v = d[path];
-    if (area === 'nd') { const [dt, f] = key.split('|'); const r = editRec(dt); if (v === undefined) delete r[f]; else r[f] = cp(v); }
+    if (area === 'nd') { const [dt, f] = key.split('|'); if (bedDays.has(dt)) return; const r = editRec(dt); if (v === undefined) delete r[f]; else r[f] = cp(v); }
+    else if (area === 'sleep') sets.push([SLEEP_SET[key], v]);
     else if (area === 'tpl') { if (v === undefined) delete TPLS[key]; else TPLS[key] = cp(v); }
     else if (area === 'rec') { const [t, id] = key.split('|'); if (v === undefined) recDel.push([t, id]); else recPut.push([t, v]); }
-    else if (area === 'x') { if (key === 'sug') sugNew = cp(v || {}); else if (key === 'gsug') gSug = !!v; else if (key === 'gdelta') gDelta = cp(v || {}); }
+    else if (area === 'x') { if (key === 'sug') sugNew = cp(v || {}); else if (key === 'gsug') gSug = v || false; else if (key === 'gdelta') gDelta = cp(v || {}); else if (key === 'gbed') gNightWas = cp(v || {}); }
   });
   writing = true;
   try {
+    sets.forEach(([k, v]) => { if (v === undefined) TBData.remove('setting', k); else TBData.setSetting(k, v); });
     recDel.forEach(([t, id]) => { const r = TBData.get(t, id); if (t === 'calendar_date' && r && r.gid) gids.push(r.gid); TBData.remove(t, id); });
     recPut.forEach(([t, v]) => { const o = cp(v); delete o.deleted; if (t === 'calendar_date' && !TBData.get(t, o.id) && o.gid) { delete o.gid; resend.push(o); } TBData.put(t, o); });
+    if (beds) gRestoreBeds(beds);
   } finally { writing = false; }
   // Add to calendar / delete a date reached Google at once: Undo takes it back there too (02r A8 rule 7)
   if (gids.length && window.TBCal && TBCal.removeDates) TBCal.removeDates(gids).catch(e => toast('Undone here; Google Calendar: ' + TBCalLogic.errorText(e)));
@@ -2440,10 +2710,11 @@ function barUndo(d) {
   Object.keys(nd).forEach(dt => { if (same(normDay(nd[dt]), normDay(savedRec(dt) || { id: dt })) && !nd[dt]._cal) delete nd[dt]; });
   if (!TPLS[selTpl]) selTpl = tplIds()[0];
   loadStatic(); loadEngineData(); GOALS = TBData.list('goal');
+  if (Object.keys(d).some(p => p.startsWith('rec/week|'))) cameOpen = null;   // v0.11.011 F-100: "Something came up" opens again as before
+  nightNo = null;
   openK = askK = insK = null; addF = null; nb = null; lsp = null; gDone = [];   // 04u: the visit's "done" notes would show a change that was just undone
 }
 function barAccept() {
-  if (tab === 'goals') { gAccept(); return; }
   const n = planDone([tab === 'day' ? 'days' : tab === 'month' ? 'cal' : 'tpl']);
   if (tab === 'day') sugNew = {};
   miniStamp('Accepted', n ? `${n} change${n > 1 ? 's' : ''} saved` : 'saved');
@@ -2457,7 +2728,10 @@ function daysPending(scope) {
   });
 }
 const PEND = { day: () => daysPending('days'), month: () => daysPending('cal'), templates: () => changedTpls().length > 0, goals: null };
-Object.keys(PAGE_W).forEach(t => { BARS[t] = TBBar.create({ accept: barAccept, render: () => { barRebase(); render(); }, dirty: PEND[t] }); });
+Object.keys(PAGE_W).forEach(t => {
+  const redraw = () => { barRebase(); render(); };
+  BARS[t] = TBBar.create(t === 'goals' ? { saved: true, render: redraw } : { accept: barAccept, render: redraw, dirty: PEND[t] });   // v0.11.011 F-100
+});
 function paintBar() {
   const w = $('abar'); if (w) w.innerHTML = BARS[tab].html();
 }
@@ -2472,6 +2746,7 @@ document.addEventListener('click', ev => { if (ev.target.closest && ev.target.cl
 // ---------- render + sheets ----------
 function render() {
   gRenders++;
+  if (tab !== 'goals') gForget(false);   // v0.11.011 F-100: the +/− chips of Suggest end with a tab change
   $('view').innerHTML = renderPlan();
   saveDraft();
 }

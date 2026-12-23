@@ -175,7 +175,7 @@ function undoDiff(d) {
   } finally { saving = false; }
   load();
 }
-const BAR = TBBar.create({ render: () => { render(); } });
+const BAR = TBBar.create({ saved: true, render: () => { render(); } });   // v0.11.011 F-100: saved at once: no Accept
 TBBar.css();
 // write one result of TBCatsLogic (+ the derived old goal records) as ONE change on the bar
 function apply(r, label) {

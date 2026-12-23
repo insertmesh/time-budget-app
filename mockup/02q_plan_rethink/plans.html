@@ -566,7 +566,7 @@ function setAmt(e,v,fromSuggest,P){
 }
 function snapSubs(e){ return e.subs.map(x=>x.amt); }
 function whoGave(e,before){ return e.subs.map((x,i)=>({n:x.n,d:x.amt-before[i]})).filter(x=>x.d<0).map(x=>x.n+' '+hm(-x.d)).join(', '); }
-// Suggest (one mode, Samuel 2026-12-02):
+// Suggest (one mode, 2026-12-02):
 // more time than goals → 1) Needs behind their progress bar get what they are behind, 2) the rest by priority
 // (Needs always bigger shares than Wants; higher in the list = more; 30 min steps), 3) what is left equally, 15 min steps, top down.
 // too much → lowest priority gives first (Wants from the bottom, then Needs), never below fixed time.
