@@ -10,6 +10,7 @@
 <script src="../data/holidays.js"></script><script src="../data/plan_engine.js"></script><script src="plans.logic.js"></script>
 <script src="journey.logic.js"></script>
 <script src="abar.js"></script>
+<script src="../sounds.js"></script><script src="../data/reward_store.js"></script>   <!-- v0.13.003 F-130: Undo sound -->
 <!--
   v3 (2026-11-24, 2nd feedback): new question 'Getting around' (commute is general: work, pick-ups, therapy, visits), trips = name + weekdays + typeable travel minutes + OPTIONAL typeable start time (12:40), six questions, Step 3 explains what a template is and that taps are mixed in later.
   Journey mockup v2 (step 07_journey_design, 2026-11-24, after the v1 feedback).
@@ -402,6 +403,7 @@ function toast(msg) {   // 04t (02r A8): plain information, no Undo inside (Undo
 // v0.11.012 F-103: "Put it into my plan" is saved at once; Done and Undo are on the bar
 var BAR = TBBar.create({ page: 'journey', apply: function () { if (S.undo) undoNow(); S.view = 'preview'; }, render: function () { render(); }, paint: function () { var w = $('#abar'); if (w) w.innerHTML = BAR.html(); } });
 TBBar.css();
+if (window.TBRewardStore) TBRewardStore.undoSounds(TBData);   // v0.13.003 F-130
 function toggle(arr, v) { var i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); }
 document.addEventListener('click', function (e) {
   var el;
@@ -435,7 +437,7 @@ document.addEventListener('click', function (e) {
   if ((el = e.target.closest('[data-mode]'))) { S.mode = el.dataset.mode; render(); return; }
   if ((el = e.target.closest('[data-dec]'))) { S.decision = el.dataset.dec; render(); return; }
   if (e.target.closest('[data-apply]')) { var x = applyNow(); BAR.add(Object.assign({ what: 'Journey put into your plan' }, x ? { what: 'Journey: ' + x.what, before: x.before, after: x.after } : {}, { data: 1 })); S.view = 'applied'; render(); toast('Saved in your plan.'); return; }
-  if (e.target.closest('[data-undo]')) { undoNow(); BAR.clear(); S.view = 'home'; render(); toast('Journey undone: templates, goals, dates and activities are back as before.'); return; }
+  if (e.target.closest('[data-undo]')) { var had = !!S.undo; undoNow(); if (had && window.TBSounds) TBSounds.undo(); BAR.clear(); S.view = 'home'; render(); toast('Journey undone: templates, goals, dates and activities are back as before.'); return; }
   if (e.target.closest('[data-openplans]')) { TBDefaults.go('plans'); return; }
   if (e.target.closest('[data-notnow]')) { S.introSeen = true; S.view = 'home'; render(); TBDefaults.go('tap'); return; }
 });

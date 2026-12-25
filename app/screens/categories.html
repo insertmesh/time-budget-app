@@ -7,6 +7,7 @@
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
 <script src="abar.js"></script>
+<script src="../sounds.js"></script><script src="../data/reward_store.js"></script>   <!-- v0.13.003 F-130: Undo sound -->
 <script src="../data/holidays.js"></script><script src="plans.logic.js"></script>
 <script src="../data/plan_engine.js"></script>
 <script src="categories.logic.js"></script>
@@ -179,6 +180,7 @@ function undoDiff(d) {
 }
 const BAR = TBBar.create({ page: 'categories', apply: d => undoDiff(d), render: () => { render(); }, paint: () => paintBar() });   // v0.11.012 F-103
 TBBar.css();
+if (window.TBRewardStore) TBRewardStore.undoSounds(TBData);   // v0.13.003 F-130
 // write one result of TBCatsLogic (+ the derived old goal records) as ONE change on the bar
 function apply(r, label, before, after) {
   if (!r || !r.ok) return false;

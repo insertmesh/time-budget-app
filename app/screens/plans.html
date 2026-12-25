@@ -571,7 +571,7 @@ body { padding: 0; }
 .tl .ctot { margin: 0 0 4px 14px; padding: 2px 8px; font-size: 12px; border-left: 3px solid var(--accent); color: var(--muted); }
 .tl .tnewrow { margin-top: 4px; } .tl .tnewrow .gin { flex: 1 1 140px; font-size: 14px; }
 </style>
-<script src="../data/holidays.js"></script><script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="categories.logic.js"></script><script src="../data/plan_engine.js"></script><script src="../data/time24.js"></script><script src="../data/sleep.js"></script><script src="yes_check.logic.js"></script><script src="abar.js"></script><script src="checkin.logic.js"></script>
+<script src="../data/holidays.js"></script><script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="categories.logic.js"></script><script src="../data/plan_engine.js"></script><script src="../data/time24.js"></script><script src="../data/sleep.js"></script><script src="yes_check.logic.js"></script><script src="abar.js"></script><script src="checkin.logic.js"></script><script src="../sounds.js"></script><script src="../data/reward_store.js"></script>
 <script src="../sync/google.js"></script><script src="../calendar/calendar.logic.js"></script><script src="../calendar/calendar.js"></script>   <!-- 05b: calendar sync -->
 <style id="tb-nosel">/* F-089: no text on any screen is selectable (a tap on a word opened Android's search bar); boxes stay selectable */
 html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -3110,6 +3110,7 @@ function applyHash() {   // #today / #tomorrow = plan-ahead flow (day type + Pla
 }
 TBDefaults.ensure(TBData);
 PL.saveOldDraft(TBData, localStorage);   // v0.11.012 F-103: a draft left by the old version is saved once
+if (window.TBRewardStore) TBRewardStore.undoSounds(TBData);   // v0.13.003 F-130
 reloadAll();
 cur = TODAY; tab = 'day'; flow = null; selTpl = tplIds()[0] || 'work'; selDay = TODAY;
 document.documentElement.style.setProperty('--tint', 'transparent');

@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
 <link rel="stylesheet" href="rewards.css">
 <script src="../data/store.js"></script><script src="../data/defaults.js"></script>
+<script src="../data/reward_store.js"></script>   <!-- v0.13.003 F-132: points (test store while testing) -->
 <script src="../data/missed.js"></script><script src="slider.js"></script>   <!-- 04k: change unplanned and autopilot times -->
 <script src="../data/holidays.js"></script><script src="plans.logic.js"></script><script src="../data/plan_engine.js"></script>   <!-- 04r: "planned" from the Plans engine -->
 <script src="../data/sleep.js"></script><script src="checkin.logic.js"></script><script src="rewards.fx.js"></script>
@@ -153,7 +154,7 @@ function morningPending() {
   const unsorted = (!c.ev || c.ev.open) && c.rows.some(r => !r.hidden);   // or last evening was never checked out
   return open || (unsorted ? 1 : 0);
 }
-const events = () => TBData.list('reward_event');
+const events = () => TBRewardStore.list('reward_event');
 const walletNow = () => C.wallet(events());
 function saveDraft(c) { TBData.put('checkin', { id: c.id, date: c.date, kind: c.kind, open: true, answers: c.answers, reopen: c.reopen, ticks: c.ticks, opened: c.opened }); }
 
@@ -378,10 +379,10 @@ async function closeDay() {
   });
   TBData.put('checkin', { id: c.id, date: c.date, kind: c.kind, at, score: st.score, points: st.pts, from: c.from, to: Math.min(c.to, at),
     rows: C.recordRows(c.rows, c.answers, c.reopen), answers: c.answers, reopen: c.reopen });
-  const closedAll = TBData.list('checkin').filter(x => !x.open);
+  const closedAll = TBRewardStore.counted(TBData.list('checkin').filter(x => !x.open));   // week bonus
   const ev = C.closeEvents({ date: c.date, kind: c.kind, rowPts: st.pts, checkins: closedAll, events: events(), tomorrowPlanned: c.kind === 'evening' && shownSaved, at });
   busy = true;
-  ev.forEach(e => TBData.put('reward_event', e));
+  ev.forEach(e => TBRewardStore.put('reward_event', e));
   busy = false; picker = null;
   page.innerHTML = closedView(ctx(mode));
   const after = walletNow();
@@ -445,6 +446,7 @@ document.addEventListener('click', e => {
 });
 settle();
 TBData.onChange(() => render());
+TBRewardStore.onChange(() => render());
 addEventListener('hashchange', () => { mode = null; render(); });
 addEventListener('pageshow', e => { if (e.persisted) { settle(); render(); } });   // back button, page kept in memory
 render();

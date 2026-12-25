@@ -32,6 +32,8 @@
     return v;
   }
   const given = v => v != null && v !== '';
+  // v0.13.003 F-130: heard when an undo worked (the page sets up sounds.js; without it, silent)
+  const undoSound = () => { if (root.TBSounds) root.TBSounds.undo(); };
 
   function create(o) {
     o = o || {};
@@ -116,8 +118,8 @@
         const q = s => t && t.closest && t.closest(s);
         if (q('[data-barlist]')) { shown = !shown; paint(); return true; }
         if (q('[data-bardone]')) { const md = o.mode ? o.mode() : null; if (md) md.end(); if (bar.done() || md) redraw(); return true; }
-        if (q('[data-barundo]')) { if (bar.undo()) redraw(); return true; }
-        if (q('[data-barundoall]')) { if (bar.undoAll()) redraw(); return true; }
+        if (q('[data-barundo]')) { if (bar.undo()) { undoSound(); redraw(); } return true; }
+        if (q('[data-barundoall]')) { if (bar.undoAll()) { undoSound(); redraw(); } return true; }
         if (q('[data-barreset]')) { if (bar.tapReset()) redraw(); else paint(); return true; }
         return false;
       }

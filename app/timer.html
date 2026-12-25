@@ -37,6 +37,7 @@
   default happens is 10 minutes (the plan's next tile: "When I forget to tap"). The Sleep screen keeps one Undo until wake-up.
   v0.13.002: sounds (sounds.js, assets/sounds/, they follow the tile theme). A tile: press + release when the tap counts;
   Sleep Undo; a wait that runs out while you look; missed tap; the reply to it. Settings snd_tap / snd_alert.
+  v0.13.003: the running tile tapped again sounds like any tap; Undo has its own setting snd_undo (default off).
 -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
 <style>
@@ -102,8 +103,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes rpop { from { transform: translateY(4px); opacity: 0; } to { transform: none; opacity: 1; } }
 /* placeholder tiles (Sleep, Stuck) */
 .tile-text { position: absolute; inset: 14%; display: flex; align-items: center; justify-content: center; text-align: center; color: #FFF4E2; font: 700 22px/1.15 var(--font-ui); text-shadow: 0 1px 0 rgba(70, 30, 10, .5); }
-.ph { position: absolute; left: 16%; right: 16%; bottom: 17%; background: #B3261E; color: #fff; font: 700 9px/1.2 var(--font-ui); text-align: center; padding: 3px 2px; border-radius: 4px; letter-spacing: .03em; }
-.hero .ph { font-size: 11px; }
 /* "Colour on tap" B: coloured glow around the big tile */
 .glow-on .hero .stage .bgwrap { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--glow) 85%, transparent)) drop-shadow(0 0 20px color-mix(in srgb, var(--glow) 60%, transparent)) drop-shadow(5px 12px 13px rgba(40, 25, 10, .42)); transition: filter .8s ease; }
 
@@ -257,6 +256,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 
 <script src="data/store.js"></script>
 <script src="data/defaults.js"></script>   <!-- 04h: starting data (categories, templates) -->   <!-- TBData (04f): settings records; the timer still works without it (defaults) -->
+<script src="data/reward_store.js"></script>   <!-- v0.13.003 F-132: sound pack of this session; puts a test theme back after a restart -->
 <script src="data/holidays.js"></script>   <!-- v0.11.013 F-109 -->
 <script src="data/plan_engine.js"></script> <!-- 04q5: the new Plans engine (02q): today's blocks, timed chains, Needs rules -->
 <script src="screens/plans.logic.js"></script>
@@ -1528,7 +1528,6 @@ function renderNight() {
   n.innerHTML = `<div role="button" tabindex="0" class="nighty" data-nighty="close"><div class="moon">☾</div><div class="zz"><span>z</span><span>z</span><span>Z</span></div>
     <div class="nt">Nighty night!</div>
     <div class="ns">You can close the app now. Sleep keeps counting on its own. See you in the morning!</div>
-    <div class="ph" style="position:static;margin-top:10px;display:inline-block;padding:3px 8px">PLACEHOLDER animation · to-do for the tile designer</div>
     <div class="small" style="margin-top:12px;opacity:.7">tap anywhere to close</div>${undo}</div>`;
 }
 function setTint() {
@@ -1564,9 +1563,11 @@ document.addEventListener('pointerdown', ev => { if (ev.button === 0) tilePress(
 function tileCounted(t) {
   const F = S.flow, snd = window.TBSounds; if (!snd) return;
   const reply = M.replyDue(F.missedAt, F.replied, t); if (reply) F.replied = F.missedAt;
-  const play = () => { snd.release(); if (reply) snd.reply(); };
-  if (keyTap) setTimeout(play, 95); else play();
+  releaseSoon(() => { snd.release(); if (reply) snd.reply(); });
 }
+function releaseSoon(play) { if (keyTap) setTimeout(play, 95); else play(); }
+// v0.13.003 F-131: the running tile tapped again = the whole tap sound, no reply
+function tileAgain() { const snd = window.TBSounds; if (snd) releaseSoon(() => snd.release()); }
 // A wait ended by itself (advance): heard only while the app is open and visible, never as a catch-up.
 let waitRanOut = false, loading = false;
 function ranOut(due, t) { if (M.waitHeard(due, t, loading || document.hidden)) waitRanOut = true; }
@@ -1688,6 +1689,7 @@ function heroTap(t) {
     F.actPend = null; setDetail(a.detail, at); tileCounted(t); commit({ play: true }); return;
   }
   if (m === 'idle') { manualTap(t, () => startTile(PLAN[S.plan.idx][0], PLAN[S.plan.idx][1], t)); tileCounted(t); commit({ play: true }); return; }
+  tileAgain();
   playArt($$('#hero .stage > .art'));               // tapping the running tile again changes nothing
 }
 document.addEventListener('click', ev => {
@@ -1743,7 +1745,7 @@ document.addEventListener('click', ev => {
     if (m === 'tired' && k === 'sleep') { manualTap(t, () => startTile('sleep', null, t)); nightyShow = 'tap'; showAll = false; tileCounted(t); commit({ play: true }); return; }   // 04o
     if (m === 'tired') { tiredNotYet(t); if (r && r.tile === k) { showAll = null; tileCounted(t); commit(); return; } }   // 04o: picking another tile = not yet
     if (m.startsWith('bed')) { F.bed.phase = 'alt'; F.bed.alt = k; F.bed.whyPick = null; showAll = null; tileCounted(t); commit(); return; }
-    if ((m === 'run' || m === 'confirm' || m === 'actpend') && r.tile === k) { const rw = $('reward'); rw.textContent = 'Already running. Same tile, nothing changed.'; return; }
+    if ((m === 'run' || m === 'confirm' || m === 'actpend') && r.tile === k) { tileAgain(); const rw = $('reward'); rw.textContent = 'Already running. Same tile, nothing changed.'; return; }
     if (m === 'pending' && F.pending.key === k) return;
     propose(k, null, t, { user: true }); showAll = true; tileCounted(t); commit({ top: true }); return;   // 04x (02t rule 1): waits grey, the tiles stay open
   }
@@ -1882,7 +1884,8 @@ function applyLook(T) {
   b.classList.add('idle-' + (/^[0-3]$/.test(idle) ? idle : '2'), 'shadow-' + (['none', 'soft', 'drop'].includes(shadow) ? shadow : 'drop'));
   if (window.TBHaptics) TBHaptics.configure({ vibrate: g('vibrate', true), pattern: g('vibpat', 'short') });
   const on = v => v !== false && v !== 'false';
-  if (window.TBSounds) TBSounds.configure({ theme: THEME, tap: on(g('snd_tap', true)), alert: on(g('snd_alert', true)) });
+  const yes = v => v === true || v === 'true';
+  if (window.TBSounds) TBSounds.configure({ theme: window.TBRewardStore ? TBRewardStore.soundTheme(THEME) : THEME, tap: on(g('snd_tap', true)), alert: on(g('snd_alert', true)), undo: yes(g('snd_undo', false)) });
   if (window.TBThemes && !$('themeCss')) { const s = document.createElement('style'); s.id = 'themeCss'; s.textContent = TBThemes.CSS; document.head.appendChild(s); }
 }
 function links() {
@@ -1928,6 +1931,8 @@ function toPlans(hash) {
 
 // Another tab of this page changed the data: reload it here too
 window.addEventListener('storage', e => { if (e.key === KEY) { load(); links(); renderAll(); } else if (e.key === 'sam10.timeBudget.records') { links(); renderAll(); } });   // 04j: settings changed elsewhere
+// v0.13.003 F-132: a sound pack taken on Rewards is heard here at once
+window.addEventListener('storage', e => { if (window.TBRewardStore && window.TBData && e.key === TBRewardStore.KEY) applyLook(window.TBData); });
 
 if (FAST || SHIFT_MS) { const tb = $('testbar'); tb.hidden = false; tb.textContent = 'TEST MODE' + (FAST ? ' · all waits 10 s' : '') + (SHIFT_MS ? ' · clock shifted ' + (SHIFT_MS / 60000) + ' min' : '') + ' · uses the real data'; }
 load();

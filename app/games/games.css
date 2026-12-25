@@ -16,7 +16,6 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 #controls .set > div { display: flex; flex-wrap: wrap; gap: 6px; }
 #controls button { min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--soft); font-size: 15px; }
 #controls button[aria-pressed=true] { background: var(--act); color: var(--bg); }
-#controls p { margin: 0; font-size: 14px; font-weight: 500; }
 
 /* shared game parts */
 .hud { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; font-weight: 800; pointer-events: none; }

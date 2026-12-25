@@ -16,8 +16,7 @@ window.TBG = (() => {
   };
   function controls() {
     $('controls').innerHTML = Object.entries(SETS).filter(([, s]) => s.opts[S.game]).map(([k, s]) =>
-      `<div class="set"><span>${s.name}</span><div>${s.opts[S.game].map(([v, n]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${S[k] === v}">${n}</button>`).join('')}</div></div>`).join('')
-      + '<p>Test version with example data. Points reset when you reload. Pictures you paint stay in this browser only.</p>';
+      `<div class="set"><span>${s.name}</span><div>${s.opts[S.game].map(([v, n]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${S[k] === v}">${n}</button>`).join('')}</div></div>`).join('');
     document.querySelectorAll('#games button').forEach(b => b.setAttribute('aria-pressed', b.dataset.game === S.game));
   }
   function show() {

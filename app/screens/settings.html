@@ -8,6 +8,7 @@
 <script src="../data/sleep.js"></script>
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
+<script src="../data/reward_store.js"></script>   <!-- v0.13.003 F-132: unlocks + sound pack of this session -->
 <script src="../data/holidays.js"></script><script src="../data/plan_engine.js"></script>   <!-- 04q6: plan setting defaults (TBPlanEngine.SETTINGS); precached by sw.js -->
 <script src="settings.logic.js"></script>
 <script src="abar.js"></script>   <!-- F-083: same bar look as Plans (TBBar.css) -->
@@ -453,6 +454,9 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
       <div class="row" data-key="snd_tap">
         <div class="top"><span class="name">Tap sounds<span class="deflbl">default</span></span><span style="display:flex;gap:6px;align-items:center"><button class="textlink small" type="button" data-test="snd_tap">▶ test</button><button class="sw" type="button" role="switch" data-sw="snd_tap" aria-label="Tap sounds"></button></span></div>
       </div>
+      <div class="row" data-key="snd_undo">
+        <div class="top"><span class="name">Undo sound<span class="deflbl">default</span></span><span style="display:flex;gap:6px;align-items:center"><button class="textlink small" type="button" data-test="snd_undo">▶ test</button><button class="sw" type="button" role="switch" data-sw="snd_undo" aria-label="Undo sound"></button></span></div>
+      </div>
       <div class="row" data-key="snd_alert">
         <div class="top"><span class="name">Alert sounds<span class="deflbl">default</span></span><span style="display:flex;gap:6px;align-items:center"><button class="textlink small" type="button" data-test="snd_alert">▶ test</button><button class="sw" type="button" role="switch" data-sw="snd_alert" aria-label="Alert sounds"></button></span></div>
       </div>
@@ -547,6 +551,7 @@ const DEF = {
   selfcare: 'log', toilet: false, bath: 'chill',
   comments: true, sounds: false, snd_good: true, snd_neutral: true, snd_bad: false, pack: 'theme', theme: 'felt', plain: false,
   snd_tap: true, snd_alert: true,      // v0.13.002: tap sounds / alert sounds on the Tap screen
+  snd_undo: false,                     // v0.13.003 F-130: Undo sound, on every page with an Undo
   calsync: 'off', allday_show: true,
   holiday_country: '', holiday_region: '',   // v0.11.013 F-109: '' = Off
   // v2: alarms & notifications
@@ -590,7 +595,7 @@ function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(
 // 04o fix: write a snapshot. Each setSetting can fire onChange → loadSettings(), which used to reset the other unsaved keys (two keys changed at once lost the second).
 let selfSave = false;   // F-090: our own save fires onChange too; it must not reset the bar snapshot
 function saveSettings() { const ch = Object.keys(DEF).filter(k => !eq(S[k], saved[k])).map(k => [k, S[k]]); ch.forEach(([k, v]) => { saved[k] = v; }); selfSave = true; try { ch.forEach(([k, v]) => TBData.setSetting(k, v)); } finally { selfSave = false; } }
-function owned() { const o = new Set(['felt'].concat(TBDefaults.freeThemes ? TBDefaults.freeThemes() : []));   /* 04m row 14: free themes */ TBData.list('reward_unlock').forEach(r => { if (r.kind === 'theme') o.add(r.id.replace(/^theme_/, '')); }); return o; }
+function owned() { const o = new Set(['felt'].concat(TBDefaults.freeThemes ? TBDefaults.freeThemes() : []));   /* 04m row 14: free themes */ (window.TBRewardStore || TBData).list('reward_unlock').forEach(r => { if (r.kind === 'theme') o.add(r.id.replace(/^theme_/, '')); }); return o; }
 loadSettings();
 if (window.TBBar) TBBar.css(document);
 let last = { ...S };   // F-090: values after the last change; render() turns every difference into one bar step
@@ -762,17 +767,24 @@ function notify(k) {
 const fileIn = document.createElement('input'); fileIn.type = 'file'; fileIn.accept = 'audio/*'; fileIn.hidden = true; document.body.appendChild(fileIn);
 fileIn.addEventListener('change', () => { if (fileIn.files[0]) { ownFile = fileIn.files[0].name; S.alarmsound = 'own'; render(); } });
 
-// ---------- v0.13.002: ▶ test of "Tap sounds" / "Alert sounds" ----------
-// This page only plays tests: the chosen tile theme, both groups on (so a test also works while its switch is off).
-function soundSetup() { if (window.TBSounds) TBSounds.configure({ theme: S.theme, tap: true, alert: true, base: '../assets/sounds/' }); }
+// ---------- v0.13.002: ▶ test of "Tap sounds" / "Undo sound" / "Alert sounds" ----------
+// v0.13.003: this page's own sound is Undo (as the switch says); a test switches its group on only while it plays.
+function soundSetup(test) {
+  if (!window.TBSounds) return;
+  const theme = window.TBRewardStore ? TBRewardStore.soundTheme(S.theme) : S.theme;
+  TBSounds.configure(Object.assign({ theme, tap: false, alert: false, undo: S.snd_undo === true || S.snd_undo === 'true', base: '../assets/sounds/' }, test));
+}
 function testSound(k) {
   if (!window.TBSounds) return;
-  soundSetup();
+  const group = { [k.replace('snd_', '')]: true };
   const until = Date.now() + 3000;           // the files load after the first touch
   (function go() {
+    soundSetup(group);
     const s = TBSounds.state();
     if ((s.audio !== 'running' || s.loaded < s.of) && Date.now() < until) { setTimeout(go, 50); return; }
-    if (k === 'snd_alert') TBSounds.missed(); else { TBSounds.press(); setTimeout(() => TBSounds.release(), 95); }
+    if (k === 'snd_tap') { TBSounds.press(); setTimeout(() => { TBSounds.release(); soundSetup(); }, 95); return; }
+    if (k === 'snd_alert') TBSounds.missed(); else TBSounds.undo();
+    soundSetup();
   })();
 }
 
@@ -790,7 +802,7 @@ document.addEventListener('click', e => {
   }
   if (b.dataset.dismiss !== undefined) { $('notif').classList.remove('show', 'ring'); return; }
   if (b.dataset.test) {
-    if (b.dataset.test === 'snd_tap' || b.dataset.test === 'snd_alert') { testSound(b.dataset.test); return; }
+    if (['snd_tap', 'snd_undo', 'snd_alert'].includes(b.dataset.test)) { testSound(b.dataset.test); return; }
     if (b.dataset.test === 'sound') { toast(`▶ ${SOUNDNAME[S.alarmsound]} (not built yet)`); return; }
     if (b.dataset.test === 'vib') { const ok = window.TBHaptics && TBHaptics.test(S.vibpat); toast(ok ? `▶ ${S.vibpat} vibration` : `${S.vibpat} vibration: this device can't vibrate (Android phones only)`); return; }   // 04l: real vibration
     notify(b.dataset.test); return;
@@ -806,6 +818,7 @@ document.addEventListener('click', e => {
     render(); return;
   }
   if (g && b.dataset.v !== undefined) { S[g.dataset.seg] = SL.coerce(g.dataset.seg, b.dataset.v); render(); return; }   // 04q6: planday stays a number
+  if (o && o.dataset.opts === 'theme' && window.TBRewardStore) TBRewardStore.themePicked(b.dataset.v);   // v0.13.003: your own pick survives a restart
   if (o && b.dataset.v !== undefined) { S[o.dataset.opts] = SL.coerce(o.dataset.opts, b.dataset.v); render(); return; }
   if (b.dataset.sw) { S[b.dataset.sw] = !S[b.dataset.sw]; render(); return; }
   if (b.dataset.wd !== undefined) {   // v0.11.007 F-095: tick / untick a workday (at least one stays)
@@ -974,6 +987,7 @@ $('calNow').addEventListener('click', async () => {
 
 render();
 TBData.onChange(w => { if (w === 'records' && !selfSave) { loadSettings(); last = { ...S }; render(); } });
+if (window.TBRewardStore) TBRewardStore.onChange(() => soundSetup());   // a sound pack taken on Rewards
 })();
 </script>
 </body>

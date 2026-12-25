@@ -26,7 +26,8 @@
     if (TBData.setting('plain', false)) return 'neutral';
     const t = TBData.setting('theme', 'felt');
     const free = (root.TBDefaults && root.TBDefaults.freeThemes ? root.TBDefaults.freeThemes() : []);   // v0.10 r2 (F-013): themes free while testing count as owned, so "in use" follows the pick
-    return t === 'felt' || (SKINS[t] && (free.includes(t) || TBData.get('reward_unlock', 'theme_' + t))) ? t : 'felt';
+    const unlocks = root.TBRewardStore && root.TBRewardStore.test ? root.TBRewardStore : TBData;   // v0.13.003 F-132
+    return t === 'felt' || (SKINS[t] && (free.includes(t) || unlocks.get('reward_unlock', 'theme_' + t))) ? t : 'felt';
   }
   const S = () => SKINS[skin];
   const ico = (cls = 'ico') => `<span class="${cls}">${ICON[skin]}</span>`;

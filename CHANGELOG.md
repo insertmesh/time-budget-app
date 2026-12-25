@@ -7,6 +7,15 @@ Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 - Settings → "⋯ More" has a page "Games": ten mini games can be played there as a test version with example data.
 - Tap screen: sounds that match your tile theme, for tapping a tile, Undo, a wait that runs out, a missed tap and the tap after it.
 - Settings: switches "Tap sounds" and "Alert sounds", each with a ▶ test.
+- Settings: switch "Undo sound" (off at first) with a ▶ test; it plays on every page when an Undo worked.
+- Testing: points, unlocks, treats and guesses start fresh at every app restart (1000 points). The real records are kept.
+- Testing: "Use" on a sound pack is heard at once, until the app is closed.
+
+### Changed
+- Tap screen: tapping the running tile again plays the whole tap sound.
+
+### Removed
+- Test notes under the games, on Rewards and on the bedtime screen.
 
 ## [v0.13] - 2026-12-25
 ### Added

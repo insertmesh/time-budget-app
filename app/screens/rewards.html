@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
 <link rel="stylesheet" href="rewards.css">
 <script src="../data/store.js"></script><script src="../data/defaults.js"></script>
+<script src="../data/reward_store.js"></script><script src="../sounds.js"></script>   <!-- v0.13.003: reward records (test store while testing) + Undo sound -->
 <script src="../data/holidays.js"></script><script src="../data/plan_engine.js"></script>
 <script src="checkin.logic.js"></script><script src="plans.logic.js"></script>
 <script src="rewards.logic.js"></script><script src="rewards.fx.js"></script>
@@ -35,6 +36,8 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 'use strict';
 TBDefaults.ensure(TBData);
 const C = TBCheckin, P = TBPlansLogic, R = TBRewards, FX = TBFX, esc = FX.esc;
+const RS = TBRewardStore;   // v0.13.003 F-132: reward_event, reward_unlock, treat, treat_slot, guess
+const PACKS_WITH_SOUND = ['felt', 'chalk'];   // Synth and Silly have no sound files yet
 const $ = id => document.getElementById(id);
 const page = $('page'), phone = $('phone');
 FX.init(phone, page);
@@ -61,12 +64,13 @@ function loadState() {
   const now = Date.now();
   const today = todayKey();
   const entries = TBData.entries();
-  const checkins = TBData.list('checkin');
-  const events = TBData.list('reward_event');
-  const unlocks = TBData.list('reward_unlock');
+  const allChecks = TBData.list('checkin');
+  const checkins = RS.counted(allChecks);   // while testing: only those closed since the app started
+  const events = RS.list('reward_event');
+  const unlocks = RS.list('reward_unlock');
   const treats = ensureTreats();
-  const slots = TBData.list('treat_slot');
-  const guesses = TBData.list('guess');
+  const slots = RS.list('treat_slot');
+  const guesses = RS.list('guess');
   const cats = TBData.list('category');
   const subs = TBData.list('subcategory');
   const goals = P.weekGoals && window.TBPlanEngine && TBData.list('entry').length   // v0.12.001 F-106: this week's goals
@@ -103,17 +107,17 @@ function loadState() {
   }
   const weekSt = R.weekStatus(week);
   const pe = R.plannedEvent(weekSt, C.weekStart(today), events, now);
-  if (pe) { TBData.put('reward_event', pe); events.push(pe); }
+  if (pe) { RS.put('reward_event', pe); events.push(pe); }
   const w = C.wallet(events);
-  const owned = R.owned(unlocks, window.TBDefaults && TBDefaults.freeThemes ? TBDefaults.freeThemes() : []);   // 04m row 14
-  return { now, today, entries, checkins, events, unlocks, treats, slots, guesses, cats, subs, goals, plans, catCol, catName, capSubs, capCats, wallet: w, owned, weekSt };
+  const owned = R.owned(unlocks, !RS.test && window.TBDefaults && TBDefaults.freeThemes ? TBDefaults.freeThemes() : []);   // 04m row 14 · v0.13.003: locked here while testing
+  return { now, today, entries, allChecks, checkins, events, unlocks, treats, slots, guesses, cats, subs, goals, plans, catCol, catName, capSubs, capCats, wallet: w, owned, weekSt };
 }
 
 function ensureTreats() {
-  let list = TBData.list('treat');
-  if (!list.length && !TBData.list('treat', { withDeleted: true }).length) {
-    R.STARTER_TREATS.forEach(([name, price, minutes]) => TBData.put('treat', { name, price, minutes }));
-    list = TBData.list('treat');
+  let list = RS.list('treat');
+  if (!list.length && !RS.list('treat', { withDeleted: true }).length) {
+    R.STARTER_TREATS.forEach(([name, price, minutes]) => RS.put('treat', { name, price, minutes }));
+    list = RS.list('treat');
   }
   return list;
 }
@@ -163,10 +167,10 @@ function renderProgress(st, animateNew) {
     return `<button type="button" class="patch" data-day="${d}" style="background:${col};--c:${col}" title="${d} · ${st.catName[dp.cat] || ''}"></button>`;
   }).join('');
 
-  const gw = R.guessWeek(st.today, st.checkins, st.guesses);
+  const gw = R.guessWeek(st.today, st.allChecks, st.guesses);   // the game uses the real times, also while testing
   const gameCard = gw ? `<div class="gcard"><span class="big">🎯</span><div style="flex:1"><b>Guess your week</b><div class="small muted">${rangeLabel(gw)} is done. Guess before you look! Up to +9 ${esc(sk.pts)}.</div></div><button class="btn sm main" type="button" data-game="${gw}">Play</button></div>` : '';
 
-  const miles = R.milestones({ checkins: st.checkins, events: st.events, calendar: TBData.list('calendar_date').length > 0, skin: sk });
+  const miles = R.milestones({ checkins: st.checkins, events: st.events, calendar: RS.calendarSynced(TBData.list('calendar_date').length > 0), skin: sk });
 
   page.innerHTML = `<h2>Progress</h2>
     <div class="wallet">${FX.ico()}<span class="n">${st.wallet}</span><span class="lbl">${esc(sk.pts)}</span></div>
@@ -188,7 +192,7 @@ function renderProgress(st, animateNew) {
       await FX.fxPiece(page.querySelector('.week .today'));
       if (g !== gen) return;
       if (checkedCount === 7 && !st.events.some(e => e.why === 'week' && e.ref === ws)) {
-        TBData.put('reward_event', { at: Date.now(), points: WEEK_BONUS, why: 'week', ref: ws });
+        RS.put('reward_event', { at: Date.now(), points: WEEK_BONUS, why: 'week', ref: ws });
         await FX.fxWeek(WEEK_BONUS);
         if (g !== gen) return;
         const wEl = page.querySelector('.wallet .n');
@@ -200,6 +204,9 @@ function renderProgress(st, animateNew) {
 }
 
 // ---------- Rewards ----------
+// v0.13.003 F-132: an unfinished theme (Lino) can be unlocked but not used while testing
+const themeSoon = id => RS.test && !TBDefaults.READY_THEMES.includes(id);
+const SOON = '<span class="small muted">coming later</span>';
 function renderRewards(st) {
   const sk = FX.S(), w = st.wallet;
   const ws = C.weekStart(st.today);
@@ -209,7 +216,8 @@ function renderRewards(st) {
   const targetDay = R.slotDate(st.today, C.hmMin(new Date().toTimeString().slice(0, 5)));
   const targetLabel = DAYS[(C.weekday(targetDay) + 6) % 7];
   const curTheme = FX.pickSkin(TBData);
-  const curSound = set('pack', 'theme') === 'theme' ? 'felt' : set('pack', 'theme');   // 'theme' = Settings "Match my theme"
+  const curSound = RS.test ? RS.soundTheme(set('theme', 'felt'))   // v0.13.003: the pack that is really heard
+    : set('pack', 'theme') === 'theme' ? 'felt' : set('pack', 'theme');   // 'theme' = Settings "Match my theme"
 
   page.innerHTML = `<h2>Rewards</h2>
     <div class="wallet">${FX.ico()}<span class="n">${w}</span><span class="lbl">${esc(sk.pts)} to spend</span></div>
@@ -244,17 +252,16 @@ function renderRewards(st) {
     <div class="sec">Tile themes</div>
     ${R.THEMES.map(t => {
       const own = st.owned.has('theme_' + t.id);
+      const use = themeSoon(t.id) ? SOON : `<button class="btn sm main" type="button" data-use="${t.id}">Use</button>`;
       return `<div class="theme${own ? '' : ' locked'}" data-card="${t.id}"><div class="top"><span><span class="nm">${esc(t.name)}</span> <span class="small muted">· ${esc(t.note)}</span></span>
-        ${own ? (curTheme === t.id ? `<span class="owned">✓ in use</span>` : `<button class="btn sm main" type="button" data-use="${t.id}">Use</button>`) : `<span class="price">${t.price} ${FX.mini()}</span>`}</div>
+        ${own ? (curTheme === t.id ? `<span class="owned">✓ in use</span>` : use) : `<span class="price">${t.price} ${FX.mini()}</span>`}</div>
         <div class="tiles">${THEME_CATS.map(c => `<img src="${THEME_IMG(t.id, c)}" alt="${esc(t.name)} ${c} tile">`).join('')}${own ? '' : `<div class="wrapper"><span>LOCKED</span></div>`}</div>
         ${own ? '' : `<div style="display:flex;gap:8px;justify-content:flex-end;align-items:center"><button class="textlink" type="button" data-preview="${t.id}">preview</button><button class="btn${w >= t.price ? ' main' : ''}" type="button" data-buytheme="${t.id}" ${w >= t.price ? '' : 'disabled style="opacity:.5"'}>${w >= t.price ? 'Unlock' : 'Need ' + (t.price - w) + ' more'}</button></div>`}</div>`;
     }).join('')}
-    <p class="small muted">Previews are static composites. Earned only by using the app, never bought with money.</p>
-
-    <div class="sec">Sound packs <span class="small">(preview beeps)</span></div>
+    <div class="sec">Sound packs</div>
     <div class="card">${R.SOUNDS.map(s => {
       const own = st.owned.has('sound_' + s.id);
-      return `<div class="row2"><span><b>${esc(s.name)}</b> <span class="muted small">· ${esc(s.note)}</span></span><span>${own ? (curSound === s.id ? '<span class="owned">✓ in use</span>' : `<button class="btn sm" type="button" data-usesnd="${s.id}">Use</button>`) : `<span class="price">${s.price} ${FX.mini()}</span> <button class="btn sm${w >= s.price ? ' main' : ''}" type="button" data-buysnd="${s.id}" ${w >= s.price ? '' : 'disabled style="opacity:.5"'}>Unlock</button>`} <button class="textlink" type="button" data-beep="${s.id}">▶</button></span></div>`;
+      return `<div class="row2"><span><b>${esc(s.name)}</b> <span class="muted small">· ${esc(s.note)}</span></span><span>${own ? (curSound === s.id ? '<span class="owned">✓ in use</span>' : RS.test && !PACKS_WITH_SOUND.includes(s.id) ? '' : `<button class="btn sm" type="button" data-usesnd="${s.id}">Use</button>`) : `<span class="price">${s.price} ${FX.mini()}</span> <button class="btn sm${w >= s.price ? ' main' : ''}" type="button" data-buysnd="${s.id}" ${w >= s.price ? '' : 'disabled style="opacity:.5"'}>Unlock</button>`} <button class="textlink" type="button" data-beep="${s.id}">▶</button></span></div>`;
     }).join('')}</div>`;
 }
 
@@ -269,7 +276,7 @@ function previewModal(id) {
 // ---------- Guess your week ----------
 function startGame(st, ws) {
   const from = C.dayStartMs(ws), to = C.dayStartMs(C.addDays(ws, 7));
-  const realMins = R.catMinutes(st.entries, st.checkins, from, to, st.now);
+  const realMins = R.catMinutes(st.entries, st.allChecks, from, to, st.now);
   const realH = {}, planH = {};
   Object.keys(realMins).forEach(k => { realH[k] = realMins[k] / 60; });
   for (let i = 0; i < 7; i++) {
@@ -374,18 +381,18 @@ document.addEventListener('click', e => {
   if (d.canceltreat) { addingTreat = false; keepScroll(() => render()); return; }
 
   const st = loadState();
-  if (d.use) { TBData.setSetting('theme', d.use); keepScroll(() => render()); }
-  else if (d.usesnd) { TBData.setSetting('pack', d.usesnd); keepScroll(() => render()); }
+  if (d.use) { RS.useTheme(d.use); keepScroll(() => render()); }
+  else if (d.usesnd) { if (RS.test) RS.useSound(d.usesnd); else TBData.setSetting('pack', d.usesnd); keepScroll(() => render()); }
   else if (d.buytheme) {
     const t = R.THEMES.find(x => x.id === d.buytheme);
     if (!t || st.wallet < t.price || st.owned.has('theme_' + t.id)) return;
-    TBData.put('reward_unlock', { id: 'theme_' + t.id, at: Date.now(), kind: 'theme', price: t.price });
-    TBData.put('reward_event', { at: Date.now(), points: -t.price, why: 'unlock', ref: 'theme_' + t.id });
+    RS.put('reward_unlock', { id: 'theme_' + t.id, at: Date.now(), kind: 'theme', price: t.price });
+    RS.put('reward_event', { at: Date.now(), points: -t.price, why: 'unlock', ref: 'theme_' + t.id });
     const card = b.closest('.theme');
     if (card) {
       card.classList.remove('locked');
       const pr = card.querySelector('.top .price');
-      if (pr) pr.outerHTML = `<button class="btn sm main" type="button" data-use="${t.id}" hidden>Try it now?</button>`;
+      if (pr) pr.outerHTML = themeSoon(t.id) ? SOON : `<button class="btn sm main" type="button" data-use="${t.id}" hidden>Try it now?</button>`;
       b.parentElement.remove();
       const wEl = page.querySelector('.wallet .n'); if (wEl) wEl.textContent = st.wallet - t.price;
       FX.runFX(() => FX.fxUnlock(card));
@@ -394,27 +401,28 @@ document.addEventListener('click', e => {
   else if (d.buysnd) {
     const s = R.SOUNDS.find(x => x.id === d.buysnd);
     if (!s || st.wallet < s.price || st.owned.has('sound_' + s.id)) return;
-    TBData.put('reward_unlock', { id: 'sound_' + s.id, at: Date.now(), kind: 'sound', price: s.price });
-    TBData.put('reward_event', { at: Date.now(), points: -s.price, why: 'unlock', ref: 'sound_' + s.id });
+    RS.put('reward_unlock', { id: 'sound_' + s.id, at: Date.now(), kind: 'sound', price: s.price });
+    RS.put('reward_event', { at: Date.now(), points: -s.price, why: 'unlock', ref: 'sound_' + s.id });
     keepScroll(() => render());
   }
   else if (d.treat) {
     const date = R.slotDate(st.today, C.hmMin(new Date().toTimeString().slice(0, 5)));
     if (d.treat === 'free') {
-      TBData.put('treat_slot', { treat: 'free', price: 0, date, start: 19 * 60, dur: 60 });
+      RS.put('treat_slot', { treat: 'free', price: 0, date, start: 19 * 60, dur: 60 });
     } else {
       const t = st.treats.find(x => x.id === d.treat);
       if (!t || st.wallet < t.price) return;
-      const slot = TBData.put('treat_slot', { treat: t.id, price: t.price, date, start: 19 * 60, dur: t.minutes || 60 });
-      TBData.put('reward_event', { at: Date.now(), points: -t.price, why: 'treat', ref: slot.id });
+      const slot = RS.put('treat_slot', { treat: t.id, price: t.price, date, start: 19 * 60, dur: t.minutes || 60 });
+      RS.put('reward_event', { at: Date.now(), points: -t.price, why: 'treat', ref: slot.id });
     }
     keepScroll(() => render());
   }
   else if (d.unslot) {
-    const slot = TBData.get('treat_slot', d.unslot);
+    const slot = RS.get('treat_slot', d.unslot);
     if (!slot || slot.undone) return;
-    TBData.patch('treat_slot', slot.id, { undone: true });
-    if (slot.price) TBData.put('reward_event', { at: Date.now(), points: slot.price, why: 'refund', ref: slot.id });
+    RS.patch('treat_slot', slot.id, { undone: true });
+    if (slot.price) RS.put('reward_event', { at: Date.now(), points: slot.price, why: 'refund', ref: slot.id });
+    if (window.TBSounds) TBSounds.undo();   // v0.13.003 F-130
     keepScroll(() => render());
   }
   else if (d.game) { startGame(st, d.game); page.scrollTop = 0; render(); }
@@ -422,8 +430,8 @@ document.addEventListener('click', e => {
     game.phase = 'reveal';
     const rows = game.cats.map(c => ({ cat: c.cat, why: c.why, guess: game.g[c.cat], real: c.real, plan: c.plan }));
     const tot = R.guessTotal(rows), before = st.wallet;
-    TBData.put('guess', { id: game.ws, rows, points: tot });
-    TBData.put('reward_event', { at: Date.now(), points: tot, why: 'guess', ref: game.ws });
+    RS.put('guess', { id: game.ws, rows, points: tot });
+    RS.put('reward_event', { at: Date.now(), points: tot, why: 'guess', ref: game.ws });
     game.paid = true;
     page.scrollTop = 0; render();
     const g0 = gen;
@@ -435,7 +443,7 @@ document.addEventListener('click', e => {
     });
   }
   else if (d.gskip && game) {
-    TBData.put('guess', { id: game.ws, rows: [], points: 0, skipped: true });
+    RS.put('guess', { id: game.ws, rows: [], points: 0, skipped: true });
     tab = game.back; game = null; page.scrollTop = 0; render();
   }
   else if (d.gdone && game) { tab = game.back; game = null; page.scrollTop = 0; render(); }
@@ -448,7 +456,7 @@ document.addEventListener('submit', e => {
   const price = Math.max(10, parseInt($('tPrice').value, 10) || 100);
   const minutes = Math.max(15, parseInt($('tMin').value, 10) || 60);
   if (!name) return;
-  TBData.put('treat', { name, price, minutes });
+  RS.put('treat', { name, price, minutes });
   addingTreat = false;
   keepScroll(() => render());
 });
@@ -462,6 +470,8 @@ document.addEventListener('input', e => {
 });
 
 TBData.onChange(() => { if (!FX.busy) render(); });
+RS.onChange(() => { if (!FX.busy) render(); });
+RS.undoSounds(TBData);
 addEventListener('hashchange', () => render(applyHash()));
 render(applyHash());
 </script>

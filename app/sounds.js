@@ -1,13 +1,14 @@
 /* Time Budget sounds (09a). Copy to app/sounds.js. Web Audio, no library. Sounds follow the tile theme.
-   TBSounds.configure({ theme, tap: true, alert: true, base: 'assets/sounds/' })   after the settings are read, and on every theme change
+   TBSounds.configure({ theme, tap: true, alert: true, undo: false, base: 'assets/sounds/' })   after the settings are read, and on every theme change
    press() finger lands on a tile · release() finger lifts and the tap counts · undo() · barout() · missed() · reply() after release()
    Loudness is baked into the files; GAIN is the level used while choosing the sounds. */
 (function (root) {
   'use strict';
   const GAIN = .8, TAKES = { felt: { press: 8, release: 8, undo: 4 }, chalk: { press: 8, release: 8, undo: 1 }, riso: { press: 8, release: 8, undo: 4 } };
-  const ALERTS = ['barout', 'missed', 'reply'], S = { theme: 'felt', tap: true, alert: true, base: 'assets/sounds/' }, buf = {}, last = {};
+  const ALERTS = ['barout', 'missed', 'reply'], S = { theme: 'felt', tap: true, alert: true, undo: false, base: 'assets/sounds/' }, buf = {}, last = {};
   let ctx = null, out = null;
-  const names = th => Object.keys(TAKES[th]).flatMap(k => Array.from({ length: TAKES[th][k] }, (_, i) => `${th}_${k}_${i + 1}`)).concat(ALERTS.map(a => `${th}_${a}`));
+  const on = kind => (kind === 'undo' ? S.undo : S.tap);   // v0.13.003 F-130: Undo has its own switch; only files of switched-on groups load
+  const names = th => Object.keys(TAKES[th]).filter(on).flatMap(k => Array.from({ length: TAKES[th][k] }, (_, i) => `${th}_${k}_${i + 1}`)).concat(S.alert ? ALERTS.map(a => `${th}_${a}`) : []);
   const load = n => buf[n] || (buf[n] = fetch(S.base + n + '.wav').then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).then(b => (buf[n].ready = b)).catch(() => { delete buf[n]; return null; }));
   function wake() {                                    // browsers allow sound only after the first touch
     const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return false;
@@ -23,7 +24,7 @@
     end.connect(out); s.start(ctx.currentTime + (delay || 0)); return n;
   }
   function touch(kind) {
-    if (!S.tap) return false; const c = TAKES[S.theme][kind], key = S.theme + kind;
+    if (!on(kind)) return false; const c = TAKES[S.theme][kind], key = S.theme + kind;
     let k = Math.floor(Math.random() * c); if (c > 1 && k === last[key]) k = (k + 1 + Math.floor(Math.random() * (c - 1))) % c; last[key] = k;
     return fire(`${S.theme}_${kind}_${k + 1}`, true);
   }

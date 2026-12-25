@@ -182,7 +182,13 @@
   const START_THEMES = ['felt'];             // later maybe 3 start themes, e.g. ['felt', 'chalk', 'riso']
   const freeThemes = () => (ALL_THEMES_FREE ? READY_THEMES : START_THEMES).slice();
 
-  const api = { ALL_THEMES_FREE, READY_THEMES, START_THEMES, freeThemes, CAT_ORDER, TINT, CAT_NAME, SUBS, EXTRA_SUBS, ENTRIES, CHAINS, MODEL, PLAN_TYPES, subId, slug, wk, legacyGoals, starting, ensure, dayKey, isoOf, go };
+  // v0.13.003 F-132: THE ONE SWITCH for testing the rewards (app/data/reward_store.js).
+  //   true  = testing: points, unlocks, treats and guesses live in a test store and start fresh at every app restart
+  //           (1000 points; only check-ins closed since then count). The real reward records stay untouched.
+  //   false = normal: the real reward records, kept and synced.
+  const REWARDS_TEST = true;
+
+  const api = { REWARDS_TEST, ALL_THEMES_FREE, READY_THEMES, START_THEMES, freeThemes, CAT_ORDER, TINT, CAT_NAME, SUBS, EXTRA_SUBS, ENTRIES, CHAINS, MODEL, PLAN_TYPES, subId, slug, wk, legacyGoals, starting, ensure, dayKey, isoOf, go };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBDefaults = api;
 })(typeof self !== 'undefined' ? self : this);
