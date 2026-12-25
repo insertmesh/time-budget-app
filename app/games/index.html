@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Time Budget mini games</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The mini games, test version (F-127/F-128): copy of the 09c design for the app. Earn: Switch!, Quarters, Not now!, What took longer?, Copy it · Reward: Dish tower, Jam session,
+     Late for the party, Road trip, Paint it. Opened from Settings → More → Games as index.html?game=<key>. Example data only: not connected to points or activities; only painted pictures are saved
+     (localStorage). shared.js = wallet, rounds, night, controls (S.free = no limits) · one file per game · tiles/ = small copies of the Tap screen tiles (felt, riso, chalk) · fonts/ = local font files and licences. -->
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="games.css">
+<style id="tb-nosel">html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; }</style>
+</head>
+<body>
+<nav id="games">
+  <span>Earn</span>
+  <button type="button" data-game="switch">Switch!</button>
+  <button type="button" data-game="quarters">Quarters</button>
+  <button type="button" data-game="notnow">Not now!</button>
+  <button type="button" data-game="longer">Longer?</button>
+  <button type="button" data-game="copy">Copy it</button>
+  <span>Reward</span>
+  <button type="button" data-game="tower">Tower</button>
+  <button type="button" data-game="jam">Jam</button>
+  <button type="button" data-game="party">Party</button>
+  <button type="button" data-game="road">Road trip</button>
+  <button type="button" data-game="paint">Paint it</button>
+</nav>
+<main id="stage" data-design="a"></main>
+<section id="controls" aria-label="Test controls"></section>
+<script src="shared.js"></script>
+<script src="switch.js"></script>
+<script src="switch.post.js"></script>
+<script src="switch.lcd.js"></script>
+<script src="tower.js"></script>
+<script src="tower.china.js"></script>
+<script src="tower.pop.js"></script>
+<script src="quarters.js"></script>
+<script src="notnow.js"></script>
+<script src="notnow.garden.js"></script>
+<script src="notnow.glass.js"></script>
+<script src="jam.js"></script>
+<script src="jam.rack.js"></script>
+<script src="jam.monsters.js"></script>
+<script src="party.js"></script>
+<script src="party.shadow.js"></script>
+<script src="party.doodle.js"></script>
+<script src="longer.js"></script>
+<script src="longer.papyrus.js"></script>
+<script src="longer.bauhaus.js"></script>
+<script src="road.js"></script>
+<script src="road.poster.js"></script>
+<script src="road.xray.js"></script>
+<script src="sketch.js"></script>
+<script src="paint.js"></script>
+<script src="paint.museum.js"></script>
+<script src="paint.wall.js"></script>
+<script src="copy.js"></script>
+<script src="copy.cave.js"></script>
+<script src="copy.beach.js"></script>
+<script>TBG.boot();</script>
+</body>
+</html>

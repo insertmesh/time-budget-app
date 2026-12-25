@@ -12,6 +12,7 @@
 <script src="settings.logic.js"></script>
 <script src="abar.js"></script>   <!-- F-083: same bar look as Plans (TBBar.css) -->
 <script src="../haptics.js"></script>   <!-- 04l: vibration test -->
+<script src="../sounds.js"></script>    <!-- v0.13.002: sound tests -->
 <script src="../sync/google.js"></script>            <!-- 05b: calendar sync (same Google sign-in as Drive) -->
 <script src="../calendar/calendar.logic.js"></script>
 <script src="../calendar/calendar.js"></script>
@@ -449,15 +450,21 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         <div class="top"><span class="name">Daily check comments<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="comments" aria-label="Daily check comments"></button></div>
         <div class="hint">Each answer pops a short line: <span class="pop">Sweet! +1</span> · <span class="pop">Noted!</span> · <span class="pop">Damn. −1</span></div>
       </div>
+      <div class="row" data-key="snd_tap">
+        <div class="top"><span class="name">Tap sounds<span class="deflbl">default</span></span><span style="display:flex;gap:6px;align-items:center"><button class="textlink small" type="button" data-test="snd_tap">▶ test</button><button class="sw" type="button" role="switch" data-sw="snd_tap" aria-label="Tap sounds"></button></span></div>
+      </div>
+      <div class="row" data-key="snd_alert">
+        <div class="top"><span class="name">Alert sounds<span class="deflbl">default</span></span><span style="display:flex;gap:6px;align-items:center"><button class="textlink small" type="button" data-test="snd_alert">▶ test</button><button class="sw" type="button" role="switch" data-sw="snd_alert" aria-label="Alert sounds"></button></span></div>
+      </div>
       <div class="row" data-key="sounds">
         <div class="top"><span class="name">Sounds<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="sounds" aria-label="Sounds"></button></div>
-        <div class="hint">Sounds are not built yet (planned).</div>
+        <div class="hint">Not built yet (planned).</div>
         <div class="sub" id="soundsSub">
           <div class="small"><b>Play a sound for</b></div>
           <div class="chips" style="margin-top:4px" id="soundTypes"></div>
           <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="small"><b>Sound pack</b></span>
-            <span><select data-sel="pack"><option value="felt">Felt · soft pops</option><option value="synth" disabled>Synth · locked (Rewards)</option><option value="chalk" disabled>Chalk · locked (Rewards)</option><option value="silly" disabled>Silly · locked (Rewards)</option></select>
-            <button class="textlink" type="button" data-toast="▶ Sounds are not built yet.">▶</button></span></div>
+            <span><select data-sel="pack"><option value="theme">Match my theme</option><option value="synth" disabled>Synth · locked (Rewards)</option><option value="silly" disabled>Silly · locked (Rewards)</option></select>
+            <button class="textlink" type="button" data-toast="▶ Not built yet.">▶</button></span></div>
         </div>
       </div>
       <div class="row" data-key="theme">
@@ -538,7 +545,8 @@ const DEF = {
   ...TBSettingsLogic.planDefaults(window.TBPlanEngine && TBPlanEngine.SETTINGS),   // 04q6: slider, autofill, planday, workmin, workfrom, workto (engine types)
   chains: true, chainwhen: 'unplanned',
   selfcare: 'log', toilet: false, bath: 'chill',
-  comments: true, sounds: false, snd_good: true, snd_neutral: true, snd_bad: false, pack: 'felt', theme: 'felt', plain: false,
+  comments: true, sounds: false, snd_good: true, snd_neutral: true, snd_bad: false, pack: 'theme', theme: 'felt', plain: false,
+  snd_tap: true, snd_alert: true,      // v0.13.002: tap sounds / alert sounds on the Tap screen
   calsync: 'off', allday_show: true,
   holiday_country: '', holiday_region: '',   // v0.11.013 F-109: '' = Off
   // v2: alarms & notifications
@@ -578,7 +586,7 @@ let S = { ...DEF };
 TBDefaults.ensure(TBData);
 let saved = {};
 const SL = TBSettingsLogic;
-function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(k, DEF[k]); if (SL.PLAN_KEYS.includes(k)) S[k] = SL.coerce(k, S[k]); if (k === 'forget' && S[k] !== 'A') S[k] = 'BC'; if (k === 'sleep_suggest') S[k] = TBSleep.mayUse(S[k]); saved[k] = S[k]; }); keepIdeal(); saved.sleep_ideal = S.sleep_ideal; }
+function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(k, DEF[k]); if (SL.PLAN_KEYS.includes(k)) S[k] = SL.coerce(k, S[k]); if (k === 'forget' && S[k] !== 'A') S[k] = 'BC'; if (k === 'sleep_suggest') S[k] = TBSleep.mayUse(S[k]); if (k === 'pack' && (S[k] === 'felt' || S[k] === 'chalk')) S[k] = 'theme'; saved[k] = S[k]; }); keepIdeal(); saved.sleep_ideal = S.sleep_ideal; }
 // 04o fix: write a snapshot. Each setSetting can fire onChange → loadSettings(), which used to reset the other unsaved keys (two keys changed at once lost the second).
 let selfSave = false;   // F-090: our own save fires onChange too; it must not reset the bar snapshot
 function saveSettings() { const ch = Object.keys(DEF).filter(k => !eq(S[k], saved[k])).map(k => [k, S[k]]); ch.forEach(([k, v]) => { saved[k] = v; }); selfSave = true; try { ch.forEach(([k, v]) => TBData.setSetting(k, v)); } finally { selfSave = false; } }
@@ -675,6 +683,7 @@ function render() {
   const own = owned();
   if (!own.has(S.theme) || S.theme === 'lino') S.theme = 'felt';   // 04l: lino is not offered yet
   saveSettings();
+  soundSetup();
   document.querySelectorAll('[data-own]:not([data-soon])').forEach(b => { const ok = own.has(b.dataset.v); b.classList.toggle('locked', !ok);
     if (ok) delete b.dataset.locked; else { b.dataset.locked = b.dataset.name; b.querySelector('.st').textContent = 'locked'; } });
   const le = localStorage.getItem('sam10.timeBudget.local.lastExport'); if ($('lastExport')) $('lastExport').textContent = le || 'never';
@@ -753,6 +762,20 @@ function notify(k) {
 const fileIn = document.createElement('input'); fileIn.type = 'file'; fileIn.accept = 'audio/*'; fileIn.hidden = true; document.body.appendChild(fileIn);
 fileIn.addEventListener('change', () => { if (fileIn.files[0]) { ownFile = fileIn.files[0].name; S.alarmsound = 'own'; render(); } });
 
+// ---------- v0.13.002: ▶ test of "Tap sounds" / "Alert sounds" ----------
+// This page only plays tests: the chosen tile theme, both groups on (so a test also works while its switch is off).
+function soundSetup() { if (window.TBSounds) TBSounds.configure({ theme: S.theme, tap: true, alert: true, base: '../assets/sounds/' }); }
+function testSound(k) {
+  if (!window.TBSounds) return;
+  soundSetup();
+  const until = Date.now() + 3000;           // the files load after the first touch
+  (function go() {
+    const s = TBSounds.state();
+    if ((s.audio !== 'running' || s.loaded < s.of) && Date.now() < until) { setTimeout(go, 50); return; }
+    if (k === 'snd_alert') TBSounds.missed(); else { TBSounds.press(); setTimeout(() => TBSounds.release(), 95); }
+  })();
+}
+
 // ---------- events ----------
 let tt;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600); }
@@ -767,7 +790,8 @@ document.addEventListener('click', e => {
   }
   if (b.dataset.dismiss !== undefined) { $('notif').classList.remove('show', 'ring'); return; }
   if (b.dataset.test) {
-    if (b.dataset.test === 'sound') { toast(`▶ ${SOUNDNAME[S.alarmsound]} (sounds are not built yet)`); return; }
+    if (b.dataset.test === 'snd_tap' || b.dataset.test === 'snd_alert') { testSound(b.dataset.test); return; }
+    if (b.dataset.test === 'sound') { toast(`▶ ${SOUNDNAME[S.alarmsound]} (not built yet)`); return; }
     if (b.dataset.test === 'vib') { const ok = window.TBHaptics && TBHaptics.test(S.vibpat); toast(ok ? `▶ ${S.vibpat} vibration` : `${S.vibpat} vibration: this device can't vibrate (Android phones only)`); return; }   // 04l: real vibration
     notify(b.dataset.test); return;
   }

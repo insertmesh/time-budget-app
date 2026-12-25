@@ -35,6 +35,8 @@
   first tile, then runs by itself (flow.run), ✕ cancels. Sleep never starts by itself (bedtime card, chain, autopilot, morning).
   v0.11.013 F-110: no Undo on the tap screen and no countdown bars (replaces the Undo and bar notes above). Every wait before a
   default happens is 10 minutes (the plan's next tile: "When I forget to tap"). The Sleep screen keeps one Undo until wake-up.
+  v0.13.002: sounds (sounds.js, assets/sounds/, they follow the tile theme). A tile: press + release when the tap counts;
+  Sleep Undo; a wait that runs out while you look; missed tap; the reply to it. Settings snd_tap / snd_alert.
 -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
 <style>
@@ -266,6 +268,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 <script src="themes.js"></script>          <!-- 04l: tile theme switch -->
 <script src="screens/checkin.logic.js"></script>   <!-- v0.11.013 F-108: when Check-in / Check-out is offered -->
 <script src="haptics.js"></script>
+<script src="sounds.js"></script>      <!-- v0.13.002: tap and alert sounds (Web Audio) -->
 <script src="data/selfcare.js"></script>   <!-- 04l/04q5: "Don't care" → short gaps = Chores · Body care -->         <!-- 04l: vibration (Android; skipped where unsupported) -->
 <script>
 (function () {
@@ -1063,15 +1066,15 @@ function advance(t) {
     const c = F.confirm, cr = running();
     if (c && cr && c.id === cr.id && !c.at) c.at = t;
     const ap = F.actPend; if (ap && (!cr || ap.id !== cr.id)) F.actPend = null;   // 04v: a pick left over from another tile
-    if (c && cr && c.id === cr.id && !F.bed && t >= c.at + WAIT) lapseConfirm(c.at + WAIT);
-    else if (F.actPend && !F.bed && t >= F.actPend.at + WAIT) lapseActPend(F.actPend.at + WAIT);   // 04v: wait over = unplanned time
-    else if (p && t >= pEnd && (p.auto && !p.touched || mayAuto(pEnd))) expirePending(pEnd);
+    if (c && cr && c.id === cr.id && !F.bed && t >= c.at + WAIT) { ranOut(c.at + WAIT, t); lapseConfirm(c.at + WAIT); }
+    else if (F.actPend && !F.bed && t >= F.actPend.at + WAIT) { ranOut(F.actPend.at + WAIT, t); lapseActPend(F.actPend.at + WAIT); }   // 04v: wait over = unplanned time
+    else if (p && t >= pEnd && (p.auto && !p.touched || mayAuto(pEnd))) { ranOut(pEnd, t); expirePending(pEnd); }
     else if (userChainMovesOn(t)) { /* 04x: a chain started on this screen moved on (or ended) */ }
     else if (chainMovesOn(t)) { /* 04q5: a planned chain's next step started by itself */ }
     else if (planMovesOn(t)) { /* 04n: the plan's next tile waits */ }
     else if (!held && missedCheck(t)) { /* done in there */ }
     else if (F.day !== ldKey(t) && !(F.pending && t < pEnd)) startMorning(t);
-    else if (F.bed && t >= F.bed.shown + WAIT) expireBed();
+    else if (F.bed && t >= F.bed.shown + WAIT) { ranOut(F.bed.shown + WAIT, t); expireBed(); }
     else if (!F.morning && expWakeDue(t)) { const r = running(); F.morning = { step: 'asleep' }; F.expAsk = r.tap; }   // 04o: Sleep without a planned wake-up
     else if (!F.bed && !F.morning && F.bedDay !== ldKey(t) && t >= bedAt(t) && !ENV.day(ldKey(t)).noPlan) {   // 04o: a day without a plan has no bedtime card (16 h rule instead)
       const r = running();
@@ -1541,10 +1544,32 @@ let lastAlertMode = null, lastUserAct = 0;
 const ALERT_MODES = { tired: 1, 'bed-ask': 1, sleepq: 1, asleep: 1, missed: 1 };
 function alertCheck() {
   const m = mode();
-  if (m !== lastAlertMode && ALERT_MODES[m] && lastAlertMode !== null && Date.now() - lastUserAct > 3000 && window.TBHaptics) TBHaptics.alert();
+  const fresh = m !== lastAlertMode && ALERT_MODES[m] && lastAlertMode !== null && Date.now() - lastUserAct > 3000;
+  if (fresh && window.TBHaptics) TBHaptics.alert();
+  if (window.TBSounds) {   // v0.13.002: a new missed tap wins over a wait that ran out at the same moment
+    if (m === 'missed' && m !== lastAlertMode) { if (fresh && !document.hidden) TBSounds.missed(); }
+    else if (waitRanOut) TBSounds.barout();
+  }
+  waitRanOut = false;
+  const missedAt = M.missedMoment(S.entries); if (missedAt) S.flow.missedAt = missedAt;   // kept for the reply sound
   lastAlertMode = m;
 }
 document.addEventListener('pointerdown', () => { lastUserAct = Date.now(); }, true);
+// ---- v0.13.002 sounds: the tiles (the big one and those under Pick). A scroll ends in no click, so no release. ----
+let keyTap = false;                 // this click came from the keyboard: it has no finger-down before it
+const tileUnder = el => el && el.closest ? el.closest('[data-hero], [data-pick]') : null;
+function tilePress(ev) { if (tileUnder(ev.target) && window.TBSounds) TBSounds.press(); }
+document.addEventListener('pointerdown', ev => { if (ev.button === 0) tilePress(ev); }, true);
+// A tile tap counted: release, and right after it the reply when it answers a missed tap.
+function tileCounted(t) {
+  const F = S.flow, snd = window.TBSounds; if (!snd) return;
+  const reply = M.replyDue(F.missedAt, F.replied, t); if (reply) F.replied = F.missedAt;
+  const play = () => { snd.release(); if (reply) snd.reply(); };
+  if (keyTap) setTimeout(play, 95); else play();
+}
+// A wait ended by itself (advance): heard only while the app is open and visible, never as a catch-up.
+let waitRanOut = false, loading = false;
+function ranOut(due, t) { if (M.waitHeard(due, t, loading || document.hidden)) waitRanOut = true; }
 // ---- v0.11.013 F-108: the one check button ----
 function checkDue(t) {
   const C = window.TBCheckin, T = window.TBData; if (!C || !T) return null;
@@ -1636,9 +1661,9 @@ function heroTap(t) {
   if (m === 'sleepq') {
     readTimes();
     if (!F.morning.pick) { toast('Pick what happened first (one tap), then tap the tile.'); return; }
-    answerSleepQ(t); commit({ play: true }); return;
+    answerSleepQ(t); tileCounted(t); commit({ play: true }); return;
   }
-  if (m === 'bed-ask' || m === 'tired') { manualTap(t, () => startTile('sleep', null, t)); nightyShow = 'tap'; showAll = false; commit({ play: true }); return; }
+  if (m === 'bed-ask' || m === 'tired') { manualTap(t, () => startTile('sleep', null, t)); nightyShow = 'tap'; showAll = false; tileCounted(t); commit({ play: true }); return; }
   if (m === 'bed-why') {
     const w = F.bed.whyPick;
     if (!w) { toast('Pick why first (one tap), then tap the ? tile.'); return; }
@@ -1648,33 +1673,34 @@ function heroTap(t) {
     else startTile('stuck', w === 'None of ya business' ? 'private' : w, t, { approved: true });
     F.up = up;
     rewardMsg = 'Staying up: ' + w + '. Tomorrow\'s plan can adjust below.';
-    commit({ play: true }); return;
+    tileCounted(t); commit({ play: true }); return;
   }
-  if (m === 'bed-alt') { const a = F.bed.alt, up = { reason: TITLE[a], at: F.bed.at, tdone: null }; startTile(a, null, t); F.up = up; commit({ play: true }); return; }
-  if (m === 'missed') { choose('stuck', t); commit({ play: true }); return; }
-  if (m === 'pending') { const sl = F.pending.key === 'sleep'; manualTap(t, () => confirmPending(t)); if (sl) nightyShow = 'tap'; showAll = false; commit({ play: true }); return; }   // 04x (02t rule 1): the tiles close
+  if (m === 'bed-alt') { const a = F.bed.alt, up = { reason: TITLE[a], at: F.bed.at, tdone: null }; startTile(a, null, t); F.up = up; tileCounted(t); commit({ play: true }); return; }
+  if (m === 'missed') { choose('stuck', t); tileCounted(t); commit({ play: true }); return; }
+  if (m === 'pending') { const sl = F.pending.key === 'sleep'; manualTap(t, () => confirmPending(t)); if (sl) nightyShow = 'tap'; showAll = false; tileCounted(t); commit({ play: true }); return; }   // 04x (02t rule 1): the tiles close
   if (m === 'confirm') {                              // the tap keeps the counter
     r.approved = true; F.confirm = null;
     rewardMsg = TITLE[r.tile] + ' confirmed. It keeps counting.';
-    commit({ play: true }); return;
+    tileCounted(t); commit({ play: true }); return;
   }
   if (m === 'actpend') {                              // 04v: counts from the pick
     const a = F.actPend, at = Math.max(a.at, r.start);
-    F.actPend = null; setDetail(a.detail, at); commit({ play: true }); return;
+    F.actPend = null; setDetail(a.detail, at); tileCounted(t); commit({ play: true }); return;
   }
-  if (m === 'idle') { manualTap(t, () => startTile(PLAN[S.plan.idx][0], PLAN[S.plan.idx][1], t)); commit({ play: true }); return; }
+  if (m === 'idle') { manualTap(t, () => startTile(PLAN[S.plan.idx][0], PLAN[S.plan.idx][1], t)); tileCounted(t); commit({ play: true }); return; }
   playArt($$('#hero .stage > .art'));               // tapping the running tile again changes nothing
 }
 document.addEventListener('click', ev => {
   if (window.parent !== window) window.parent.postMessage({ tbUserTap: 1 }, '*');   // sync (04f): a tap may renew the Google sign-in
   if (!started) begin();                              // a tap before the first sync finished: go with what we have
   const q = s => ev.target.closest(s), t = now(), F = S.flow; let b;
+  keyTap = ev.detail === 0; if (keyTap) tilePress(ev);
   forceAuto = true;                                    // you are here and tapping: missed time is sorted now, even before sync
   const moved = advance(t);
   forceAuto = false;
   if (moved) { renderAll(); return; }                  // a wait ran out a moment ago: show that first
   if ((b = q('[data-undo]'))) {                         // v0.11.013 F-110: the Sleep screen's Undo
-    if (sleepUndoShown(t)) { undoSleep(t); nightyShow = null; showAll = null; commit({ top: true }); } else renderAll();
+    if (sleepUndoShown(t)) { undoSleep(t); if (window.TBSounds) TBSounds.undo(); nightyShow = null; showAll = null; commit({ top: true }); } else renderAll();
     return;
   }
   if ((b = q('[data-nighty]'))) { nightyShow = b.dataset.nighty === 'close' ? 'closed' : null; renderNight(); return; }
@@ -1713,13 +1739,13 @@ document.addEventListener('click', ev => {
   if ((b = q('[data-pick]'))) {
     const k = b.dataset.pick, r = running(), m = mode();
     playArt(b.querySelector('.art'));
-    if (m.startsWith('bed') && k === 'sleep') { F.bed.phase = 'ask'; F.bed.alt = null; F.bed.whyPick = null; showAll = null; commit(); return; }   // 04m: back to the Sleep card
-    if (m === 'tired' && k === 'sleep') { manualTap(t, () => startTile('sleep', null, t)); nightyShow = 'tap'; showAll = false; commit({ play: true }); return; }   // 04o
-    if (m === 'tired') { tiredNotYet(t); if (r && r.tile === k) { showAll = null; commit(); return; } }   // 04o: picking another tile = not yet
-    if (m.startsWith('bed')) { F.bed.phase = 'alt'; F.bed.alt = k; F.bed.whyPick = null; showAll = null; commit(); return; }
+    if (m.startsWith('bed') && k === 'sleep') { F.bed.phase = 'ask'; F.bed.alt = null; F.bed.whyPick = null; showAll = null; tileCounted(t); commit(); return; }   // 04m: back to the Sleep card
+    if (m === 'tired' && k === 'sleep') { manualTap(t, () => startTile('sleep', null, t)); nightyShow = 'tap'; showAll = false; tileCounted(t); commit({ play: true }); return; }   // 04o
+    if (m === 'tired') { tiredNotYet(t); if (r && r.tile === k) { showAll = null; tileCounted(t); commit(); return; } }   // 04o: picking another tile = not yet
+    if (m.startsWith('bed')) { F.bed.phase = 'alt'; F.bed.alt = k; F.bed.whyPick = null; showAll = null; tileCounted(t); commit(); return; }
     if ((m === 'run' || m === 'confirm' || m === 'actpend') && r.tile === k) { const rw = $('reward'); rw.textContent = 'Already running. Same tile, nothing changed.'; return; }
     if (m === 'pending' && F.pending.key === k) return;
-    propose(k, null, t, { user: true }); showAll = true; commit({ top: true }); return;   // 04x (02t rule 1): waits grey, the tiles stay open
+    propose(k, null, t, { user: true }); showAll = true; tileCounted(t); commit({ top: true }); return;   // 04x (02t rule 1): waits grey, the tiles stay open
   }
   if ((b = q('[data-upnext]'))) {                        // 04q5: the "Next: …" / "Overdue: …" line → that tile waits (grey)
     propose(b.dataset.upnext, b.dataset.upd || null, t, { user: true }); showAll = null; commit({ top: true }); return;
@@ -1847,7 +1873,7 @@ function tiredCue(t) {
   return cue && Object.assign(cue, { up, c });
 }
 function tiredNotYet(t) { const tc = tiredCue(t); if (tc) S.flow.tired = { up: tc.up, snooze: t + tc.c.notYet * 60000 }; }
-// 04l: Tap screen look from Settings: tile theme, idle motion, tile shadow (body classes; CSS above) + vibration settings
+// 04l: Tap screen look from Settings: tile theme, idle motion, tile shadow (body classes; CSS above) + vibration and sound settings
 function applyLook(T) {
   const g = (k, d) => { try { return T.setting(k, d); } catch (e) { return d; } };
   THEME = window.TBThemes ? TBThemes.norm(g('theme', 'felt')) : 'felt';
@@ -1855,6 +1881,8 @@ function applyLook(T) {
   b.classList.remove('idle-0', 'idle-1', 'idle-2', 'idle-3', 'shadow-none', 'shadow-soft', 'shadow-drop');
   b.classList.add('idle-' + (/^[0-3]$/.test(idle) ? idle : '2'), 'shadow-' + (['none', 'soft', 'drop'].includes(shadow) ? shadow : 'drop'));
   if (window.TBHaptics) TBHaptics.configure({ vibrate: g('vibrate', true), pattern: g('vibpat', 'short') });
+  const on = v => v !== false && v !== 'false';
+  if (window.TBSounds) TBSounds.configure({ theme: THEME, tap: on(g('snd_tap', true)), alert: on(g('snd_alert', true)) });
   if (window.TBThemes && !$('themeCss')) { const s = document.createElement('style'); s.id = 'themeCss'; s.textContent = TBThemes.CSS; document.head.appendChild(s); }
 }
 function links() {
@@ -1907,7 +1935,7 @@ load();
 // so this device does not act on old data. Without sync (or opened alone / from disk) it starts at once.
 const SYNC = (() => { try { return window.parent !== window && window.parent.TBSync && window.parent.TBSync.info().on ? window.parent.TBSync : null; } catch (e) { return null; } })();
 let started = false;
-function begin() { if (started) return; started = true; load(); links(); advance(now()); renderAll(); }
+function begin() { if (started) return; started = true; load(); links(); loading = true; advance(now()); loading = false; renderAll(); }
 if (SYNC) { renderAll(); SYNC.ready.then(begin, begin); } else begin();
 if (!storageOk) toast('This browser blocks saving. Taps will be lost on reload.', true);
 })();

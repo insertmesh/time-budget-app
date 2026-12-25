@@ -118,6 +118,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 })();</script>
 <script src="themes.data.js"></script>   <!-- 04l: tile themes for the Tap tab icon -->
 <script src="themes.js"></script>
+<script src="screens/games.list.js"></script>   <!-- F-128: the mini games that may be opened -->
 <script>
 (function () {
 // v0.11.012 F-103: changes the old version had not accepted yet are saved at the first start, for every screen
@@ -177,17 +178,18 @@ const PAGE = {
   categories: 'screens/categories.html', goals: 'screens/categories.html#goals',   // REAL (04h)
   settings: 'screens/settings.html',   // REAL (04h)
 
-  rules: 'screens/rules.html', tour: 'screens/tour.html',   // REAL (04l): texts from 02f_content
+  rules: 'screens/rules.html', tour: 'screens/tour.html', games: 'screens/games.html',   // REAL (04l): texts from 02f_content
+  game: 'games/index.html',                        // F-128: one mini game (?game=<key>), on top of Games
 
   checkin: 'screens/checkin.html', journey: 'screens/journey.html', yes: 'screens/plans.html#goals', more: null,   // checkin/journey: REAL (04h) · 04q7: Yes-check retired → Plans → Goals ("Can I say yes?")
   sync: 'sync.html',                               // REAL screen (04f): Google Drive sync; moves into Settings when Settings is built
   feedback: '../feedback/index.html'               // REAL (04i): feedback page with the Google Form; gets ?from=app&screen=<last screen>
 };
-const REAL = { tap: 1, plans: 1, overviews: 1, rewards: 1, checkin: 1, more: 1, sync: 1, feedback: 1, categories: 1, goals: 1, settings: 1, journey: 1, rules: 1, tour: 1, yes: 1 };         // screens that work for real (no "Preview" label)
+const REAL = { tap: 1, plans: 1, overviews: 1, rewards: 1, checkin: 1, more: 1, sync: 1, feedback: 1, categories: 1, goals: 1, settings: 1, journey: 1, rules: 1, tour: 1, yes: 1, games: 1, game: 1 };         // screens that work for real (no "Preview" label)
 const TITLE = { tap: 'Tap', plans: 'Plans', overviews: 'Overviews', rewards: 'Rewards', more: 'More', categories: 'Categories', goals: 'Goals',
-  settings: 'Settings', rules: 'Rules', tour: 'Tour', checkin: 'Daily check', journey: 'Journey', yes: 'Yes-check', sync: 'Sync', feedback: 'Feedback' };
+  settings: 'Settings', rules: 'Rules', tour: 'Tour', checkin: 'Daily check', journey: 'Journey', yes: 'Yes-check', sync: 'Sync', feedback: 'Feedback', games: 'Games', game: 'Games' };
 // v0.11.012 F-102: the pages that have no other fixed place, sorted by name. Goals is in Plans, Sync and Settings are on the Settings tab.
-const MORE = [['categories','▤','Categories'],['checkin','☾','Daily check'],['feedback','✎','Feedback & bugs'],['journey','➶','Journey'],['rules','?','Rules'],['tour','▶','Tour']];
+const MORE = [['categories','▤','Categories'],['checkin','☾','Daily check'],['feedback','✎','Feedback & bugs'],['games','⚄','Games'],['journey','➶','Journey'],['rules','?','Rules'],['tour','▶','Tour']];
 const MOCK = { plans: '/02a_plans/plans.html', overviews: '/02c_overviews/overviews.html', rewards: '/02d_rewards/rewards.html',
   settings: '/02e_settings/settings.html', checkin: '/06_checkin/checkin.html', journey: '/07_journey/journey.html' };
 const pathOf = u => decodeURIComponent(new URL(u, location.href).pathname);
@@ -207,7 +209,7 @@ const cur = () => S.stacks[S.tab][S.stacks[S.tab].length - 1];
 
 function makeFrame(entry) {
   const f = document.createElement('iframe');
-  f.title = TITLE[entry.id];
+  f.title = entry.title || TITLE[entry.id];
   if (entry.id === 'more') { f.srcdoc = moreDoc(); f.onload = refreshMore; } else f.src = entry.url;
   $('frames').appendChild(f);
   entry.frame = f;
@@ -248,6 +250,11 @@ window.addEventListener('message', e => {
   if (m.tbPush === 'feedback') return push('feedback', PAGE.feedback + '?from=app&screen=' + (S.last || 'settings'));   // 04i: preselect the last screen seen (none = Settings all the time)
   if (m.tbPush === 'settings') return openSettings(m.hash);   // v0.11.012 F-101: every way to Settings goes to its tab
   if (m.tbPush === 'more') return openMore();                 // v0.11.012 F-102
+  if (m.tbPush === 'game') {                                  // F-128: only keys from the list reach the address
+    const g = GAMES.find(x => x.key === m.game);
+    if (g) push('game', PAGE.game + '?game=' + g.key, g.name);
+    return;
+  }
   if (m.tbPush === 'tap' && !m.hash) return toTap();          // v0.11.013 F-108
   if (m.tbPush && PAGE[m.tbPush]) {                // 04h: real screens call TBDefaults.go(key, hash)
     const url = PAGE[m.tbPush] && m.hash ? PAGE[m.tbPush].split('#')[0] + '#' + String(m.hash).replace(/^#/, '') : undefined;
@@ -309,7 +316,7 @@ function openMore() {
   st.splice(1).forEach(e => e.frame && e.frame.remove());
   S.tab = 'settings'; push('more');
 }
-function push(id, url) { S.stacks[S.tab].push({ id, url: url || PAGE[id] }); show(); }
+function push(id, url, title) { S.stacks[S.tab].push({ id, url: url || PAGE[id], title }); show(); }
 function back() {
   const st = S.stacks[S.tab];
   if (st.length > 1) { const e = st.pop(); if (e.frame) e.frame.remove(); show(); }
@@ -341,7 +348,7 @@ window.addEventListener('popstate', e => {
 /* ---------- draw ---------- */
 function show() {
   const e = cur();
-  if (!['more', 'feedback', 'settings'].includes(e.id)) S.last = e.id;   // 04i: the screen a feedback is most likely about · v0.11.013 F-110: the one seen before Settings
+  if (!['more', 'feedback', 'settings', 'game'].includes(e.id)) S.last = e.id;   // 04i: the screen a feedback is most likely about · v0.11.013 F-110: the one seen before Settings
   const fresh = !e.frame;
   if (fresh) makeFrame(e);
   [...$('frames').children].forEach(f => {   // v0.11.012 F-104: a screen that goes out of sight is told (it sends what waits)
@@ -350,7 +357,7 @@ function show() {
   });
   const st = S.stacks[S.tab], sh = $('subhead');
   sh.hidden = st.length < 2;
-  if (!sh.hidden) sh.innerHTML = `<button class="backbtn" id="subBack"><span class="chev">‹</span>${TITLE[st[st.length - 2].id]}</button><b>${TITLE[e.id]}</b>`;
+  if (!sh.hidden) sh.innerHTML = `<button class="backbtn" id="subBack"><span class="chev">‹</span>${TITLE[st[st.length - 2].id]}</button><b>${e.title || TITLE[e.id]}</b>`;
   if (S.tab !== 'tap') S.covered = false;
   $('preview').hidden = !!REAL[e.id];                         // label every design-only screen (04d)
   if (e.id === 'more') refreshMore();                          // fresh sync line

@@ -209,7 +209,7 @@ function renderRewards(st) {
   const targetDay = R.slotDate(st.today, C.hmMin(new Date().toTimeString().slice(0, 5)));
   const targetLabel = DAYS[(C.weekday(targetDay) + 6) % 7];
   const curTheme = FX.pickSkin(TBData);
-  const curSound = set('pack', 'felt');
+  const curSound = set('pack', 'theme') === 'theme' ? 'felt' : set('pack', 'theme');   // 'theme' = Settings "Match my theme"
 
   page.innerHTML = `<h2>Rewards</h2>
     <div class="wallet">${FX.ico()}<span class="n">${w}</span><span class="lbl">${esc(sk.pts)} to spend</span></div>

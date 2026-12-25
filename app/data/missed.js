@@ -383,7 +383,17 @@
     return false;
   }
 
-  const api = { NOPLAN_MS, AUTO_AWAKE_MS, CHANGE_MS, addDays, tapFirst, isUnplanned, isAutoMade, isAutopilot, running, joinSlots, planPmin, wakeAfter, timeline, planAt, awakeBetween,
+  /* ---------- sounds (v0.13.002): when the two time-bound ones are due ---------- */
+  const REPLY_MS = 5 * MIN;           // a tile tapped this soon after a missed tap gets the reply sound
+  const LATE_MS = 5000;               // a wait noticed later than this is a catch-up, not a wait running out in front of you
+  // Is a wait that was due at `due` heard at `now`? away = the app is hidden or still loading.
+  const waitHeard = (due, now, away) => !away && now - due <= LATE_MS;
+  // The missed-tap moment of what runs now: when the app itself made it unplanned time, else null.
+  const missedMoment = entries => { const r = running(entries); return isUnplanned(r) && (isAutoMade(r) || /^un_/.test(r.id)) && r.autoAt || null; };   // un_ = made by makeUnplanned; the very first entry has no autoFrom
+  // Does a counted tile tap at `now` get the reply sound? missed = the last missed-tap moment, replied = the one already answered.
+  const replyDue = (missed, replied, now) => missed != null && missed !== replied && now >= missed && now - missed <= REPLY_MS;
+
+  const api = { REPLY_MS, LATE_MS, waitHeard, missedMoment, replyDue, NOPLAN_MS, AUTO_AWAKE_MS, CHANGE_MS, addDays, tapFirst, isUnplanned, isAutoMade, isAutopilot, running, joinSlots, planPmin, wakeAfter, timeline, planAt, awakeBetween,
     dueAt, markDeleted, makeUnplanned, lapseConfirm, autoBlock, catchUp, missedSpan, replaceSpan, planParts, chooseAsPlanned, chooseStill, chooseUnplanned,
     chainNext, nextSuggestion, longEntries, cutToUnplanned,
     planEndOf, nextPlanned, noPlanLeft, changeRows, rejoinTap };

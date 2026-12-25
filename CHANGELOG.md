@@ -2,6 +2,12 @@
 All notable changes to this project. Newest first.
 Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 
+## [Unreleased]
+### Added
+- Settings → "⋯ More" has a page "Games": ten mini games can be played there as a test version with example data.
+- Tap screen: sounds that match your tile theme, for tapping a tile, Undo, a wait that runs out, a missed tap and the tap after it.
+- Settings: switches "Tap sounds" and "Alert sounds", each with a ▶ test.
+
 ## [v0.13] - 2026-12-25
 ### Added
 - Daily check: a second step "Plan" lists bedtime and wake-up differences, new dates and unplanned time. A tap opens that day in Plans, with "← Daily check" to come back.

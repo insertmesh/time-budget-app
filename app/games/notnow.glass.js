@@ -1,0 +1,18 @@
+/* Not now!, design B: a stained glass window at night. Pane by pane the round window lights up; distractions are ravens, good things are bright little birds. */
+TBG.ART.notnow_b = (() => {
+  const R = TBG.rnd, N = 20, LEAD = '#0a0b10', P = (r, a) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
+  const pane = (r0, r1, a0, a1, c, x = '') => `<path ${x} d="M${P(r0, a0)}L${P(r1, a0)}A${r1} ${r1} 0 0 1 ${P(r1, a1)}L${P(r0, a1)}A${r0} ${r0} 0 0 0 ${P(r0, a0)}z" fill="${c}"/>`;
+  const NIGHT = ['#142a63', '#1b3a82', '#0f2050', '#23499a', '#182e70', '#1f2f7d', '#2b2470', '#123a6b'], GLOW = ['#ffd23f', '#ff9a2e', '#ff5a3c', '#ff4f86', '#c86bff'];
+  const cr = (r, i) => r + (R(i) - .5) * 22, rings = [122, 172, 232, 300, 380, 470];
+  const sky = rings.slice(0, -1).map((r, k) => { const n = 14 + k * 3; return Array.from({ length: n }, (_, i) => { const a = i / n * 6.2832 + k * .2, b = (i + 1) / n * 6.2832 + k * .2, s = (q, j) => q === 0 ? 122 : cr(rings[q], q * 50 + j % n); return `<path d="M${P(s(k, i), a)}L${P(s(k + 1, i), a)}L${P(s(k + 1, i + 1), b)}L${P(s(k, i + 1), b)}z" fill="${R(k * 40 + i) > .93 ? '#e9c75a' : NIGHT[Math.floor(R(i * 7 + k * 31) * 8)]}"/>`; }).join(''); }).join('');
+  const bird = (i, good) => { const [a, b, c, d] = good ? [['#7be0a0', '#c9f5a8', '#3fb58a', '#ffd23f'], ['#7fd6f5', '#d6f3ff', '#3f9fd0', '#ffb02e'], ['#ffe27a', '#fff6c2', '#f2b632', '#ff7a3c'], ['#ffb0c8', '#ffe3ea', '#f2789e', '#ffd23f']][i] : [['#c22a3a', '#ff6a5c', '#7d1430', '#ffb02e'], ['#8a2fb0', '#c77be8', '#521a78', '#ffd23f'], ['#d1491f', '#ff9a5c', '#8a2512', '#ffe27a'], ['#b0246e', '#f26aa8', '#6e1248', '#ffb02e'], ['#6a35c9', '#a98af5', '#3a1a86', '#ff7a3c'], ['#a8202a', '#f0625c', '#64101f', '#ffd23f']][i];
+    return `<svg class="bug" viewBox="-58 -50 116 96"><g stroke="${LEAD}" stroke-width="3" stroke-linejoin="round">${good ? `<path d="M-22 6L-56-8-50 6-56 18z" fill="${c}"/>` : `<path d="M-22 6L-57-10-50 2-58 8-49 13-55 24z" fill="${c}"/>`}<path d="M28-16Q26-36 40-36 52-34 50-18L34-4z" fill="${b}"/><path d="M49-28L${good ? 57 : 58}-${good ? 23 : 20} 49-19z" fill="${d}"/><path d="M-26 6Q-20-24 12-22 34-20 36-4 34 28 2 30-20 28-26 6z" fill="${a}"/><path d="M-26 6Q-24 28 2 30L6 14z" fill="${c}"/><g class="flap"><path d="M-14-14L-34-46-16-42-8-49 2-40 14-46 18-18z" fill="${b}"/><path d="M-6-16L-16-42M6-18L2-40" fill="none"/></g></g><circle cx="42" cy="-27" r="3.4" fill="${LEAD}"/>${good ? '' : `<path d="M35-34l10 4" stroke="${LEAD}" stroke-width="3.2"/>`}</svg>`; };
+  let p = [];
+  return { flip: true, near: 116,
+    scene: `<rect x="-600" y="-800" width="1200" height="1600" fill="${LEAD}"/><g stroke="${LEAD}" stroke-width="4" stroke-linejoin="round">${sky}</g>`,
+    ring: `<defs><radialGradient id="lamp"><stop offset=".5" stop-color="#ffcf6a" stop-opacity=".55"/><stop offset="1" stop-color="#ffcf6a" stop-opacity="0"/></radialGradient></defs><circle id="halo" r="190" fill="url(#lamp)" opacity="0"/><circle r="122" fill="${LEAD}"/><g stroke="${LEAD}" stroke-width="4">${Array.from({ length: N }, (_, i) => { const a = (i / N) * 6.2832 - 1.5708, b = ((i + 1) / N) * 6.2832 - 1.5708; return `<g class="pane" data-p="${i}">${pane(95, 118, a, b, GLOW[i % 5])}${pane(68, 95, a, b, GLOW[(i + 2) % 5])}</g>`; }).join('')}</g><circle r="68" fill="#fbe9b7" stroke="${LEAD}" stroke-width="6"/>`,
+    begin(g) { p = Array.from({ length: N }, (_, i) => g.querySelector(`[data-p="${i}"]`)); p.halo = g.querySelector('#halo'); },
+    progress(k) { p.forEach((e, i) => { const t = Math.max(.13, Math.min(1, k * N - i)); if (e._t !== t) { e._t = t; e.setAttribute('opacity', t); } }); p.halo.setAttribute('opacity', k); },
+    pest: (i, good, icon) => bird(i, good) + `<i>${icon}</i>`
+  };
+})();
