@@ -7,7 +7,7 @@ TBG.GAMES.tower = (st, S) => {
   st.innerHTML = '<div class="tower"><canvas></canvas><div class="hud"><b id="cnt"></b><span id="spare"></span></div></div>';
   const cv = st.querySelector('canvas'), g = cv.getContext('2d'), art = TBG.ART['tower_' + S.design](g, W);
   let k = 1, H = 560, w = null, halt = null, T = 0;
-  function size() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); k = r.width / W * d; cv.width = r.width * d; cv.height = r.height * d; H = r.height / r.width * W; }
+  function size() { const r = cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); k = r.width / W * d; cv.width = r.width * d; cv.height = r.height * d; H = r.height / r.width * W; }
   const ro = new ResizeObserver(() => { size(); draw(); }); ro.observe(cv);
 
   const topY = () => w.pile.reduce((a, p) => a + p.h, w.base.y), swingY = () => topY() + 190, trayW = L => Math.max(120, 210 - L * 14);

@@ -9,14 +9,14 @@ TBG.GAMES.paint = (st, S) => {
     <div class="row">${SIZES.map((s, i) => `<button type="button" class="tool" data-w="${i}" aria-label="Brush ${i + 1}"><i style="width:${8 + i * 8}px;height:${8 + i * 8}px"></i></button>`).join('')}<button type="button" class="tool" id="undo">Undo</button><button type="button" class="tool main" id="ready">Done</button></div></div><div class="gal" hidden></div></div>`;
   const cv = st.querySelector('canvas'), g = cv.getContext('2d'), $ = s => st.querySelector(s), tools = $('.tools'), gal = $('.gal');
   let k = 1, H = 560, w = null, T = 0, col = 0, wid = 1, last = '', stopShow = null, view = null;
-  const pad = K.layer(320, art.brush);
+  const pad = K.layer(320, art.brush, 3);
 
   // ---- gallery store (this device only); starts with a few example pictures
   function sample(a, c, name, cols) { return { a, c, l: LOOK, s: K.fields[name].map((l, i) => ({ c: art.colours[cols[i % cols.length]], w: i ? 7 : 11, p: K.walk([l], 4).flatMap(p => [Math.round(p[0] * 2.7 + 25 + Math.sin(p[1] / 5) * 2), Math.round(p[1] * 2.7 + 25 + Math.cos(p[0] / 6) * 2)]) })) }; }
   function read() { if (S.gallery) return S.gallery; try { S.gallery = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } if (!Array.isArray(S.gallery)) S.gallery = [sample('Coffee / breakfast', 'a06', 'teacup', [1, 3, 5, 6, 6]), sample('Making music', 'a04', 'guitar', [2, 2, 6, 0, 0, 1, 6]), sample('School run', 'a08', 'car', [0, 6, 6, 3, 3]), sample('Cooking', 'a06', 'fish', [3, 4, 6])]; return S.gallery; }
   function write() { try { localStorage.setItem(KEY, JSON.stringify(S.gallery)); } catch (e) { } }
 
-  function size() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); k = r.width / W * d; cv.width = r.width * d; cv.height = r.height * d; H = r.height / r.width * W; }
+  function size() { const r = cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); k = r.width / W * d; cv.width = r.width * d; cv.height = r.height * d; H = r.height / r.width * W; }
   const ro = new ResizeObserver(() => { size(); draw(); }); ro.observe(cv);
   const spot = () => { const s = Math.min(320, H - 76 - 142); return { x: 180 - s / 2, y: 76, s }; };
   function start(limit) {
@@ -33,7 +33,7 @@ TBG.GAMES.paint = (st, S) => {
   function intro() { const b = again(); TBG.panel(st, `<h1>Paint it</h1><p class="pay">${TBG.left()}</p>`, b.concat([['Gallery', () => open(), true]])); }
 
   // ---- gallery
-  function frame(p, px) { const c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1); c.width = c.height = px * d; const x = c.getContext('2d'), L = K.layer(320, TBG.ART['paint_' + p.l].brush); x.scale(px * d / 320, px * d / 320); const show = n => { TBG.ART['paint_' + p.l].paper(x, 320); L.all(p.s, n); x.drawImage(L.c, 0, 0, 320, 320); }; show(); c.show = show; return c; }
+  function frame(p, px) { const c = document.createElement('canvas'), d = Math.min(3, devicePixelRatio || 1); c.width = c.height = px * d; const x = c.getContext('2d'), L = K.layer(320, TBG.ART['paint_' + p.l].brush); x.scale(px * d / 320, px * d / 320); const show = n => { TBG.ART['paint_' + p.l].paper(x, 320); L.all(p.s, n); x.drawImage(L.c, 0, 0, 320, 320); }; show(); c.show = show; return c; }
   function open() {
     if (w) w = null; hud(); tools.hidden = true; gal.hidden = false; close1(); const all = read(); gal.innerHTML = `<div class="bar"><b>Gallery</b><button type="button" class="tool main" id="shut">Close</button></div><div class="hall"></div>`; const hall = gal.querySelector('.hall');
     Object.entries(CATS).forEach(([c, n]) => { const list = all.filter(p => p.c === c); if (!list.length) return; const box = document.createElement('section'); box.innerHTML = `<h2><img src="tiles/${S.tiles}_${c}.webp" alt="">${n}</h2><div class="hang"></div>`; list.forEach(p => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pic'; b.append(frame(p, 132)); const s = document.createElement('span'); s.textContent = p.a; b.append(s); b.onclick = () => look(p); box.lastChild.append(b); }); hall.append(box); });

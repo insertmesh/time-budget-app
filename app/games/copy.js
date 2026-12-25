@@ -6,8 +6,8 @@ TBG.GAMES.copy = (st, S) => {
   'use strict';
   const W = 360, K = TBG.SKETCH, PICS = 3, calm = S.speed === 'calm', art = TBG.ART['copy_' + S.design], AREA = 340;
   st.innerHTML = `<div class="tower copy"><canvas style="touch-action:none"></canvas><div class="hud"><b id="cnt"></b><span id="spare"></span></div><div class="tools" hidden><div class="row"><button type="button" class="tool" id="undo">Undo</button><button type="button" class="tool" id="peek"></button><button type="button" class="tool main" id="ready">Done</button></div></div></div>`;
-  const cv = st.querySelector('canvas'), g = cv.getContext('2d'), $ = s => st.querySelector(s), tools = $('.tools'), pad = K.layer(AREA, art.brush); let k = 1, H = 560, w = null, T = 0, id = null, last = [];
-  function size() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); k = r.width / W * d; cv.width = r.width * d; cv.height = r.height * d; H = r.height / r.width * W; }
+  const cv = st.querySelector('canvas'), g = cv.getContext('2d'), $ = s => st.querySelector(s), tools = $('.tools'), pad = K.layer(AREA, art.brush, 3); let k = 1, H = 560, w = null, T = 0, id = null, last = [];
+  function size() { const r = cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); k = r.width / W * d; cv.width = r.width * d; cv.height = r.height * d; H = r.height / r.width * W; }
   const ro = new ResizeObserver(() => { size(); draw(); }); ro.observe(cv); const spot = () => { const s = Math.min(AREA, H - 62 - 74); return { x: 180 - s / 2, y: 62, s }; };
   const time = L => Math.max(calm ? 5 : 3, (calm ? 10 : 7) - (L - 1) * .7);
   function motif(L) {                                       // lines in a 100 x 100 field

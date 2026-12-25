@@ -135,8 +135,8 @@
   function beep(kind) {
     try {
       const ac = new (root.AudioContext || root.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain();
-      const f = { felt: [420, 'sine'], synth: [660, 'square'], chalk: [1800, 'sawtooth'], silly: [220, 'triangle'], good: [660, 'sine'], neutral: [440, 'sine'], bad: [220, 'sine'] }[kind] || [440, 'sine'];
-      o.type = f[1]; o.frequency.setValueAtTime(f[0], ac.currentTime); o.frequency.exponentialRampToValueAtTime(f[0] * (kind === 'silly' ? 2.5 : kind === 'bad' ? .7 : 1.5), ac.currentTime + .12);
+      const f = { good: [660, 'sine'], neutral: [440, 'sine'], bad: [220, 'sine'] }[kind] || [440, 'sine'];
+      o.type = f[1]; o.frequency.setValueAtTime(f[0], ac.currentTime); o.frequency.exponentialRampToValueAtTime(f[0] * (kind === 'bad' ? .7 : 1.5), ac.currentTime + .12);
       g.gain.setValueAtTime(.18, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + .25);
       o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .26);
     } catch (e) { /* no sound */ }

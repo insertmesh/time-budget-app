@@ -166,6 +166,7 @@
     if (t === 'offline') return 'No connection. Try again when online.';
     if (t === 'popup_closed' || t === 'popup_failed_to_open') return 'Google\'s window was closed or blocked. Tap again.';
     if (t === 'expired' || t === 'needtap') return 'Sign-in ran out. Tap "Sync now" again.';
+    if (t === 'ratelimit' || t === 'nocal') return e.message;
     return 'Calendar sync failed: ' + ((e && e.message) || 'unknown error');
   }
   function statusText(st, nowMs) {

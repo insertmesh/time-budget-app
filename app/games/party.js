@@ -8,7 +8,7 @@ TBG.GAMES.party = (st, S) => {
   st.innerHTML = '<div class="party"><canvas></canvas><div class="hud"><b id="cnt"></b><span id="clock"></span></div></div>';
   const cv = st.querySelector('canvas'), g = cv.getContext('2d'), art = TBG.ART['party_' + S.design](g, W);
   let k = 1, H = 560, w = null, halt = null, T = 0;
-  function size() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); k = r.width / W * d; cv.width = r.width * d; cv.height = r.height * d; H = r.height / r.width * W; }
+  function size() { const r = cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); k = r.width / W * d; cv.width = r.width * d; cv.height = r.height * d; H = r.height / r.width * W; }
   const ro = new ResizeObserver(() => { size(); draw(); }); ro.observe(cv);
 
   // what can be in the way: w = width, y0-y1 = height range that hits you; from = first level it appears in

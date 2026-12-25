@@ -8,12 +8,13 @@
 <script src="../data/sleep.js"></script>
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
-<script src="../data/reward_store.js"></script>   <!-- v0.13.003 F-132: unlocks + sound pack of this session -->
+<script src="../data/reward_store.js"></script>   <!-- v0.13.003 F-132: unlocks of this session -->
 <script src="../data/holidays.js"></script><script src="../data/plan_engine.js"></script>   <!-- 04q6: plan setting defaults (TBPlanEngine.SETTINGS); precached by sw.js -->
 <script src="settings.logic.js"></script>
 <script src="abar.js"></script>   <!-- F-083: same bar look as Plans (TBBar.css) -->
 <script src="../haptics.js"></script>   <!-- 04l: vibration test -->
 <script src="../sounds.js"></script>    <!-- v0.13.002: sound tests -->
+<script src="rewards.fx.js"></script>   <!-- F-141: theme names + icons (TBFX.SKINS, TBFX.ICON) -->
 <script src="../sync/google.js"></script>            <!-- 05b: calendar sync (same Google sign-in as Drive) -->
 <script src="../calendar/calendar.logic.js"></script>
 <script src="../calendar/calendar.js"></script>
@@ -165,6 +166,7 @@ select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; b
 .pop { font-weight: 800; color: var(--gold); }
 .wallet { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 12px; font-weight: 800; background: var(--gold-soft); color: var(--gold); font-size: 14px; }
 .wallet.neutral { background: var(--accent-soft); color: var(--accent); }
+.wallet svg { width: 16px; height: 16px; }
 .themes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 6px; }
 .theme { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; text-align: left; background: var(--surface); }
 .theme[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -195,6 +197,7 @@ select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; b
 body { padding: 0; }
 .phone { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; height: 100vh; height: 100dvh; }
 </style>
+<style>#walletPv svg rect[fill="#F3EFE0"] { stroke: #5a4a2c; stroke-width: 1.2; } /* cream chalk on a cream pill */</style>
 <style id="tb-nosel">/* F-089: no text on any screen is selectable (a tap on a word opened Android's search bar); boxes stay selectable */
 html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; }</style>
@@ -466,9 +469,6 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         <div class="sub" id="soundsSub">
           <div class="small"><b>Play a sound for</b></div>
           <div class="chips" style="margin-top:4px" id="soundTypes"></div>
-          <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="small"><b>Sound pack</b></span>
-            <span><select data-sel="pack"><option value="theme">Match my theme</option><option value="synth" disabled>Synth · locked (Rewards)</option><option value="silly" disabled>Silly · locked (Rewards)</option></select>
-            <button class="textlink" type="button" data-toast="▶ Not built yet.">▶</button></span></div>
         </div>
       </div>
       <div class="row" data-key="theme">
@@ -549,7 +549,7 @@ const DEF = {
   ...TBSettingsLogic.planDefaults(window.TBPlanEngine && TBPlanEngine.SETTINGS),   // 04q6: slider, autofill, planday, workmin, workfrom, workto (engine types)
   chains: true, chainwhen: 'unplanned',
   selfcare: 'log', toilet: false, bath: 'chill',
-  comments: true, sounds: false, snd_good: true, snd_neutral: true, snd_bad: false, pack: 'theme', theme: 'felt', plain: false,
+  comments: true, sounds: false, snd_good: true, snd_neutral: true, snd_bad: false, theme: 'felt', plain: false,
   snd_tap: true, snd_alert: true,      // v0.13.002: tap sounds / alert sounds on the Tap screen
   snd_undo: false,                     // v0.13.003 F-130: Undo sound, on every page with an Undo
   calsync: 'off', allday_show: true,
@@ -579,7 +579,7 @@ $('alerts').innerHTML = ALERTS.map(([k, n, h]) => `<div class="row" data-key="${
       <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px"><span class="small"><b>For</b></span><span class="seg" data-seg="al_next_which"><button type="button" data-v="all">all planned blocks</button><button type="button" data-v="fixed">only fixed times</button></span></div>` : ''}
   </div></div>`).join('') +
   `<div class="hint" style="padding:6px 0 10px">Banner = silent message · Sound = message + one sound · Alarm = rings until you tap it.</div>`;
-const ROWKEY = { workmin: 'workhours', workfrom: 'workhours', workto: 'workhours', workfixed: 'workhours', sleep_min: 'sleeprange', sleep_max: 'sleeprange', gap: 'untap', gapto: 'untap', forget_min: 'forget', chainwhen: 'chains', toilet: 'selfcare', bath: 'selfcare', snd_good: 'sounds', snd_neutral: 'sounds', snd_bad: 'sounds', pack: 'sounds', holiday_country: 'holidays', holiday_region: 'holidays',
+const ROWKEY = { workmin: 'workhours', workfrom: 'workhours', workto: 'workhours', workfixed: 'workhours', sleep_min: 'sleeprange', sleep_max: 'sleeprange', gap: 'untap', gapto: 'untap', forget_min: 'forget', chainwhen: 'chains', toilet: 'selfcare', bath: 'selfcare', snd_good: 'sounds', snd_neutral: 'sounds', snd_bad: 'sounds', holiday_country: 'holidays', holiday_region: 'holidays',
   al_day_on: 'al_day', al_day_type: 'al_day', al_check_on: 'al_check', al_check_type: 'al_check', al_check_t: 'al_check',
   al_next_on: 'al_next', al_next_type: 'al_next', al_next_lead: 'al_next', al_next_which: 'al_next', al_bed_on: 'al_bed', al_bed_type: 'al_bed',
   vibpat: 'vibrate', vibalways: 'vibrate' };
@@ -591,7 +591,7 @@ let S = { ...DEF };
 TBDefaults.ensure(TBData);
 let saved = {};
 const SL = TBSettingsLogic;
-function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(k, DEF[k]); if (SL.PLAN_KEYS.includes(k)) S[k] = SL.coerce(k, S[k]); if (k === 'forget' && S[k] !== 'A') S[k] = 'BC'; if (k === 'sleep_suggest') S[k] = TBSleep.mayUse(S[k]); if (k === 'pack' && (S[k] === 'felt' || S[k] === 'chalk')) S[k] = 'theme'; saved[k] = S[k]; }); keepIdeal(); saved.sleep_ideal = S.sleep_ideal; }
+function loadSettings() { Object.keys(DEF).forEach(k => { S[k] = TBData.setting(k, DEF[k]); if (SL.PLAN_KEYS.includes(k)) S[k] = SL.coerce(k, S[k]); if (k === 'forget' && S[k] !== 'A') S[k] = 'BC'; if (k === 'sleep_suggest') S[k] = TBSleep.mayUse(S[k]); saved[k] = S[k]; }); keepIdeal(); saved.sleep_ideal = S.sleep_ideal; }
 // 04o fix: write a snapshot. Each setSetting can fire onChange → loadSettings(), which used to reset the other unsaved keys (two keys changed at once lost the second).
 let selfSave = false;   // F-090: our own save fires onChange too; it must not reset the bar snapshot
 function saveSettings() { const ch = Object.keys(DEF).filter(k => !eq(S[k], saved[k])).map(k => [k, S[k]]); ch.forEach(([k, v]) => { saved[k] = v; }); selfSave = true; try { ch.forEach(([k, v]) => TBData.setSetting(k, v)); } finally { selfSave = false; } }
@@ -740,7 +740,7 @@ function render() {
   // wallet preview
   const w = $('walletPv');
   w.className = 'wallet' + (S.plain ? ' neutral' : '');
-  w.textContent = S.plain ? '● 128 points' : (S.theme === 'chalk' ? '✎ 128 chalk marks' : '✚ 128 stitches');
+  { const sk = S.plain ? 'neutral' : S.theme; w.innerHTML = TBFX.ICON[sk] + ' 128 ' + TBFX.SKINS[sk].pts; }
 
   timeline();
 
@@ -771,8 +771,7 @@ fileIn.addEventListener('change', () => { if (fileIn.files[0]) { ownFile = fileI
 // v0.13.003: this page's own sound is Undo (as the switch says); a test switches its group on only while it plays.
 function soundSetup(test) {
   if (!window.TBSounds) return;
-  const theme = window.TBRewardStore ? TBRewardStore.soundTheme(S.theme) : S.theme;
-  TBSounds.configure(Object.assign({ theme, tap: false, alert: false, undo: S.snd_undo === true || S.snd_undo === 'true', base: '../assets/sounds/' }, test));
+  TBSounds.configure(Object.assign({ theme: S.theme, tap: false, alert: false, undo: S.snd_undo === true || S.snd_undo === 'true', base: '../assets/sounds/' }, test));
 }
 function testSound(k) {
   if (!window.TBSounds) return;
@@ -974,8 +973,8 @@ $('sentBtn').addEventListener('click', async () => {
   const b = $('sentBtn');
   if (sentArm === null) { sentArm = setTimeout(sentDisarm, 5000); b.textContent = 'Tap again to remove'; b.classList.add('armed'); return; }
   sentDisarm(); b.disabled = true;
-  try { await TBCal.removeSent(); toast('Sent plans removed.'); }
-  catch (e) { toast('Not removed from Google Calendar: ' + TBCalLogic.errorText(e)); }
+  try { const n = (await TBCal.removeSent()).deleted; toast(n + (n === 1 ? ' sent plan removed.' : ' sent plans removed.')); }
+  catch (e) { toast('Not removed from Google Calendar: ' + (e.type === 'expired' ? 'Sign-in ran out. Tap again.' : TBCalLogic.errorText(e))); }
   finally { b.disabled = false; sentShow(); }
 });
 $('calNow').addEventListener('click', async () => {
@@ -987,7 +986,6 @@ $('calNow').addEventListener('click', async () => {
 
 render();
 TBData.onChange(w => { if (w === 'records' && !selfSave) { loadSettings(); last = { ...S }; render(); } });
-if (window.TBRewardStore) TBRewardStore.onChange(() => soundSetup());   // a sound pack taken on Rewards
 })();
 </script>
 </body>

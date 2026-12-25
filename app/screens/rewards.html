@@ -37,7 +37,6 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 TBDefaults.ensure(TBData);
 const C = TBCheckin, P = TBPlansLogic, R = TBRewards, FX = TBFX, esc = FX.esc;
 const RS = TBRewardStore;   // v0.13.003 F-132: reward_event, reward_unlock, treat, treat_slot, guess
-const PACKS_WITH_SOUND = ['felt', 'chalk'];   // Synth and Silly have no sound files yet
 const $ = id => document.getElementById(id);
 const page = $('page'), phone = $('phone');
 FX.init(phone, page);
@@ -216,8 +215,6 @@ function renderRewards(st) {
   const targetDay = R.slotDate(st.today, C.hmMin(new Date().toTimeString().slice(0, 5)));
   const targetLabel = DAYS[(C.weekday(targetDay) + 6) % 7];
   const curTheme = FX.pickSkin(TBData);
-  const curSound = RS.test ? RS.soundTheme(set('theme', 'felt'))   // v0.13.003: the pack that is really heard
-    : set('pack', 'theme') === 'theme' ? 'felt' : set('pack', 'theme');   // 'theme' = Settings "Match my theme"
 
   page.innerHTML = `<h2>Rewards</h2>
     <div class="wallet">${FX.ico()}<span class="n">${w}</span><span class="lbl">${esc(sk.pts)} to spend</span></div>
@@ -242,7 +239,7 @@ function renderRewards(st) {
       ${st.treats.map(t => `<div class="row2"><span><b>${esc(t.name)}</b> <span class="muted small">· ${fmtMin(t.minutes)}</span></span><span class="price">${t.price} ${FX.mini()}</span></div>`).join('')}
       ${addingTreat ? `<form id="treatForm" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">
         <input id="tName" type="text" placeholder="Treat name" required style="flex:2;min-width:120px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
-        <input id="tPrice" type="number" min="10" step="10" value="100" title="Points" style="width:72px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
+        <input id="tPrice" type="number" min="10" step="10" value="100" title="${esc(sk.pts)}" style="width:72px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
         <input id="tMin" type="number" min="15" step="15" value="60" title="Minutes" style="width:72px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
         <button class="btn sm main" type="submit">Add</button>
         <button class="btn sm" type="button" data-canceltreat="1">Cancel</button>
@@ -257,12 +254,7 @@ function renderRewards(st) {
         ${own ? (curTheme === t.id ? `<span class="owned">✓ in use</span>` : use) : `<span class="price">${t.price} ${FX.mini()}</span>`}</div>
         <div class="tiles">${THEME_CATS.map(c => `<img src="${THEME_IMG(t.id, c)}" alt="${esc(t.name)} ${c} tile">`).join('')}${own ? '' : `<div class="wrapper"><span>LOCKED</span></div>`}</div>
         ${own ? '' : `<div style="display:flex;gap:8px;justify-content:flex-end;align-items:center"><button class="textlink" type="button" data-preview="${t.id}">preview</button><button class="btn${w >= t.price ? ' main' : ''}" type="button" data-buytheme="${t.id}" ${w >= t.price ? '' : 'disabled style="opacity:.5"'}>${w >= t.price ? 'Unlock' : 'Need ' + (t.price - w) + ' more'}</button></div>`}</div>`;
-    }).join('')}
-    <div class="sec">Sound packs</div>
-    <div class="card">${R.SOUNDS.map(s => {
-      const own = st.owned.has('sound_' + s.id);
-      return `<div class="row2"><span><b>${esc(s.name)}</b> <span class="muted small">· ${esc(s.note)}</span></span><span>${own ? (curSound === s.id ? '<span class="owned">✓ in use</span>' : RS.test && !PACKS_WITH_SOUND.includes(s.id) ? '' : `<button class="btn sm" type="button" data-usesnd="${s.id}">Use</button>`) : `<span class="price">${s.price} ${FX.mini()}</span> <button class="btn sm${w >= s.price ? ' main' : ''}" type="button" data-buysnd="${s.id}" ${w >= s.price ? '' : 'disabled style="opacity:.5"'}>Unlock</button>`} <button class="textlink" type="button" data-beep="${s.id}">▶</button></span></div>`;
-    }).join('')}</div>`;
+    }).join('')}`;
 }
 
 function previewModal(id) {
@@ -376,13 +368,11 @@ document.addEventListener('click', e => {
   if (d.goals) { FX.goTo('plans', 'goals'); return; }
   if (d.preview) { previewModal(d.preview); return; }
   if (d.close) { b.closest('.modal').remove(); return; }
-  if (d.beep) { FX.beep(d.beep); return; }
   if (d.addtreat) { addingTreat = true; keepScroll(() => render()); return; }
   if (d.canceltreat) { addingTreat = false; keepScroll(() => render()); return; }
 
   const st = loadState();
   if (d.use) { RS.useTheme(d.use); keepScroll(() => render()); }
-  else if (d.usesnd) { if (RS.test) RS.useSound(d.usesnd); else TBData.setSetting('pack', d.usesnd); keepScroll(() => render()); }
   else if (d.buytheme) {
     const t = R.THEMES.find(x => x.id === d.buytheme);
     if (!t || st.wallet < t.price || st.owned.has('theme_' + t.id)) return;
@@ -397,13 +387,6 @@ document.addEventListener('click', e => {
       const wEl = page.querySelector('.wallet .n'); if (wEl) wEl.textContent = st.wallet - t.price;
       FX.runFX(() => FX.fxUnlock(card));
     } else render();
-  }
-  else if (d.buysnd) {
-    const s = R.SOUNDS.find(x => x.id === d.buysnd);
-    if (!s || st.wallet < s.price || st.owned.has('sound_' + s.id)) return;
-    RS.put('reward_unlock', { id: 'sound_' + s.id, at: Date.now(), kind: 'sound', price: s.price });
-    RS.put('reward_event', { at: Date.now(), points: -s.price, why: 'unlock', ref: 'sound_' + s.id });
-    keepScroll(() => render());
   }
   else if (d.treat) {
     const date = R.slotDate(st.today, C.hmMin(new Date().toTimeString().slice(0, 5)));

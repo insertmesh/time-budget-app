@@ -7,7 +7,7 @@ TBG.GAMES.longer = (st, S) => {
   const cv = st.querySelector('canvas'), g = cv.getContext('2d'), art = TBG.ART['longer_' + S.design](g, W), img = {};
   WEEK.forEach(([, c]) => { if (!img[c]) { img[c] = new Image(); img[c].src = `tiles/${S.tiles}_${c}.webp`; } });
   let k = 1, H = 560, w = null, halt = null, T = 0;
-  function size() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); k = r.width / W * d; cv.width = r.width * d; cv.height = r.height * d; H = r.height / r.width * W; }
+  function size() { const r = cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); k = r.width / W * d; cv.width = r.width * d; cv.height = r.height * d; H = r.height / r.width * W; }
   const ro = new ResizeObserver(() => { size(); draw(); }); ro.observe(cv);
   const time = h => { const m = Math.round(h * 60), a = Math.floor(m / 60), b = m % 60; return [a ? a + ' h' : '', b ? b + ' min' : ''].filter(Boolean).join(' '); };
   function pair(n) {                                            // how close: shorter / longer goes from 0.3 to 0.88

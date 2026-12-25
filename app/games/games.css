@@ -9,9 +9,22 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 #games span { font-size: 13px; padding-right: 4px; }
 #games button { min-height: 44px; padding: 0 3px; white-space: nowrap; border-radius: 12px; font-weight: 800; }
 #games button[aria-pressed=true] { background: var(--soft); }
-#stage { position: relative; max-width: 420px; height: clamp(500px, calc(100svh - 100px), 720px); margin: 0 auto; overflow: hidden; color: var(--gi); --gi: #14323a; --go: #cf4326; --gt: #fff; --gp: #fff; background: #8fd3ee; }
-@media (min-width: 440px) { #stage { border-radius: 28px; } }
-#controls { max-width: 420px; margin: 0 auto; padding: 16px 16px 40px; display: grid; gap: 14px; }
+#stage { position: relative; contain: layout paint; overflow: hidden; color: var(--gi); --gi: #14323a; --go: #cf4326; --gt: #fff; --gp: #fff; background: #8fd3ee; }
+/* options page (no game running) */
+#setup { max-width: 420px; margin: 0 auto; padding: 16px 16px 40px; display: grid; gap: 16px; }
+#name { margin: 0; font-size: 26px; line-height: 1.2; }
+#controls { display: grid; gap: 14px; }
+#start { min-height: 54px; border-radius: 17px; background: var(--act); color: var(--bg); font-size: 19px; font-weight: 900; }
+body:not(.play) :is(#bar, #stage), body.play :is(#games, #setup) { display: none; }
+/* full screen game: a strip with the close button, the playing area fills the rest; nothing scrolls */
+html:has(body.play) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body.play { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#bar { flex: none; display: flex; align-items: center; height: 52px; padding: 0 6px; }
+#close { width: 44px; height: 44px; border-radius: 12px; background: var(--soft); font-size: 20px; }
+body.play #stage { flex: 1; min-height: 0; width: 100%; }
+/* wide screens (PC): a centred phone-sized column */
+@media (min-width: 481px) { body.play { margin: auto; max-width: 440px; max-height: 900px; } body.play #stage { border-radius: 28px; } }
 #controls .set { display: grid; gap: 6px; }
 #controls .set > div { display: flex; flex-wrap: wrap; gap: 6px; }
 #controls button { min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--soft); font-size: 15px; }

@@ -48,8 +48,8 @@
   if (typeof module !== 'undefined') { module.exports = api; return; }
 
   /* Sketch layer: keeps strokes, draws them with a brush(context, stroke, i) that paints the piece from point i - 1 to i. */
-  api.layer = (size, brush) => {
-    const c = document.createElement('canvas'), z = 2; c.width = c.height = size * z; const g = c.getContext('2d'), me = { c, size, list: [], live: null };
+  api.layer = (size, brush, z = 2) => {
+    const c = document.createElement('canvas'); c.width = c.height = size * z; const g = c.getContext('2d'), me = { c, size, list: [], live: null };
     me.wipe = () => { g.setTransform(z, 0, 0, z, 0, 0); g.clearRect(0, 0, size, size); };
     me.piece = (s, i) => brush(g, s, i);
     me.all = (list, upto = 1e9) => { me.wipe(); let n = 0; for (const s of list) for (let i = 0; i < s.p.length / 2; i++) { if (n++ >= upto) return; brush(g, s, i); } };

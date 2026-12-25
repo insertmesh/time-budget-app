@@ -7,18 +7,15 @@
      onChange(fn)        the test records changed (here or on another screen)
      counted(list)       the check-ins that count for points and badges (testing: closed since the app started)
      calendarSynced(x)   "Connected" badge (testing: synced since the app started, else x)
-     soundTheme(theme)   the sound pack that is heard: this session's "Use", else the tile theme
-     useSound(id)        "Use" on a sound pack (testing only)
      useTheme(id)        "Use" on a tile theme; testing: the theme before comes back after a restart
      themePicked(id)     a theme picked in Settings (it stays)
-     undoSounds(TBData)  for pages whose only sound is Undo: sets up sounds.js and follows the settings */
+     undoSounds(TBData)  for pages whose only sound is Undo: sets up sounds.js and follows the settings (sounds = tile theme) */
 (function (root) {
   'use strict';
   const KEY = 'sam10.timeBudget.rewardsTest';          // sessionStorage: gone when the app is fully closed
   const MARK = 'sam10.timeBudget.local.rewardsTheme';  // localStorage, this device only: { used, before }
   const CAL = 'sam10.timeBudget.local.calendar';       // written by calendar.js
   const TYPES = ['reward_event', 'reward_unlock', 'treat', 'treat_slot', 'guess'];
-  const PACKS = ['felt', 'chalk', 'riso'];             // the packs sounds.js has files for
   const START_POINTS = 1000;
 
   function create(deps) {
@@ -52,7 +49,7 @@
     function start() {
       if (!test || read()) return;
       const at = now();
-      write({ start: at, sound: null, recs: { reward_event: { rw_test_start: { id: 'rw_test_start', at, points: START_POINTS, why: 'test', u: at } } } });
+      write({ start: at, recs: { reward_event: { rw_test_start: { id: 'rw_test_start', at, points: START_POINTS, why: 'test', u: at } } } });
       restoreTheme();
     }
 
@@ -95,14 +92,6 @@
         const c = item(ls, CAL) || {};
         return Math.max((c.lastRun && c.lastRun.at) || 0, c.lastNow || 0) >= read().start;
       },
-      soundTheme(tile) {
-        const t = (test && read().sound) || tile;
-        return PACKS.includes(t) ? t : 'felt';
-      },
-      useSound(id) {
-        if (!test || !PACKS.includes(id)) return;
-        const s = read(); s.sound = id; write(s); emit();
-      },
       useTheme(id) {
         if (test && ls) {
           const m = item(ls, MARK), cur = theme();
@@ -117,9 +106,9 @@
         const snd = deps.sounds && deps.sounds(); if (!snd) return;
         const set = () => {
           const v = store.setting('snd_undo', false);
-          snd.configure({ theme: api.soundTheme(store.setting('theme', 'felt')), tap: false, alert: false, undo: v === true || v === 'true', base: '../assets/sounds/' });
+          snd.configure({ theme: store.setting('theme', 'felt'), tap: false, alert: false, undo: v === true || v === 'true', base: '../assets/sounds/' });
         };
-        set(); store.onChange(set); api.onChange(set);
+        set(); store.onChange(set);
       }
     };
     start();

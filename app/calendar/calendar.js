@@ -14,17 +14,22 @@
      TBCal.auto()             → the Daily / 1st-of-month import, when due. Never opens a window: without a valid token it
                                 waits for the next tap in the app (message { tbUserTap }) and tries quietly then.
      TBCal.status()           → { mode, lastRun, lastError, connected }
-     TBCal.hasSent()          → are there planned blocks an earlier version sent to Google (cal_push with ids)?
-     TBCal.removeSent()       → v0.12.001 F-119: takes exactly those events out again ("Remove sent plans"); dates the user
-                                created stay. Call from a tap. Stops halfway → the rest stays in cal_push.
+     TBCal.hasSent()          → may planned blocks an earlier version sent still be at Google? True with ids in cal_push, or
+                                (until one complete removeSent run) with a known calendar or removed cal_push records.
+     TBCal.removeSent()       → v0.13.004 F-119: "Remove sent plans". Lists ALL events of "Time Budget plans" (every page) and
+                                deletes the planned blocks (description 'Planned in Time Budget.', plus ids in cal_push). Dates
+                                the user created (calendar_date.gid) and any other event stay. Call from a tap. Resolves
+                                { deleted }. Stops halfway → rejects; tapping again continues. No calendar id, or Google doesn't know it → .type 'nocal'
+                                (the permission does not allow looking the calendar up by name).
+     Every Google call waits and retries on a rate limit (403 rate limit reason / 429); still limited → .type 'ratelimit'.
      TBCal.connect(write)     → ask Google for the calendar permission now (from a tap).
      TBCal.addDates(recs)     → 04q4: app-made calendar_date records ("Sync" in Plans' add row) → events in "Time Budget plans";
                                 writes gid (event id) on each record. TBCal.removeDates(gids) takes them out again (Undo / delete).
 
    Data (synced through TBData records, additive): calendar_date (imported dates, source 'google', id 'gc_<event id>'),
    allday_event (v0.11.013 F-109: all-day events, one per event and day, id 'ga_<event id>_<date>'; never a time block, never sent back),
-   cal_push (id = date: { items, ids } = planned blocks an earlier version sent; only read by removeSent),
-   cal_state (id 'main': { pushCal } = id of the "Time Budget plans" calendar).
+   cal_push (id = date: { items, ids } = planned blocks an earlier version sent; only read by hasSent / removeSent),
+   cal_state (id 'main': { pushCal, sentCleared } = id of the "Time Budget plans" calendar; sentCleared = no planned blocks left).
    Device only: localStorage 'sam10.timeBudget.local.calendar' = { token, tokenExp, scope, lastRun, lastError }. */
 (function (root) {
   'use strict';
@@ -33,10 +38,13 @@
   const API = 'https://www.googleapis.com/calendar/v3';
   const LKEY = 'sam10.timeBudget.local.calendar';
   const CAL_NAME = 'Time Budget plans';
+  const PLANNED = 'Planned in Time Budget.';        // description of a planned block (calendar.logic.js eventBody)
+  const WAITS = [1000, 2000, 4000, 8000, 16000];    // ms between tries when Google says "rate limit"
 
   function createCal(deps) {
     const L = deps.logic, data = deps.data, ls = deps.ls, now = deps.now || (() => Date.now());
     const auth = deps.auth;
+    const sleep = ms => (deps.sleep ? deps.sleep(ms) : new Promise(done => setTimeout(done, ms)));
     const localDay = () => { const d = new Date(now()); if (d.getHours() < 4) d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
     const today = deps.today || (() => (deps.dayKey ? deps.dayKey() : localDay()));   // app day: 04:00 → 04:00
     const daystart = () => data.setting('daystart', '04:00');
@@ -73,14 +81,39 @@
     async function call(tok, url, init) {
       init = init || {};
       let res;
-      try { res = await deps.fetch(url, Object.assign({}, init, { headers: Object.assign({ Authorization: 'Bearer ' + tok }, init.body ? { 'Content-Type': 'application/json' } : {}, init.headers || {}) })); }
-      catch (e) { throw err('offline', 'No connection to Google Calendar.'); }
+      for (let i = 0; ; i++) {
+        try { res = await deps.fetch(url, Object.assign({}, init, { headers: Object.assign({ Authorization: 'Bearer ' + tok }, init.body ? { 'Content-Type': 'application/json' } : {}, init.headers || {}) })); }
+        catch (e) { throw err('offline', 'No connection to Google Calendar.'); }
+        if (res.ok || !(await rateLimited(res))) break;
+        if (i >= WAITS.length) throw Object.assign(err('ratelimit', 'Google is busy. Try again in a minute.'), { status: res.status });
+        await sleep(WAITS[i]);
+      }
       if (!res.ok) {
         if (res.status === 401) { patchSt({ token: null, tokenExp: 0 }); throw Object.assign(err('expired', 'Google sign-in ran out; tap Sync now.'), { status: 401 }); }
         if (res.status === 403) throw Object.assign(err('denied', 'Google Calendar said no (permission or Calendar API not switched on).'), { status: 403 });
         throw Object.assign(err(res.status === 404 || res.status === 410 ? 'missing' : 'calendar', 'Google Calendar answered ' + res.status), { status: res.status });
       }
       return res.status === 204 ? null : res.json();
+    }
+
+    async function rateLimited(res) {
+      if (res.status === 429) return true;
+      if (res.status !== 403) return false;
+      try { const b = await res.json(); return ((b.error && b.error.errors) || []).some(x => /^(userR|r)ateLimitExceeded$/.test(x.reason)); }
+      catch (e) { return false; }
+    }
+
+    /* every event of one calendar, past and future. null = that calendar is gone. */
+    async function allEvents(tok, calId) {
+      const out = []; let page = null;
+      try {
+        do {
+          const r = await call(tok, API + '/calendars/' + encodeURIComponent(calId) + '/events?maxResults=2500' + (page ? '&pageToken=' + encodeURIComponent(page) : ''));
+          (r.items || []).forEach(e => out.push(e));
+          page = r.nextPageToken || null;
+        } while (page);
+      } catch (e) { if (e.type === 'missing') return null; throw e; }
+      return out;
     }
 
     async function listEvents(tok, win) {
@@ -150,23 +183,33 @@
         }
       },
 
-      hasSent: () => data.list('cal_push').some(r => (r.ids || []).length),
+      hasSent() {
+        if (data.list('cal_push').some(r => (r.ids || []).length)) return true;
+        const s = data.get('cal_state', 'main');
+        if (s && s.sentCleared) return false;
+        return !!(s && s.pushCal) || data.list('cal_push', { withDeleted: true }).some(r => r.deleted);   // records gone, blocks maybe not
+      },
       async removeSent() {
         if (!api.hasSent()) return { deleted: 0 };
         return guarded(async () => {
-          const tok = await token(true, 'tap');
           const s = data.get('cal_state', 'main'), calId = s && s.pushCal;   // never ownCal: no new calendar just to empty it
+          if (!calId) throw err('nocal', 'Calendar "' + CAL_NAME + '" not found.');
+          const tok = await token(true, 'tap');
+          const events = await allEvents(tok, calId);
+          if (!events) throw err('nocal', 'Calendar "' + CAL_NAME + '" not found.');   // deleted by hand, or another Google account: never "removed"
           const keep = new Set(data.list('calendar_date').map(r => r.gid).filter(Boolean));   // the user's own dates stay
+          const sentIds = new Set(data.list('cal_push').reduce((all, r) => all.concat(r.ids || []), []));
           let n = 0;
-          for (const rec of data.list('cal_push')) {
-            const ids = (rec.ids || []).slice();
-            while (ids.length) {
-              if (calId && !keep.has(ids[0])) { await delEvent(tok, calId, ids[0]); n++; }
-              ids.shift();
-              if (ids.length) data.patch('cal_push', rec.id, { ids });   // remembered: a stop halfway keeps only the rest
-            }
-            data.remove('cal_push', rec.id);
+          for (const ev of events) {
+            if (keep.has(ev.id) || !(sentIds.has(ev.id) || String(ev.description || '').trim() === PLANNED)) continue;
+            if (await delEvent(tok, calId, ev.id)) n++;
+            data.list('cal_push').filter(r => (r.ids || []).includes(ev.id)).forEach(r => {
+              const ids = r.ids.filter(id => id !== ev.id);
+              if (ids.length) data.patch('cal_push', r.id, { ids }); else data.remove('cal_push', r.id);
+            });
           }
+          data.list('cal_push').forEach(r => data.remove('cal_push', r.id));   // ids that were no longer at Google
+          data.put('cal_state', Object.assign({}, data.get('cal_state', 'main'), { id: 'main', pushCal: calId, sentCleared: true }));
           return { deleted: n };
         });
       },
@@ -213,12 +256,14 @@
       const s = data.get('cal_state', 'main');
       if (s && s.pushCal) return s.pushCal;
       const c = await call(tok, API + '/calendars', { method: 'POST', body: JSON.stringify({ summary: CAL_NAME, description: 'Plans sent from the Time Budget app. Safe to hide or delete.', timeZone: tz() }) });
-      data.put('cal_state', Object.assign({}, s || { id: 'main' }, { id: 'main', pushCal: c.id }));
+      // a first calendar, made with no trace of an earlier send, holds no planned blocks
+      const fresh = !s && !data.list('cal_push', { withDeleted: true }).length;
+      data.put('cal_state', Object.assign({}, s || { id: 'main' }, { id: 'main', pushCal: c.id }, fresh ? { sentCleared: true } : {}));
       return c.id;
     }
     async function delEvent(tok, calId, id) {
-      try { await call(tok, API + '/calendars/' + encodeURIComponent(calId) + '/events/' + encodeURIComponent(id), { method: 'DELETE' }); }
-      catch (e) { if (e.type !== 'missing') throw e; }   // already gone (deleted by hand) = fine
+      try { await call(tok, API + '/calendars/' + encodeURIComponent(calId) + '/events/' + encodeURIComponent(id), { method: 'DELETE' }); return true; }
+      catch (e) { if (e.type !== 'missing') throw e; return false; }   // already gone (deleted by hand) = fine
     }
     api._onUserTap = () => { if (waitingTap && !triedQuiet) { triedQuiet = true; waitingTap = false; api.auto('quiet'); } };   // one quiet try per app start: no window flashing on every tap
     return api;

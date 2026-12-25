@@ -256,7 +256,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 
 <script src="data/store.js"></script>
 <script src="data/defaults.js"></script>   <!-- 04h: starting data (categories, templates) -->   <!-- TBData (04f): settings records; the timer still works without it (defaults) -->
-<script src="data/reward_store.js"></script>   <!-- v0.13.003 F-132: sound pack of this session; puts a test theme back after a restart -->
+<script src="data/reward_store.js"></script>   <!-- v0.13.003 F-132: puts a test theme back after a restart -->
 <script src="data/holidays.js"></script>   <!-- v0.11.013 F-109 -->
 <script src="data/plan_engine.js"></script> <!-- 04q5: the new Plans engine (02q): today's blocks, timed chains, Needs rules -->
 <script src="screens/plans.logic.js"></script>
@@ -1554,12 +1554,12 @@ function alertCheck() {
   lastAlertMode = m;
 }
 document.addEventListener('pointerdown', () => { lastUserAct = Date.now(); }, true);
-// ---- v0.13.002 sounds: the tiles (the big one and those under Pick). A scroll ends in no click, so no release. ----
+// ---- v0.13.002 sounds: the big tile only (F-136: the tiles under Pick are silent). A scroll ends in no click, so no release. ----
 let keyTap = false;                 // this click came from the keyboard: it has no finger-down before it
-const tileUnder = el => el && el.closest ? el.closest('[data-hero], [data-pick]') : null;
+const tileUnder = el => el && el.closest ? el.closest('[data-hero]') : null;
 function tilePress(ev) { if (tileUnder(ev.target) && window.TBSounds) TBSounds.press(); }
 document.addEventListener('pointerdown', ev => { if (ev.button === 0) tilePress(ev); }, true);
-// A tile tap counted: release, and right after it the reply when it answers a missed tap.
+// A big tile tap counted: release, and right after it the reply when it answers a missed tap.
 function tileCounted(t) {
   const F = S.flow, snd = window.TBSounds; if (!snd) return;
   const reply = M.replyDue(F.missedAt, F.replied, t); if (reply) F.replied = F.missedAt;
@@ -1729,6 +1729,7 @@ document.addEventListener('click', ev => {
     ed = ed && ed.mode === 'change' ? null : changeShown(t) ? sliderStart('change', t) : null;
     if (ed && F.actPend) { F.actPend = null; save(); renderHero(); }   // 04v: opening Change drops a waiting activity pick
     if (ed) showAll = false;                                           // 04w (S17): opening Change closes Pick
+    if (ed && window.TBSounds) TBSounds.undo();                       // F-138: Change sounds like Undo (its own switch); Accept is silent
     renderDetail(); renderPicker(); const el = $('ed'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
@@ -1741,13 +1742,13 @@ document.addEventListener('click', ev => {
   if ((b = q('[data-pick]'))) {
     const k = b.dataset.pick, r = running(), m = mode();
     playArt(b.querySelector('.art'));
-    if (m.startsWith('bed') && k === 'sleep') { F.bed.phase = 'ask'; F.bed.alt = null; F.bed.whyPick = null; showAll = null; tileCounted(t); commit(); return; }   // 04m: back to the Sleep card
-    if (m === 'tired' && k === 'sleep') { manualTap(t, () => startTile('sleep', null, t)); nightyShow = 'tap'; showAll = false; tileCounted(t); commit({ play: true }); return; }   // 04o
-    if (m === 'tired') { tiredNotYet(t); if (r && r.tile === k) { showAll = null; tileCounted(t); commit(); return; } }   // 04o: picking another tile = not yet
-    if (m.startsWith('bed')) { F.bed.phase = 'alt'; F.bed.alt = k; F.bed.whyPick = null; showAll = null; tileCounted(t); commit(); return; }
-    if ((m === 'run' || m === 'confirm' || m === 'actpend') && r.tile === k) { tileAgain(); const rw = $('reward'); rw.textContent = 'Already running. Same tile, nothing changed.'; return; }
+    if (m.startsWith('bed') && k === 'sleep') { F.bed.phase = 'ask'; F.bed.alt = null; F.bed.whyPick = null; showAll = null; commit(); return; }   // 04m: back to the Sleep card
+    if (m === 'tired' && k === 'sleep') { manualTap(t, () => startTile('sleep', null, t)); nightyShow = 'tap'; showAll = false; commit({ play: true }); return; }   // 04o
+    if (m === 'tired') { tiredNotYet(t); if (r && r.tile === k) { showAll = null; commit(); return; } }   // 04o: picking another tile = not yet
+    if (m.startsWith('bed')) { F.bed.phase = 'alt'; F.bed.alt = k; F.bed.whyPick = null; showAll = null; commit(); return; }
+    if ((m === 'run' || m === 'confirm' || m === 'actpend') && r.tile === k) { const rw = $('reward'); rw.textContent = 'Already running. Same tile, nothing changed.'; return; }
     if (m === 'pending' && F.pending.key === k) return;
-    propose(k, null, t, { user: true }); showAll = true; tileCounted(t); commit({ top: true }); return;   // 04x (02t rule 1): waits grey, the tiles stay open
+    propose(k, null, t, { user: true }); showAll = true; commit({ top: true }); return;   // 04x (02t rule 1): waits grey, the tiles stay open
   }
   if ((b = q('[data-upnext]'))) {                        // 04q5: the "Next: …" / "Overdue: …" line → that tile waits (grey)
     propose(b.dataset.upnext, b.dataset.upd || null, t, { user: true }); showAll = null; commit({ top: true }); return;
@@ -1885,7 +1886,7 @@ function applyLook(T) {
   if (window.TBHaptics) TBHaptics.configure({ vibrate: g('vibrate', true), pattern: g('vibpat', 'short') });
   const on = v => v !== false && v !== 'false';
   const yes = v => v === true || v === 'true';
-  if (window.TBSounds) TBSounds.configure({ theme: window.TBRewardStore ? TBRewardStore.soundTheme(THEME) : THEME, tap: on(g('snd_tap', true)), alert: on(g('snd_alert', true)), undo: yes(g('snd_undo', false)) });
+  if (window.TBSounds) TBSounds.configure({ theme: THEME, tap: on(g('snd_tap', true)), alert: on(g('snd_alert', true)), undo: yes(g('snd_undo', false)) });
   if (window.TBThemes && !$('themeCss')) { const s = document.createElement('style'); s.id = 'themeCss'; s.textContent = TBThemes.CSS; document.head.appendChild(s); }
 }
 function links() {
@@ -1931,7 +1932,7 @@ function toPlans(hash) {
 
 // Another tab of this page changed the data: reload it here too
 window.addEventListener('storage', e => { if (e.key === KEY) { load(); links(); renderAll(); } else if (e.key === 'sam10.timeBudget.records') { links(); renderAll(); } });   // 04j: settings changed elsewhere
-// v0.13.003 F-132: a sound pack taken on Rewards is heard here at once
+// v0.13.003 F-132: the rewards test store changed in another page
 window.addEventListener('storage', e => { if (window.TBRewardStore && window.TBData && e.key === TBRewardStore.KEY) applyLook(window.TBData); });
 
 if (FAST || SHIFT_MS) { const tb = $('testbar'); tb.hidden = false; tb.textContent = 'TEST MODE' + (FAST ? ' · all waits 10 s' : '') + (SHIFT_MS ? ' · clock shifted ' + (SHIFT_MS / 60000) + ' min' : '') + ' · uses the real data'; }

@@ -9,13 +9,20 @@ Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 - Settings: switches "Tap sounds" and "Alert sounds", each with a ▶ test.
 - Settings: switch "Undo sound" (off at first) with a ▶ test; it plays on every page when an Undo worked.
 - Testing: points, unlocks, treats and guesses start fresh at every app restart (1000 points). The real records are kept.
-- Testing: "Use" on a sound pack is heard at once, until the app is closed.
+- Games: a tap opens the game's options with "Start"; the game then fills the whole screen, with ✕ above the playing area.
+- Tap screen: "Change" plays the undo sound when "Undo sound" is on.
 
 ### Changed
-- Tap screen: tapping the running tile again plays the whole tap sound.
+- Tap screen: tapping the running tile again plays the whole tap sound. Tiles under "Pick" are silent.
+- Daily check: "Plan ready" leads straight back to the check, and only shows when the day was opened from there.
 
 ### Removed
 - Test notes under the games, on Rewards and on the bedtime screen.
+- Separate sound packs in Rewards and Settings: sounds come with the tile theme.
+
+### Fixed
+- Settings: "Remove sent plans" finds all planned blocks in Google Calendar and says how many it removed. Dates sent from Plans stay.
+- Settings: the rewards example uses the names of your theme.
 
 ## [v0.13] - 2026-12-25
 ### Added

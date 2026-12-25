@@ -12,17 +12,11 @@
     { id: 'riso', name: 'Riso misprint', note: 'strong colour, off-register print', price: 200 },
     { id: 'chalk', name: 'Chalk board', note: 'dark "night" theme', price: 150 }
   ];
-  const SOUNDS = [
-    { id: 'felt', name: 'Felt', note: 'soft pops, "mmm", whoosh', price: 0 },
-    { id: 'synth', name: 'Synth', note: 'little blips + chords, one per category', price: 80 },
-    { id: 'chalk', name: 'Chalk', note: 'scratches, taps', price: 80 },
-    { id: 'silly', name: 'Silly', note: 'boings, kazoo for "Damn."', price: 60 }
-  ];
   const STARTER_TREATS = [['Pizza night', 300, 90], ['Guilt-free gaming 1 h', 100, 60], ['Long bath', 80, 45], ['Synth noodling, no goal', 120, 60]];
   const SLOT_MIN = 60;   // 1 h freed → one treat slot
   const PLANNED_BONUS = 10;   // 04q7: points once per planned week (02q rule 8)
 
-  // owned = felt (theme + sound) + every reward_unlock (D15) + free themes (04m: TBDefaults.freeThemes(), e.g. all while testing)
+  // owned = felt + every reward_unlock (D15) + free themes (04m: TBDefaults.freeThemes(), e.g. all while testing)
   function owned(unlocks, freeThemes) {
     const s = new Set(['theme_felt', 'sound_felt']);
     (freeThemes || []).forEach(id => s.add('theme_' + id));
@@ -156,7 +150,7 @@
     return ws;
   }
 
-  const api = { THEMES, SOUNDS, STARTER_TREATS, SLOT_MIN, owned, catMinutes, topCat, dayPiece, milestones, freed, weekStatus, plannedEvent, PLANNED_BONUS, slotDate, gPts, hfmt, guessCats, guessTotal, avgMiss, guessWeek };
+  const api = { THEMES, STARTER_TREATS, SLOT_MIN, owned, catMinutes, topCat, dayPiece, milestones, freed, weekStatus, plannedEvent, PLANNED_BONUS, slotDate, gPts, hfmt, guessCats, guessTotal, avgMiss, guessWeek };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBRewards = api;
 })(typeof self !== 'undefined' ? self : this);

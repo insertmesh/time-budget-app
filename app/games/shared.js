@@ -7,7 +7,7 @@ window.TBG = (() => {
   const PAID_ROUNDS = 3, PACK = { rounds: 3, price: 10 };
   const ART = {}, GAMES = {}, REWARD = ['tower', 'jam', 'party', 'road', 'paint'];
   const $ = id => document.getElementById(id);
-  let stop = null;
+  let stop = null, play = false, LIST = [];      // play = the game runs full screen; else its options page (LIST = games.list.js)
 
   const SETS = {
     design: { name: 'Design', opts: { switch: [['a', 'A: Post office'], ['b', 'B: Pocket game']], tower: [['a', 'A: Blue china'], ['b', 'B: Pop party']],
@@ -19,11 +19,13 @@ window.TBG = (() => {
       `<div class="set"><span>${s.name}</span><div>${s.opts[S.game].map(([v, n]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${S[k] === v}">${n}</button>`).join('')}</div></div>`).join('');
     document.querySelectorAll('#games button').forEach(b => b.setAttribute('aria-pressed', b.dataset.game === S.game));
   }
+  const info = () => LIST.find(g => g.key === S.game) || {};
   function show() {
     if (stop) stop();
+    stop = null;
     const st = $('stage');
     st.dataset.g = S.game; st.dataset.design = S.design; st.innerHTML = '';
-    controls();
+    if (!play) { $('name').textContent = info().name || ''; return controls(); }      // options page: no game is running
     stop = GAMES[S.game](st, S);
     if (S.time === 'night') panel(st, `<h1>Games are asleep</h1><p>They wake up with you at 07:00. The rest of the app still works.</p>
       ${REWARD.includes(S.game) ? `<p class="pay">${S.rounds} saved ${S.rounds === 1 ? 'round' : 'rounds'} will still be here.</p>` : ''}`, []);
@@ -67,14 +69,36 @@ window.TBG = (() => {
     return () => { on = false; cancelAnimationFrame(id); };
   }
   function say(st, text, top) { const d = document.createElement('div'); d.className = 'say'; d.textContent = text; d.style.top = top + 'px'; st.appendChild(d); setTimeout(() => d.remove(), 800); }
-  function boot() {
+  // options page -> full screen game. Inside the app the shell adds the page; opened alone it is a normal page load
+  function begin() {
+    const o = { game: S.game, design: S.design };
+    if (SETS.lvl.opts[S.game]) o.lvl = S.lvl;
+    if (window.parent !== window) return window.parent.postMessage({ tbPush: 'play', ...o }, '*');
+    const url = more => '?' + new URLSearchParams({ ...o, ...more });
+    try { history.replaceState(history.state, '', url()); } catch (e) { }              // going back finds the same options
+    location.assign(url({ play: '1' }));
+  }
+  function close() {
+    if (window.parent !== window) return window.parent.postMessage({ tbClose: 1 }, '*');
+    if (history.length > 1) history.back();
+    else location.replace(info().optionsPage === false ? '../screens/games.html' : '?game=' + S.game);
+  }
+  function boot(list) {
+    LIST = list || [];
     ['Bowlby One', 'Chango', 'DotGothic16', 'Gochi Hand', 'Rye', 'Caesar Dressing', 'Limelight', 'Pacifico', 'Permanent Marker'].forEach(f => document.fonts.load(`20px "${f}"`)); document.fonts.load('800 20px Jost'); document.fonts.load('700 20px "Amatic SC"'); document.fonts.load('700 20px Cinzel');      // the canvas games write with them
     document.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.game) { S.game = b.dataset.game; S.design = 'a'; S.from = 'any'; show(); }
       else if (b.dataset.set) { S[b.dataset.set] = b.dataset.v; show(); }
     });
-    const q = new URLSearchParams(location.search).get('game'); if (GAMES[q]) { S.game = q; document.body.classList.add('solo'); }      // ?game=party opens one game without the game list
+    $('start').onclick = begin; $('close').onclick = close;
+    const Q = new URLSearchParams(location.search), q = Q.get('game');
+    if (GAMES[q]) {                                             // ?game=party opens one game without the game list
+      S.game = q; document.body.classList.add('solo');
+      Object.entries(SETS).forEach(([k, s]) => { if (s.opts[q] && s.opts[q].some(o => o[0] === Q.get(k))) S[k] = Q.get(k); });
+      play = Q.get('play') === '1' || info().optionsPage === false;
+      document.body.classList.toggle('play', play);
+    }
     show();
   }
   return { S, GAMES, PAID_ROUNDS, PACK, panel, loop, say, boot, show, payText, pay, left, playBtns, cleared, banner, kit, sprite, rnd, ART };

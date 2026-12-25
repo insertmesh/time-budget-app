@@ -246,13 +246,6 @@ h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
 .goal.ok { background: var(--accent-soft); color: var(--good); } .goal.short { background: var(--warn-soft); color: var(--warn); } .goal.none { background: var(--line); color: var(--muted); }
 .thead { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 0 2px; }
 
-/* sheet */
-.sheet { position: absolute; inset: 0; background: var(--surface); padding: 16px; overflow-y: auto; z-index: 8; animation: rpop .25s ease-out; }
-.sheet h2 { font: 600 20px/1.3 var(--font-head); margin: 0 0 4px; }
-@keyframes rpop { from { transform: translateY(4px); opacity: 0; } to { transform: none; opacity: 1; } }
-.stamp { margin: 18px auto 10px; width: 210px; padding: 10px; border: 4px solid var(--good); color: var(--good); border-radius: 14px; text-align: center;
-  font: 800 21px/1.15 var(--font-ui); transform: rotate(-8deg); animation: stamp .45s cubic-bezier(.2,1.6,.4,1); }
-.stamp small { display: block; font-size: 13px; font-weight: 700; }
 @keyframes stamp { from { transform: rotate(-8deg) scale(2.2); opacity: 0; } to { transform: rotate(-8deg) scale(1); opacity: 1; } }
 
 /* fixed at the top: view tabs, then (per view) the days row and the compact "left to plan" box */
@@ -293,7 +286,6 @@ h2.page { font: 600 20px/1.3 var(--font-head); margin: 0 0 8px; }
 /* real screen: full page instead of the mockup's phone frame */
 body { padding: 0; }
 .phone { max-width: 480px; border: 0; border-radius: 0; padding: 12px 12px 112px; min-height: 100vh; }   /* bottom room: the toast must not cover the plan-changes bar */
-.sheet { position: fixed; }
 .daychips .wknav { flex: 0 0 22px; padding: 4px 0; color: var(--muted); }
 .wknav2 { font-size: 15px; padding: 0 6px; }
 @media (max-width: 440px) { .phone { border-radius: 0; padding: 12px 10px 112px; } }
@@ -580,7 +572,6 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 <body class="idle-2 shadow-drop">
   <div class="phone" id="phone">
     <div id="view"></div>
-    <div class="sheet" id="sheet" hidden></div>
   </div>
   <div class="toast" id="toast" hidden></div>
 
@@ -829,7 +820,7 @@ function calSetK(id, k) {   // approve an imported date and give it a tile (writ
   calRefresh();
 }
 
-let cur, tab, flow, selTpl, selDay;
+let cur, tab, flow, selTpl, selDay;   // flow (F-140): the date being planned for the Daily check, else null
 
 const $$ = s => document.querySelector(s);
 function toast(msg) {   // 04t (02r A8): plain information, no Undo inside (Undo is the bar at the bottom)
@@ -846,7 +837,6 @@ const LOCKI = on => on
   : '<svg class="lki" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 7.6-1.7" fill="none" stroke="#D99A00" stroke-width="2.6" stroke-linecap="round"/><rect x="5" y="11" width="14" height="10" rx="2.5" fill="#F2B705"/><circle cx="12" cy="16" r="1.6" fill="#7A5600"/></svg>';
 const btitle = x => esc((TITLE[x.k] || x.k) + (x.d ? ' · ' + x.d : ''));
 function art(tid, cls = '') { if (!TILES[tid] && !TEXT_TILES[tid]) TEXT_TILES[tid] = TITLE[tid] || tid; return `<span class="art ${cls}" data-art="${tid}"><span class="press">${tileArt(tid)}</span></span>`; }
-const layoutDay = PL.layoutDay;
 // ---------- 04o: sleep between two days (design 02o) ----------
 const sleepCfg = () => TBSleep.cfg((k, d) => TBData.setting(k, d));
 function awakeLine(p, d) {
@@ -3030,10 +3020,11 @@ document.addEventListener('click', ev => { if (ev.target.closest && ev.target.cl
   const t = ev.target, page = tab; setTimeout(() => barCheck(t, '', page), 0);
 }, true));
 
-// ---------- render + sheets ----------
+// ---------- render ----------
 let drawnTab = null;
 function render() {
   gRenders++;
+  if (flow && cur !== flow) flow = null;   // F-140: another day ends it
   if (cPaint && tab !== 'month') cPaintStop();   // v0.11.012 F-104: another tab ends paint mode
   if (drawnTab && drawnTab !== tab) commit();
   drawnTab = tab;
@@ -3041,22 +3032,14 @@ function render() {
   if (tab !== 'goals') gForget(false);   // v0.11.011 F-100: the +/− chips of Suggest end with a tab change
   $('view').innerHTML = renderPlan();
 }
-function sheetReady(d) {
-  const p = engineDay(d), L = layoutDay(p), first = L.segs.find(s => s.gap == null);   // 04q2: the engine's day
-  const tm = d === TMRW();
-  $('sheet').innerHTML = `<h2>${d === TODAY ? 'Today' : tm ? 'Tomorrow' : dname(d)} is planned</h2>
-    <div class="stamp">Plan ready<small>${fmtT(p.wake)} – ${fmtT(p.bed)}</small></div>
-    <p>First on your day: <b>${first ? btitle(p.blocks[first.i]) : 'nothing planned'}</b>.</p>
-    <p>Planned bedtime <b>${fmtT(p.bed)}</b>. ${tm ? 'Sleep well.' : ''}</p>
-    <div class="nextrow"><button type="button" class="btn primary" data-closesheet="tap">${d === TODAY ? 'Back to tapping' : 'Close'}</button></div>`;
-  $('sheet').hidden = false;
-}
+// F-140: left in another way than "Plan ready" (minimising the app is not leaving)
+function endFlow() { if (flow) { flow = null; render(); } }
 function leaveTo(key, hash) { TBDefaults.go(key, hash); }
 
 // ---------- events ----------
 document.addEventListener('click', ev => {
   const q = s => ev.target.closest(s); let e;
-  if ((e = q('[data-tab]'))) { $('toast').hidden = true; tab = e.dataset.tab;
+  if ((e = q('[data-tab]'))) { $('toast').hidden = true; if (e.dataset.tab !== tab) flow = null; tab = e.dataset.tab;
   openK = insK = askK = null; addF = null; gAddSec = null; lsp = null; if (tab !== 'goals') Object.keys(gYes).forEach(gYesBack); if (tab === 'month') { cPaintStop(); selDay = TODAY; cPanel = null; } tDel = tUnl = tNew = null; render(); return; }   // 04m (row 9): Month opens on today · 04u: an open yes check is put back when Goals is left
   if ((e = q('[data-shift]'))) { cur = PL.addDays(cur, +e.dataset.shift); render(); return; }
   if ((e = q('[data-day]'))) { cur = e.dataset.day; render(); return; }
@@ -3066,12 +3049,11 @@ document.addEventListener('click', ev => {
   if ((e = q('[data-admore]'))) { adOpen = e.dataset.admore; render(); return; }
   if ((e = q('[data-calk]'))) { calSetK(e.dataset.calid, e.dataset.calk); render(); toast('Calendar date approved.'); return; }
   if ((e = q('[data-ready]'))) {
-    const d = cur; flow = null; planDone([d]); barCheck(null, 'Plan ready', 'day'); delete sugNew[d]; BARS.day.done(); barRebase(); render(); sheetReady(d);   // "Plan ready" counts as Done
-    if (d === TMRW()) toast('Tomorrow is planned. Sleep well.'); return;
+    const d = cur; flow = null; planDone([d]); barCheck(null, 'Plan ready', 'day'); delete sugNew[d]; BARS.day.done(); barRebase(); render();   // "Plan ready" counts as Done
+    backToCheck(); return;   // F-140: the button only exists when the day was opened from the Daily check
   }
   if ((e = q('[data-check]'))) { openCheck(e.dataset.check); return; }
   if ((e = q('[data-backcheck]'))) { backToCheck(); return; }
-  if ((e = q('[data-closesheet]'))) { $('sheet').hidden = true; if (e.dataset.closesheet === 'tap') TBDefaults.go('tap'); return; }
 });
 document.addEventListener('change', ev => {
   const ds = ev.target.closest('[data-dset]');   // 04q2: Days times
@@ -3092,11 +3074,12 @@ document.addEventListener('change', ev => {
 });
 
 // ---------- start ----------
-function applyHash() {   // #today / #tomorrow = plan-ahead flow (day type + Plan ready) · #day=YYYY-MM-DD · #days · #goals · #calendar · #templates (old #week / #month still work)
+function applyHash() {   // from the Daily check, #today / #tomorrow / #day=YYYY-MM-DD = plan-ahead flow (day type + Plan ready) · #days · #goals · #calendar · #templates (old #week / #month still work)
   const h = decodeURIComponent(location.hash.slice(1));
   if (!h) return false;
-  if (h === 'today' || h === 'tomorrow') { cur = h === 'today' ? TODAY : TMRW(); flow = 'on'; tab = 'day'; }
-  else if (h.startsWith('day=') && /^\d{4}-\d{2}-\d{2}$/.test(h.slice(4))) { cur = h.slice(4); tab = 'day'; flow = null; }
+  flow = null;
+  if (h === 'today' || h === 'tomorrow') { cur = h === 'today' ? TODAY : TMRW(); flow = FROM_CHECK && cur; tab = 'day'; }
+  else if (h.startsWith('day=') && /^\d{4}-\d{2}-\d{2}$/.test(h.slice(4))) { cur = h.slice(4); flow = FROM_CHECK && cur; tab = 'day'; }
   else if (['day', 'days', 'week'].includes(h)) tab = 'day';
   else if (['month', 'calendar'].includes(h)) tab = 'month';
   else if (['goals', 'templates'].includes(h)) tab = h;
@@ -3128,8 +3111,8 @@ TBData.onChange(where => {
   render(); if (!cPaint) barRebase();   // a change from another screen / device is not a change of this page
 });
 // for the app frame (04h): open another screen
-window.addEventListener('message', ev => { const m = ev.data; if (m && m.tbLeave) leaveTo(m.tbLeave, m.hash); else if (m && m.tbHidden) leavePage(); });
-window.addEventListener('pagehide', leavePage);
+window.addEventListener('message', ev => { const m = ev.data; if (m && m.tbLeave) leaveTo(m.tbLeave, m.hash); else if (m && m.tbHidden) { leavePage(); endFlow(); } });
+window.addEventListener('pagehide', () => { leavePage(); endFlow(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) leavePage(); });
 })();
 </script>

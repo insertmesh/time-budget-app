@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Time Budget mini games</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- The mini games, test version (F-127/F-128): copy of the 09c design for the app. Earn: Switch!, Quarters, Not now!, What took longer?, Copy it · Reward: Dish tower, Jam session,
-     Late for the party, Road trip, Paint it. Opened from Settings → More → Games as index.html?game=<key>. Example data only: not connected to points or activities; only painted pictures are saved
+     Late for the party, Road trip, Paint it. Opened from Settings → More → Games as index.html?game=<key> (options page, Start → index.html?game=<key>&play=1 = full screen). Example data only: not connected to points or activities; only painted pictures are saved
      (localStorage). shared.js = wallet, rounds, night, controls (S.free = no limits) · one file per game · tiles/ = small copies of the Tap screen tiles (felt, riso, chalk) · fonts/ = local font files and licences. -->
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="games.css">
@@ -13,6 +13,7 @@
 input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; }</style>
 </head>
 <body>
+<header id="bar"><button type="button" id="close" aria-label="Close">✕</button></header>
 <nav id="games">
   <span>Earn</span>
   <button type="button" data-game="switch">Switch!</button>
@@ -28,7 +29,12 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
   <button type="button" data-game="paint">Paint it</button>
 </nav>
 <main id="stage" data-design="a"></main>
-<section id="controls" aria-label="Test controls"></section>
+<section id="setup">
+  <h1 id="name"></h1>
+  <div id="controls" aria-label="Test controls"></div>
+  <button type="button" id="start">Start</button>
+</section>
+<script src="../screens/games.list.js"></script>
 <script src="shared.js"></script>
 <script src="switch.js"></script>
 <script src="switch.post.js"></script>
@@ -59,6 +65,6 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 <script src="copy.js"></script>
 <script src="copy.cave.js"></script>
 <script src="copy.beach.js"></script>
-<script>TBG.boot();</script>
+<script>TBG.boot(GAMES);</script>
 </body>
 </html>

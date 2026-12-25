@@ -11,7 +11,7 @@ TBG.GAMES.road = (st, S) => {
   const union = (cells, c, i, r) => { const has = (x, y) => cells.some(q => q[0] === x && q[1] === y); g.beginPath(); cells.forEach(([x, y]) => { g.roundRect(x * c + i, y * c + i, c - 2 * i, c - 2 * i, r); const a = has(x + 1, y), b = has(x, y + 1); if (a) g.rect(x * c + c / 2, y * c + i, c, c - 2 * i); if (b) g.rect(x * c + i, y * c + c / 2, c - 2 * i, c); if (a && b && has(x + 1, y + 1)) g.rect(x * c + c / 2, y * c + c / 2, c, c); }); };
   const art = TBG.ART['road_' + S.design](g, W, union);
   let k = 1, H = 560, w = null, halt = null, T = 0, hold = null;
-  function size() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); k = r.width / W * d; cv.width = r.width * d; cv.height = r.height * d; H = r.height / r.width * W; }
+  function size() { const r = cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); k = r.width / W * d; cv.width = r.width * d; cv.height = r.height * d; H = r.height / r.width * W; }
   const ro = new ResizeObserver(() => { size(); draw(); }); ro.observe(cv);
 
   const turn = cells => { const m = Math.max(...cells.map(q => q[1])); return cells.map(([x, y]) => [m - y, x]); };
