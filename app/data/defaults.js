@@ -157,6 +157,13 @@
       Object.keys(s[type]).forEach(id => { all[type][id] = Object.assign({}, s[type][id], { u: 1 }); });
       wrote = true;
     });
+    // v0.12.001 F-106: from which week on goals are kept per week (written once)
+    if (!(all.model && all.model.goalweeks)) {
+      const k = dayKey(), d = new Date(k + 'T12:00');
+      d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      all.model = Object.assign({}, all.model, { goalweeks: { id: 'goalweeks', from: isoOf(d), u: 1 } });
+      wrote = true;
+    }
     if (wrote) { ls.setItem(store.RKEY, JSON.stringify(all)); try { root.dispatchEvent(new root.CustomEvent('tb-data', { detail: 'records' })); } catch (e) { /* node */ } }
     return wrote;
   }

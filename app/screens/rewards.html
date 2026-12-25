@@ -26,7 +26,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 <div class="phone" id="phone" data-skin="felt">
   <div class="page" id="page"></div>
   <nav class="tabs" id="tabs">
-    <button type="button" data-tab="checkin" aria-pressed="false"><span class="ic">✓</span>Checkout</button>
+    <button type="button" data-tab="checkin" aria-pressed="false"><span class="ic">✓</span>Daily check</button>
     <button type="button" data-tab="progress" aria-pressed="false"><span class="ic">▦</span>Progress</button>
     <button type="button" data-tab="rewards" aria-pressed="false"><span class="ic">★</span>Rewards</button>
   </nav>
@@ -69,7 +69,8 @@ function loadState() {
   const guesses = TBData.list('guess');
   const cats = TBData.list('category');
   const subs = TBData.list('subcategory');
-  const goals = TBData.list('goal');
+  const goals = P.weekGoals && window.TBPlanEngine && TBData.list('entry').length   // v0.12.001 F-106: this week's goals
+    ? Object.values(TBDefaults.legacyGoals(P.weekGoals(TBData, TBPlanEngine.mondayOf(today)))) : TBData.list('goal');
   const dayRecords = TBData.list('day');
   const tpls = {};
   TBData.list('template').forEach(t => { tpls[t.id] = t; });
@@ -171,11 +172,11 @@ function renderProgress(st, animateNew) {
     <div class="wallet">${FX.ico()}<span class="n">${st.wallet}</span><span class="lbl">${esc(sk.pts)}</span></div>
     <div class="sec">This week · ${rangeLabel(ws)}</div>
     <div class="week">${weekDays.map((x, i) => `<div class="day">${x.future ? '<div class="patch future"></div>' : pieceHtml(x.dp, st.catCol, x.d === st.today ? 'today' : '', x.d, false)}<span class="muted">${DAYS[i]}</span></div>`).join('')}</div>
-    <p class="small muted" style="margin:6px 0 0">${checkedCount === 7 ? `${esc(sk.week)} +${WEEK_BONUS} ${esc(sk.pts)}.` : `${checkedCount}/7 days checked out this week.`}</p>
+    <p class="small muted" style="margin:6px 0 0">${checkedCount === 7 ? `${esc(sk.week)} +${WEEK_BONUS} ${esc(sk.pts)}.` : `${checkedCount}/7 days with a daily check this week.`}</p>
     ${gameCard}
     <div class="sec">Your ${esc(sk.coll)} · ${monthLabel(st.today)}</div>
     <div class="quilt">${grid}</div>
-    <p class="small muted" style="margin:6px 0 0">One ${esc(sk.piece)} per checked-out day, colour = biggest category. Dashed = rest day (no penalty). Tap a day to view it in Overviews.</p>
+    <p class="small muted" style="margin:6px 0 0">One ${esc(sk.piece)} per day with a daily check, colour = biggest category. Dashed = rest day (no penalty). Tap a day to view it in Overviews.</p>
     <div class="sec">Milestones</div>
     <div class="card">${miles.map(([ic, n, d, a, b]) =>
       `<div class="mile"><div class="badge${a < b ? ' locked' : ''}">${ic}</div><div style="flex:1"><b>${esc(n)}</b> <span class="muted small">· ${esc(d)}</span><div class="bar2"><i style="width:${b ? 100 * a / b : 0}%"></i></div></div><span class="small muted">${a}/${b}</span></div>`).join('')}</div>

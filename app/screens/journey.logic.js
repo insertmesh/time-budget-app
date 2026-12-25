@@ -16,6 +16,29 @@
   const wk = g => g.unit === 'day' ? g.amt * 7 : g.unit === 'month' ? g.amt * 7 / 30.4 : g.amt;
   const r5 = m => Math.max(0, Math.round(m / 5) * 5);
 
+  /* F-114: what a Journey apply can change, readable (compared by TBBar.line): this week's goal per category, day-type times,
+     activities and the number of its calendar dates */
+  function picture(store, now) {
+    const node = typeof module !== 'undefined' && module.exports;
+    const PE = node ? require('../data/plan_engine.js') : root.TBPlanEngine, PLx = node ? require('./plans.logic.js') : root.TBPlansLogic;
+    const P = {}, names = {}, d = new Date(now || Date.now());
+    const hm = m => (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') + ' min' : ''));
+    const clock = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    store.list('category').forEach(c => { names[c.id] = c.name; });
+    const mon = PE.mondayOf(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
+    const sums = {};
+    PLx.weekGoals(store, mon).forEach(e => { sums[e.cat] = (sums[e.cat] || 0) + (PE.goalOf(e) || 0); });
+    Object.keys(sums).forEach(k => { P['g|' + k] = { l: names[k] || k, v: hm(sums[k]), p: 0 }; });
+    store.list('template').forEach(t => {
+      P['T|' + t.id] = { l: t.name, v: '', p: 0, it: true };
+      if (t.wake != null) P['tw|' + t.id] = { l: t.name + ' wake-up', v: clock(t.wake), p: 0 };
+      if (t.bed != null) P['tb|' + t.id] = { l: t.name + ' bedtime', v: clock(t.bed), p: 0 };
+    });
+    store.list('subcategory').forEach(s => { P['s|' + s.id] = { l: s.name, v: '', p: 0, it: true }; });
+    P.dates = { l: 'Calendar dates', v: store.list('calendar_date').length, p: 0 };
+    return P;
+  }
+
   function apply(store, plan, now) {
     now = now || Date.now();
     const undo = [], seen = new Set();
@@ -57,17 +80,23 @@
     //      then the derived `goal` records are rewritten (TBDefaults.legacyGoals) → Plans, Overviews and Rewards agree.
     const entries = plan.goals ? store.list('entry') : [];
     if (plan.goals && entries.length) {
-      const next = entries.map(e => JSON.parse(JSON.stringify(e)));
+      // v0.12.001 F-106: the new totals count from this week on; earlier weeks keep their goals
+      const node = typeof module !== 'undefined' && module.exports;
+      const PE = node ? require('../data/plan_engine.js') : root.TBPlanEngine, PLx = node ? require('./plans.logic.js') : root.TBPlansLogic;
+      const d0 = new Date(now), iso = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
+      const mon = PE.mondayOf(iso), ctx = PLx.weekCtx(store), next = PE.entriesFor(entries, mon, ctx).map(e => JSON.parse(JSON.stringify(e)));
       Object.keys(plan.goals).forEach(cat => {
         const target = Math.max(0, plan.goals[cat] * 60), mine = next.filter(e => e.cat === cat);
         if (!mine.length) return;
         const acts = [].concat(...mine.map(e => e.acts || [])), sum = acts.reduce((t, a) => t + (a.min || 0), 0);
         if (sum > 0) acts.forEach(a => { a.min = Math.max(a.lock ? a.min : 0, r5(a.min * target / sum)); });
         else if (acts.length) acts[0].min = r5(target);
-        mine.forEach(e => { e.goal = (e.acts || []).reduce((t, a) => t + (a.min || 0), 0); write('entry', e); applied.goalIds.push('entry:' + e.id); });
+        mine.forEach(e => { e.goal = (e.acts || []).reduce((t, a) => t + (a.min || 0), 0); if (e.total != null) e.total = e.goal; applied.goalIds.push('entry:' + e.id); });
       });
+      const saved = PE.applyWeek(entries, next, mon, ctx, false);
+      saved.filter(e => applied.goalIds.includes('entry:' + e.id)).forEach(e => write('entry', e));
       const D = (typeof module !== 'undefined' && module.exports) ? (() => { try { return require('../data/defaults.js'); } catch (e) { return null; } })() : root.TBDefaults;
-      if (D && D.legacyGoals) Object.values(D.legacyGoals(next)).forEach(g => { write('goal', g); applied.goalIds.push(g.id); });
+      if (D && D.legacyGoals) Object.values(D.legacyGoals(PE.entriesFor(saved, mon, ctx))).forEach(g => { write('goal', g); applied.goalIds.push(g.id); });
     } else if (plan.goals) {
       const goals = store.list('goal');
       Object.keys(plan.goals).forEach(cat => {
@@ -100,7 +129,7 @@
     (list || []).slice().reverse().forEach(x => { if (x.before) { const b = Object.assign({}, x.before); delete b.u; store.put(x.type, b); } else store.remove(x.type, x.id); });
   }
 
-  const api = { apply, undo };
+  const api = { apply, undo, picture };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBJourney = api;
 })(typeof self !== 'undefined' ? self : this);

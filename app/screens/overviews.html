@@ -193,6 +193,12 @@ function load() {
     checkins: TBData.list('checkin'), settings: { wake: TBData.setting('wake', '07:00'), bed: TBData.setting('bed', '22:30') }, now: Date.now() };
   // 04r: "planned" comes from the Plans engine (goal entries, locked parts, calendar dates, chains), one run per week
   const PLx = window.TBPlansLogic, ex = PLx && PLx.engineCtx ? PLx.engineCtx(TBData) : {};
+  // v0.12.001 F-106: goals as each shown week has them
+  if (PLx && window.TBPlanEngine && TBData.list('entry').length) {
+    const seen = {};
+    DATA.goalsAt = mon => seen[mon] || (seen[mon] = Object.values(TBDefaults.legacyGoals(PLx.weekGoals(TBData, mon))));
+    DATA.goals = DATA.goalsAt(TBPlanEngine.mondayOf(TBDefaults.dayKey()));
+  }
   DATA.planOf = ex.entries ? PLx.planCache(Object.assign({ templates: DATA.templates, dayRecords: TBData.list('day'), calendar: TBData.list('calendar_date') }, ex)) : null;
   TODAY = L.dayKey(DATA.now);
 }
@@ -237,7 +243,7 @@ function subsHtml(id, subs, total) {
   const col = cat(id).col;
   return `<div class="subs"><div class="rb sb">${parts.map(([n, m], i) => `<div style="width:${m / total * 100}%;background:${shade(col, i)}" title="${esc(n)}"></div>`).join('')}</div>
     <ul>${parts.map(([n, m], i) => `<li><i style="background:${shade(col, i)}"></i>${esc(n)}<b>${hm(m)}</b></li>`).join('')}</ul>
-    <div class="small muted" style="margin-top:4px">${id === 'stuck' ? 'The reasons you picked. "No reason given" can still be sorted in the checkout.' : 'Details you tapped. Time without a detail is listed as "No detail".'}</div></div>`;
+    <div class="small muted" style="margin-top:4px">${id === 'stuck' ? 'The reasons you picked. "No reason given" can still be sorted in the daily check.' : 'Details you tapped. Time without a detail is listed as "No detail".'}</div></div>`;
 }
 function catRow(key, id, v, p, max, diffHtml, subs, extra) {
   const open = state.open.has(key), c = cat(id);
@@ -300,7 +306,7 @@ function vDay() {
       <div class="chip ut"><b>${hm(D.untapped)}</b><span>unplanned</span></div>
       <div class="chip ot"><b>${hm(D.ot)}</b><span>overtime (past bedtime or 16 h awake)</span></div>
       <div class="chip"><b>${hm(D.cat.stuck || 0)}</b><span>Stuck</span></div>
-      ${D.score != null ? `<div class="chip"><b><span class="scorepill" style="border:0;padding:0;background:none">${Math.round(D.score)}%</span></b><span>checkout score</span></div>` : ''}
+      ${D.score != null ? `<div class="chip"><b><span class="scorepill" style="border:0;padding:0;background:none">${Math.round(D.score)}%</span></b><span>daily check score</span></div>` : ''}
     </div>`;
   const rows = planRows('day:', ids, D.cat, D.planCat, D.subs, 'not planned, not tapped');
   // untapped · overtime · stuck
@@ -331,7 +337,7 @@ function vDay() {
 
   <div class="two">
     <div><h2>Unplanned time and overtime</h2><div class="card">
-      <div class="row"><span class="tb hatch" style="width:52px;height:52px"></span><div><div class="nm"><b>Unplanned time</b><span>${hm(D.untapped)}</span></div><div class="diff">${D.gaps.length ? gapTxt + ' · nothing was tapped, shown in your Plan as a gap. You can still sort it in the checkout.' : 'Nothing was left untapped.'}</div></div></div>
+      <div class="row"><span class="tb hatch" style="width:52px;height:52px"></span><div><div class="nm"><b>Unplanned time</b><span>${hm(D.untapped)}</span></div><div class="diff">${D.gaps.length ? gapTxt + ' · nothing was tapped, shown in your Plan as a gap. You can still sort it in the daily check.' : 'Nothing was left untapped.'}</div></div></div>
       <div class="row"><span class="tb" style="width:52px;height:52px;background:repeating-linear-gradient(90deg,var(--ot) 0 6px,transparent 6px 9px)"></span><div><div class="nm"><b>Overtime</b><span>${hm(D.ot)}</span></div><div class="diff">${otList.length ? otList.join(' · ') + '.' : `Nothing past ${lineTxt}.`}</div></div></div>
       ${catRow('day:stuckbox', 'stuck', D.cat.stuck || 0, undefined, Math.max(60, D.cat.stuck || 0) * 1.05, `<div class="diff">${stuckTxt}</div>`, D.subs.stuck)}
     </div></div>

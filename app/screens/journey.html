@@ -7,6 +7,7 @@
 <script src="../data/time24.js"></script>
 <script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
+<script src="../data/holidays.js"></script><script src="../data/plan_engine.js"></script><script src="plans.logic.js"></script>
 <script src="journey.logic.js"></script>
 <script src="abar.js"></script>
 <!--
@@ -381,7 +382,9 @@ function applyNow() {
   var plan = { mode: S.mode, templates: { work: S.ticks.work ? build('work') : null, weekend: S.ticks.weekend ? build('weekend') : null },
     goals: S.ticks.goals ? G() : null, subs: newSubs().filter(function (x) { return !S.subOff[x[1]]; }), trips: S.ticks.fixed ? tripDates() : [] };
   busy = true;
+  var pre = TBJourney.picture(TBData, Date.now());
   try { var r = TBJourney.apply(TBData, plan); S.applied = r.applied; S.undo = r.undo; S.planDone = true; } finally { busy = false; }
+  return TBBar.line(pre, TBJourney.picture(TBData, Date.now()));   // F-114: old → new
 }
 function undoNow() {
   busy = true; try { TBJourney.undo(TBData, S.undo); } finally { busy = false; }
@@ -431,7 +434,7 @@ document.addEventListener('click', function (e) {
   if ((el = e.target.closest('[data-pday]'))) { S.pickDay = el.dataset.pday; render(); return; }
   if ((el = e.target.closest('[data-mode]'))) { S.mode = el.dataset.mode; render(); return; }
   if ((el = e.target.closest('[data-dec]'))) { S.decision = el.dataset.dec; render(); return; }
-  if (e.target.closest('[data-apply]')) { applyNow(); BAR.add({ what: 'Journey put into your plan', data: 1 }); S.view = 'applied'; render(); toast('Saved in your plan.'); return; }
+  if (e.target.closest('[data-apply]')) { var x = applyNow(); BAR.add(Object.assign({ what: 'Journey put into your plan' }, x ? { what: 'Journey: ' + x.what, before: x.before, after: x.after } : {}, { data: 1 })); S.view = 'applied'; render(); toast('Saved in your plan.'); return; }
   if (e.target.closest('[data-undo]')) { undoNow(); BAR.clear(); S.view = 'home'; render(); toast('Journey undone: templates, goals, dates and activities are back as before.'); return; }
   if (e.target.closest('[data-openplans]')) { TBDefaults.go('plans'); return; }
   if (e.target.closest('[data-notnow]')) { S.introSeen = true; S.view = 'home'; render(); TBDefaults.go('tap'); return; }

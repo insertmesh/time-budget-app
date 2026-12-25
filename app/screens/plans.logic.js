@@ -162,6 +162,96 @@
     if (fix.sleepFrom) Object.assign(settings, fix);
     return { entries, chains, settings };
   }
+  /* v0.12.001 F-106: the goals of the week starting on Monday `mon`, read from the saved data (T = TBData or { list, setting }) */
+  function weekCtx(T) {
+    const E = engine(), types = {}, settings = {};
+    (T.list('template') || []).forEach(t => { types[t.id] = t; });
+    Object.keys(E.SETTINGS).forEach(k => {
+      const d = E.SETTINGS[k], v = T.setting ? T.setting(k, d) : d;
+      settings[k] = typeof d === 'number' ? (isFinite(parseFloat(v)) ? parseFloat(v) : d) : typeof d === 'boolean' ? (v !== false && v !== 'false') : v;
+    });
+    const x = withSkips(types, T.list('day') || [], settings.workdays);
+    return { types: x.types, dayRecords: x.dayRecords, settings };
+  }
+  const weekGoals = (T, mon) => engine().entriesFor(T.list('entry') || [], mon, weekCtx(T));
+  // last week's saved goals, or null when goals were not kept per week yet (run 2 "Reset all")
+  function lastWeekGoals(T, mon) {
+    const E = engine(), rec = T.get('model', 'goalweeks');
+    return rec && E.lastWeekSaved(rec.from, mon) ? weekGoals(T, E.addDays(E.mondayOf(mon), -7)) : null;
+  }
+  /* ---------- F-114: readable pictures for "Show changes" (compared by TBBar.line) ---------- */
+  const put = (o, k, l, v, p, it) => { o[k] = { l, v: v == null || v === '' ? '–' : String(v), p: p || 0, it: !!it }; };
+  const numbered = seen => name => { seen[name] = (seen[name] || 0) + 1; return name + '#' + seen[name]; };
+  const GT_NAME = { regular: 'Regular', once: 'One time', custom: 'Custom', fixed: 'Fixed', open: 'Open ended' };
+  // o = { entries (the shown week's), title(e), name(act), goal(e), time(e, act), only(e), section(kind), date(iso), extra: { key: [label, value] } }
+  function goalsPicture(o) {
+    const P = {};
+    (o.entries || []).forEach(e => {
+      const t = o.title(e);
+      put(P, 'c|' + e.id, t, o.goal(e), 0, true);
+      put(P, 'k|' + e.id, t, o.section(e.kind));
+      put(P, 'o|' + e.id, t + ' only this week', o.only(e) ? 'on' : 'off', 2);
+      (e.acts || []).forEach(a => {
+        const n = o.name(a), k = e.id + '|' + a.sub, g = a.gt || {};
+        put(P, 'a|' + k, n, o.time(e, a), 0, true);
+        put(P, 'n|' + a.sub, 'Renamed', n);
+        put(P, 'gt|' + k, n + ' goal type', GT_NAME[g.type || 'regular'] || g.type);
+        put(P, 'lk|' + k, n + ' lock', a.lock ? 'on' : 'off');
+        put(P, 'on|' + k, n + ' date', g.on ? o.date(g.on) : '');
+        put(P, 'ev|' + k, n + ' every', g.n || g.unit ? (g.n || 1) + ' ' + (g.unit || 'weeks') : '');
+        put(P, 'fx|' + k, n + ' fixed', g.fx);
+        put(P, 'at|' + k, n + ' time', g.at);
+        put(P, 'un|' + k, n + ' until', g.until || a.until ? o.date(g.until || a.until) : '');
+      });
+    });
+    Object.keys(o.extra || {}).forEach(k => put(P, 'x|' + k, o.extra[k][0], o.extra[k][1], o.extra[k][2]));
+    return P;
+  }
+  // o = { date (label), type (name), wake, bed (clock texts), blocks: [{ name, start (clock), len (text) }] }
+  function dayPicture(o) {
+    const P = {}, next = numbered({});
+    put(P, 'type', o.date, o.type, 0);
+    put(P, 'wake', 'Wake-up', o.wake, 1);
+    put(P, 'bed', 'Bedtime', o.bed, 1);
+    (o.blocks || []).forEach(b => {
+      const k = next(b.name);
+      put(P, 'b|' + k, b.name, b.len, 2, true);
+      put(P, 's|' + k, b.name + ' moved', b.start, 3);
+    });
+    return P;
+  }
+  // day types + chains · o = { len(min), clock(min), title(k) }
+  function typesPicture(tpls, chains, o) {
+    const P = {}, part = b => b.d || o.title(b.k);
+    Object.keys(tpls || {}).forEach(id => {
+      const t = tpls[id]; if (!t) return;
+      const n = t.name || id, next = numbered({}), fill = (t.fill && t.fill.mode) || 'all';
+      put(P, 'T|' + id, n, '', 0, true);
+      put(P, 'tn|' + id, 'Renamed', n);
+      put(P, 'te|' + id, n + ' emoji', t.emoji);
+      put(P, 'ts|' + id, n + ' short name', t.short);
+      put(P, 'tw|' + id, n + ' wake-up', t.wake == null ? '' : o.clock(t.wake));
+      put(P, 'tb|' + id, n + ' bedtime', t.bed == null ? '' : o.clock(t.bed));
+      put(P, 'tf|' + id, n + ' autofill', { all: 'All', some: 'Only chosen', none: 'None' }[fill] || fill);
+      (t.blocks || []).forEach(b => {
+        const k = id + '|' + next(part(b)), l = n + ' · ' + part(b), r = b.lock || {};
+        put(P, 'bl|' + k, l, o.len(b.dur || 0), 1, true);
+        put(P, 'br|' + k, l + ' range', r.from == null && r.to == null ? '' : (r.from == null ? '' : o.clock(r.from)) + '–' + (r.to == null ? '' : o.clock(r.to)), 1);
+        put(P, 'bk|' + k, l + ' locked', b.lock ? 'on' : 'off', 1);
+      });
+    });
+    (chains || []).forEach(c => {
+      const n = c.name || 'Chain', next = numbered({});
+      put(P, 'C|' + c.id, 'Chain ' + n, '', 0, true);
+      put(P, 'cn|' + c.id, 'Renamed', n);
+      (c.steps || []).forEach(s => {
+        const k = c.id + '|' + next(part(s)), l = n + ' · ' + part(s);
+        put(P, 'cl|' + k, l, o.len(s.dur || 0), 1, true);
+        put(P, 'cp|' + k, l + ' same time', s.par ? 'on' : 'off', 1);
+      });
+    });
+    return P;
+  }
   /* 04r: planFor for many dates (Overviews' month, Rewards' week): one engine run per week instead of one per date.
      src = planFor's src without `day` (dayRecords = all saved days). Returns iso → { wake, bed, blocks, base } | null. */
   function planCache(src) {
@@ -271,6 +361,49 @@
       const end = e.end != null ? e.end : (now || Date.now());
       const m = Math.max(0, (end - e.start) / 6e4);
       out[e.tile] = (out[e.tile] || 0) + m;
+    });
+    return out;
+  }
+
+  /* ---------- v0.12.002 F-044: the step "Last week" in Goals ---------- */
+  // only on the plan-week day (0 = Monday). Mon-Wed: the week before is looked at, this week changed · Thu-Sun: this week, next week
+  function lastWeek(today, planday) {
+    const wd = weekdayOf(today); if (wd !== +planday) return null;
+    const mon = addDays(today, -wd);
+    return wd <= 2 ? { look: addDays(mon, -7), change: mon } : { look: mon, change: addDays(mon, 7) };
+  }
+  const weekLabel = (now, was) => (now < was ? 'Reduce' : now > was ? 'Grow' : 'Keep');
+  /* The label starts on Keep and only follows changes made in the step itself: rec = { day, start: { entryId: minutes before the first change there } }.
+     lwNote = rec after one change (a new day starts empty) · lwLabel = the label of one goal that now shows `now`. */
+  function lwNote(rec, day, id, before) {
+    const start = rec && rec.day === day ? Object.assign({}, rec.start) : {};
+    if (start[id] == null) start[id] = before;
+    return { day, start };
+  }
+  const lwLabel = (rec, day, id, now) => weekLabel(now, rec && rec.day === day && rec.start && rec.start[id] != null ? rec.start[id] : now);
+  /* Average tapped minutes per week of the 4 weeks up to the look-back week `look` (a Monday), per goal entry, to 15 min.
+     → { entryId: minutes } · null = no category was tapped in these weeks. Weeks without any tap don't count.
+     A week that is still running, or the only week with taps when it has fewer than 7 tapped days, is scaled up:
+     per tapped day × 7; workId (Work with fixed hours): per tapped workday × workdays (workDates(mon) = their dates). */
+  function tappedAverage(o) {
+    const E = engine(), taps = (o.taps || []).filter(t => { const c = t && (t.cat || t.tile); return c && c !== 'sleep' && c !== 'stuck' && !t.deleted && t.start != null; });
+    const weeks = [];
+    for (let i = 3; i >= 0; i--) {
+      const mon = addDays(o.look, -7 * i), dates = [0, 1, 2, 3, 4, 5, 6].map(n => addDays(mon, n));
+      const tapped = new Set(taps.map(t => o.dayKey(t.start)).filter(d => dates.includes(d)));
+      if (tapped.size) weeks.push({ mon, tapped, sums: E.tappedByEntry(o.entries, o.subcats, taps, dates, o.dayKey, o.now) });
+    }
+    if (!weeks.length) return null;
+    const running = mon => o.today >= mon && o.today <= addDays(mon, 6), out = {};
+    (o.entries || []).forEach(e => {
+      const total = weeks.reduce((sum, w) => {
+        const v = E.tapSum(w.sums, e.id);
+        if (!running(w.mon) && !(weeks.length === 1 && w.tapped.size < 7)) return sum + v;
+        if (e.id !== o.workId) return sum + v / w.tapped.size * 7;
+        const work = o.workDates(w.mon), n = work.filter(d => w.tapped.has(d)).length;
+        return sum + (n ? v / n * work.length : v);
+      }, 0);
+      out[e.id] = Math.max(0, Math.round(total / weeks.length / 15) * 15);
     });
     return out;
   }
@@ -474,14 +607,14 @@
     const s = settings || {}, n = workdaysOf(s.workdays).length, wm = +s.workmin || 0, fixed = !(s.workfixed === false || s.workfixed === 'false');
     if (cat === 'a09' && fixed && wm > 0) {
       const lock = wm * n, extra = floor > lock ? ` plus ${fmt(floor - lock)} of calendar dates or tapped time` : '';
-      if (workDays > n && floor === wm * workDays) return `${name} can't go below ${fmt(floor)} this week: locked work time = Work hours per workday (${fmt(wm)}) × ${workDays} Work days this week. Set to ${fmt(floor)}.`;   // v0.11.010 F-085
+      if (workDays > n && floor === wm * workDays) return `${name} can't go below ${fmt(floor)} this week: locked work time = Work hours per workday (${fmt(wm)}) × ${workDays} Work days this week.`;   // v0.11.010 F-085
       if (floor < lock) {   // a week with fewer Work days (holiday, other day types): name the days of THIS week
         const d = floor % wm === 0 ? floor / wm : null, dd = d == null ? 'the Work days of this week' : `${d} Work day${d === 1 ? '' : 's'} this week`;
-        return `${name} can't go below ${fmt(floor)} this week: locked work time = Work hours per workday (${fmt(wm)}) × ${dd} (the other days are holidays or other day types). Set to ${fmt(floor)}.`;
+        return `${name} can't go below ${fmt(floor)} this week: locked work time = Work hours per workday (${fmt(wm)}) × ${dd} (the other days are holidays or other day types).`;
       }
-      return `${name} can't go below ${fmt(floor)} a week: locked work time = Work hours per workday (${fmt(wm)}) × ${n} workday${n === 1 ? '' : 's'} = ${fmt(lock)}${extra} (Settings → Plans). Set to ${fmt(floor)}.`;
+      return `${name} can't go below ${fmt(floor)} a week: locked work time = Work hours per workday (${fmt(wm)}) × ${n} workday${n === 1 ? '' : 's'} = ${fmt(lock)}${extra} (Settings → Plans).`;
     }
-    return `${name} can't go below ${fmt(floor)} a week: locked parts, calendar dates or tapped time hold it. Set to ${fmt(floor)}.`;
+    return `${name} can't go below ${fmt(floor)} a week: locked parts, calendar dates or tapped time hold it.`;
   }
   /* v0.11.008 F-095 (v0.11-61): the quiet line under the Work goal when it is above the work hours of this week (more work is allowed).
      lock = Work hours per workday × Work days this week; '' = no line (below / at the minimum, or "No fixed hours"). */
@@ -868,9 +1001,9 @@
   const api = { workdaysOf, isWorkday, handType, workAboveMsg, noWorkDaysMsg, workDayGoal, goalDayDiv, floorMsg, addChoices, typedLen, lenTracker, STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, dayOf, actFromBoxesDay, actStepDay, totalUntil, cleanDay, DAY_FIELDS, addDays,
     chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, retypeDay, hasOwnDay, resetToday,
     entryDiff, goalDiff, mergeDupEntries, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
-    repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache,
+    repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache, weekCtx, weekGoals, lastWeekGoals, goalsPicture, dayPicture, typesPicture,
     layoutDay, perTile, isFlex, resizeEntry, addInGap, cutGap, splitEntry, yesCheck, yesTake, gapOf, extraIx,
-    goalMinutes, goalTargets, goalStatus, doneMinutes, cleanBlock, toDayRecord, toTemplateRecord, saveOldDraft, DRAFT_ONLY, SHORT_MAX, cleanEmoji, cleanShort, dayMark };
+    goalMinutes, goalTargets, goalStatus, doneMinutes, lastWeek, weekLabel, lwNote, lwLabel, tappedAverage, cleanBlock, toDayRecord, toTemplateRecord, saveOldDraft, DRAFT_ONLY, SHORT_MAX, cleanEmoji, cleanShort, dayMark };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBPlansLogic = api;
 })(typeof self !== 'undefined' ? self : this);

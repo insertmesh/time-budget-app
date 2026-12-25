@@ -68,7 +68,7 @@
     const pweeks = (o.events || []).filter(e => e.why === 'plannedweek').length;   // 04q7
     const sk = o.skin;
     return [
-      ['🏁', 'First day', 'First checkout done', Math.min(1, dates.length), 1],
+      ['🏁', 'First day', 'First daily check done', Math.min(1, dates.length), 1],
       ['🗓️', sk.week.replace('!', ''), '7 days in one week', Math.min(7, maxOf(byWeek)), 7],
       ['🧩', sk.month, '28 days in a month', Math.min(28, maxOf(byMonth)), 28],
       ['📅', 'Planner', 'Plan ahead 10 times', Math.min(10, planned), 10],

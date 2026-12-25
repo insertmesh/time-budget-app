@@ -4,8 +4,8 @@
    Records (TBData, synced):
      holiday_list 'main'  { country, region, year, at, days: [{ date, name, t }] }   t = the date runs on the day type Holiday
      allday_event         one per event and day { id: 'ga_<event>_<date>', date, d, sourceId, source: 'google' } (calendar.logic.js writes them)
-     allday_hidden        { id: item id, date }   hidden with ✕ (its own type: a later sync or refresh never undoes it)
-   Settings: holiday_country ('' = off), holiday_region ('' = national holidays only).
+   Old allday_hidden records (the ✕ of v0.11.013) are ignored since v0.12.001 (F-122).
+   Settings: holiday_country ('' = off), holiday_region ('' = national holidays only), allday_show (false = no all-day events; holidays stay).
    All-day events and holiday names take no time: nothing of the plan or goal maths reads them.
    The only server: openholidaysapi.org (no key), asked only once a country is chosen: country, region, language, dates. */
 (function (root) {
@@ -130,17 +130,19 @@
   const holidayOn = (rec, iso) => ((rec && rec.days) || []).find(x => x.date === iso) || null;
   const holidayId = x => 'hol_' + x.date + '_' + x.name.replace(/[^A-Za-z0-9]+/g, '-');
 
-  // → [{ id, date, title, kind: 'holiday'|'event' }] of one date, hidden ones left out: the holiday first, then by title
-  function items(iso, rec, events, hidden) {
-    const gone = new Set((hidden || []).map(h => h.id)), h = holidayOn(rec, iso);
+  // → [{ id, date, title, kind: 'holiday'|'event' }] of one date: the holiday first, then by title
+  function items(iso, rec, events) {
+    const h = holidayOn(rec, iso);
     const out = (events || []).filter(e => e.date === iso).map(e => ({ id: e.id, date: iso, title: e.d || 'All-day event', kind: 'event' }))
       .sort((a, b) => a.title.localeCompare(b.title));
     if (h) out.unshift({ id: holidayId(h), date: iso, title: h.name, kind: 'holiday' });
-    return out.filter(x => !gone.has(x.id));
+    return out;
   }
-  const dayItems = (TB, iso) => items(iso, TB.get('holiday_list', 'main'), TB.list('allday_event'), TB.list('allday_hidden'));
+  // the events to show: none when "Show all-day events" is off (they stay stored)
+  const eventsOf = TB => (TB.setting('allday_show', true) === false ? [] : TB.list('allday_event'));
+  const dayItems = (TB, iso) => items(iso, TB.get('holiday_list', 'main'), eventsOf(TB));
 
-  const api = { API, LANG, COUNTRIES, SOURCE_NOTE, MAX_AGE, url, parseCountries, parseRegions, regionPath, parseHolidays, mergeDays, createService, use, typeDay, holidayId, items, dayItems };
+  const api = { API, LANG, COUNTRIES, SOURCE_NOTE, MAX_AGE, url, parseCountries, parseRegions, regionPath, parseHolidays, mergeDays, createService, use, typeDay, holidayId, items, eventsOf, dayItems };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBHolidays = api;
 })(typeof self !== 'undefined' ? self : this);

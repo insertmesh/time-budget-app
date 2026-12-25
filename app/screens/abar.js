@@ -184,7 +184,24 @@ body:has(.abar-float) .toast{bottom:52px !important}`;
     return { put: o };
   }
 
-  const api = { create, css, flat, diff, recFields, recGroups, recBack, MAX };
+  /* F-114: what one change says in "Show changes", from a readable picture before and after it.
+     picture = { key: { l: name, v: shown value, p: level (0 = first), it: true = a thing that can be added / removed } }.
+     Only the first level that has a change is named. → { what, before, after } | { what } | null */
+  function line(pre, post) {
+    const out = [];
+    new Set(Object.keys(pre || {}).concat(Object.keys(post || {}))).forEach(k => {
+      const a = (pre || {})[k], b = (post || {})[k];
+      if (a && b) { if (String(a.v) !== String(b.v)) out.push({ p: b.p || 0, what: b.l, before: String(a.v), after: String(b.v) }); }
+      else if ((a || b).it) out.push({ p: (a || b).p || 0, what: (a || b).l + (b ? ' added' : ' removed') });
+    });
+    if (!out.length) return null;
+    const p = Math.min(...out.map(x => x.p)), top = out.filter(x => x.p === p);
+    if (top.length === 1) { const x = top[0]; return x.before === undefined ? { what: x.what } : { what: x.what, before: x.before, after: x.after }; }
+    const txt = top.slice(0, 3).map(x => x.what + (x.before === undefined ? '' : `: ${x.before} → ${x.after}`)).join(', ');
+    return { what: txt + (top.length > 3 ? `, +${top.length - 3} more` : '') };
+  }
+
+  const api = { create, css, flat, diff, line, recFields, recGroups, recBack, MAX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBBar = api;
 })(typeof self !== 'undefined' ? self : this);

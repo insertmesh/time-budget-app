@@ -10,7 +10,6 @@
      allDayOf(ev)                      → one all-day Google event → { sourceId, from, to (last day), d } or null (v0.11.013 F-109)
     importPlan(existing, events, win, opts) → { put: [calendar_date], remove: [id], skipped: n,
                                                 allDay: { put: [allday_event], remove: [id] } } = what to change in TBData
-     planItems(date, segs, blocks, titleOf) → Plans' laid-out day → [{ title, date, start, end }] to send to the calendar
      eventBody(item, tz)               → a Google event body for one item (on the app's own "Time Budget plans" calendar)
 
    Times: app day = 'YYYY-MM-DD' running from daystart (default 04:00) to the next daystart. start = minutes since that
@@ -133,20 +132,6 @@
     return { put, remove, skipped, allDay: { put: dayPut, remove: dayRemove } };
   }
 
-  /* segs = PL.layoutDay(plan) result, blocks = plan.blocks. Calendar dates and gaps are not sent back.
-     titleOf(block) → the text shown in Plans (e.g. "Work · Emails"). */
-  function planItems(date, segs, blocks, titleOf) {
-    const out = [];
-    (segs || []).forEach(s => {
-      if (s.i == null) return;
-      const x = blocks[s.i]; if (!x || x.cal || !(s.end > s.start)) return;
-      const last = out[out.length - 1];
-      if (last && last.blockI === s.i && last.end === s.start) { last.end = s.end; return; }   // a block split around a fixed date
-      out.push({ title: titleOf ? titleOf(x) : (x.d || x.k), date, start: s.start, end: s.end, blockI: s.i });
-    });
-    return out.map(o => ({ title: o.title, date: o.date, start: o.start, end: o.end }));
-  }
-
   /* Local wall time of an app-day minute → RFC 3339 with this device's offset (Google needs an offset or a timeZone). */
   function stamp(iso, min) {
     const d = parseIso(iso); d.setMinutes(min);
@@ -186,14 +171,13 @@
   function statusText(st, nowMs) {
     if (!st) return '';
     if (st.lastError) return 'Last try failed: ' + st.lastError;
-    if (st.pending) return 'Plans waiting to be sent to the calendar.';
     if (!st.lastAt) return 'Last import: never';
     const d = new Date(st.lastAt), n = new Date(nowMs || Date.now());
     const hhmm = pad(d.getHours()) + ':' + pad(d.getMinutes());
     return 'Last import: ' + (isoOf(d) === isoOf(n) ? 'today ' + hhmm : isoOf(d) + ' ' + hhmm);
   }
 
-  const api = { resultText, errorText, statusText, SOURCE, ID_PREFIX, ALLDAY_PREFIX, allDayOf, DEFAULT_K, MAX_MIN, window: window_, isDue, eventToDate, guessK, importPlan, planItems, eventBody, stamp, addDays, endOfMonth, dayStartDate };
+  const api = { resultText, errorText, statusText, SOURCE, ID_PREFIX, ALLDAY_PREFIX, allDayOf, DEFAULT_K, MAX_MIN, window: window_, isDue, eventToDate, guessK, importPlan, eventBody, stamp, addDays, endOfMonth, dayStartDate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBCalLogic = api;
 })(typeof self !== 'undefined' ? self : this);

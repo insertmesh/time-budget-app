@@ -172,6 +172,7 @@ select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; b
 .theme .nm { font-weight: 700; }
 .theme .st { font-size: 12px; color: var(--muted); }
 .datarow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+#sentBtn.armed { border-color: #C0522F; color: #C0522F; }
 
 .toast { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 20px); background: var(--ink); color: var(--surface); border-radius: 12px; padding: 8px 14px; font-size: 13px; opacity: 0; pointer-events: none; transition: .25s; max-width: 86%; text-align: center; z-index: 20; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -209,7 +210,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     <button type="button" data-to="s-alarm">Alarms</button>
     <button type="button" data-to="s-plans">Plans</button>
     <button type="button" data-to="s-cats">Body care</button>
-    <button type="button" data-to="s-check">Checkout &amp; rewards</button>
+    <button type="button" data-to="s-check">Daily check &amp; rewards</button>
     <button type="button" data-to="s-data">Data &amp; calendar</button>
   </nav>
 
@@ -250,15 +251,6 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
       <div class="row" data-key="daystart">
         <div class="top"><span class="name">New day starts at<span class="deflbl">default</span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="daystart"></div>
         <div class="hint">Staying up past midnight still counts as the evening before. Morning steps start at the first open after this time.</div>
-      </div>
-      <div class="row" data-key="planahead">
-        <div class="top"><span class="name">When to plan ahead<span class="deflbl">default</span></span></div>
-        <div class="hint">When the app offers "Adjust the plan". You can always skip it.</div>
-        <div class="opts" data-opts="planahead">
-          <button class="opt" type="button" data-v="evening"><span class="t"><span class="radio"></span>Evening, after checkout</span><span class="d">Plan tomorrow while today is fresh.</span></button>
-          <button class="opt" type="button" data-v="before"><span class="t"><span class="radio"></span>Morning, before the first tap</span><span class="d">Part of the morning steps ("Change the plan?").</span></button>
-          <button class="opt" type="button" data-v="after"><span class="t"><span class="radio"></span>Morning, after the first tap</span><span class="d">Get going first (coffee is logged), plan after.</span></button>
-        </div>
       </div>
     </div>
 
@@ -303,9 +295,9 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         <div class="hint" style="margin-top:0">What the app logs while <b>no activity is running</b> (the Stuck "?" tile is showing and you haven't tapped yet).<br>
           Example: you tapped <b>Work</b> at 11:30, stopped tapping at 11:50, tapped <b>Hobby</b> at 12:40. The plan said <b>Lunch 12:00–12:30</b>.</div>
         <div class="opts" data-opts="untap">
-          <button class="opt" type="button" data-v="A"><span class="t"><span class="radio"></span>A · Strict</span><span class="d">Every gap stays unplanned time. You assign it in the evening checkout. Most honest, most checkout work.</span></button>
-          <button class="opt" type="button" data-v="B"><span class="t"><span class="radio"></span>B · Short gaps vanish</span><span class="d">Gaps shorter than a limit go to the next (or previous) activity. Longer gaps = unplanned time, assigned in the checkout.</span></button>
-          <button class="opt" type="button" data-v="C"><span class="t"><span class="radio"></span>C · Plan fills in<span class="def">default</span></span><span class="d">"Too lazy to tap?" A gap is logged as what the plan said, marked "from plan". The checkout shows these as already approved, with one tap for "wrong". Where nothing was planned it stays unplanned. Time the missed-tap rule already logged as unplanned is never filled.</span></button>
+          <button class="opt" type="button" data-v="A"><span class="t"><span class="radio"></span>A · Strict</span><span class="d">Every gap stays unplanned time. You assign it in the evening daily check. Most honest, most daily check work.</span></button>
+          <button class="opt" type="button" data-v="B"><span class="t"><span class="radio"></span>B · Short gaps vanish</span><span class="d">Gaps shorter than a limit go to the next (or previous) activity. Longer gaps = unplanned time, assigned in the daily check.</span></button>
+          <button class="opt" type="button" data-v="C"><span class="t"><span class="radio"></span>C · Plan fills in<span class="def">default</span></span><span class="d">"Too lazy to tap?" A gap is logged as what the plan said, marked "from plan". The daily check shows these as already approved, with one tap for "wrong". Where nothing was planned it stays unplanned. Time the missed-tap rule already logged as unplanned is never filled.</span></button>
         </div>
         <div class="sub" id="untapB" hidden>
           <div class="top" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small"><b>Gaps shorter than</b></span>
@@ -441,11 +433,20 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
       </div>
     </div>
 
-    <!-- ============ CHECKOUT & REWARDS ============ -->
-    <div class="sec" id="s-check"><h2>Checkout &amp; rewards</h2></div>
+    <!-- ============ DAILY CHECK & REWARDS ============ -->
+    <div class="sec" id="s-check"><h2>Daily check &amp; rewards</h2></div>
     <div class="card">
+      <div class="row" data-key="planahead">
+        <div class="top"><span class="name">When to plan ahead<span class="deflbl">default</span></span></div>
+        <div class="hint">When the app offers "Adjust the plan". You can always skip it.</div>
+        <div class="opts" data-opts="planahead">
+          <button class="opt" type="button" data-v="evening"><span class="t"><span class="radio"></span>Evening, after the daily check</span><span class="d">Plan tomorrow while today is fresh.</span></button>
+          <button class="opt" type="button" data-v="before"><span class="t"><span class="radio"></span>Morning, before the first tap</span><span class="d">Part of the morning steps ("Change the plan?").</span></button>
+          <button class="opt" type="button" data-v="after"><span class="t"><span class="radio"></span>Morning, after the first tap</span><span class="d">Get going first (coffee is logged), plan after.</span></button>
+        </div>
+      </div>
       <div class="row" data-key="comments">
-        <div class="top"><span class="name">Checkout comments<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="comments" aria-label="Checkout comments"></button></div>
+        <div class="top"><span class="name">Daily check comments<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="comments" aria-label="Daily check comments"></button></div>
         <div class="hint">Each answer pops a short line: <span class="pop">Sweet! +1</span> · <span class="pop">Noted!</span> · <span class="pop">Damn. −1</span></div>
       </div>
       <div class="row" data-key="sounds">
@@ -484,11 +485,11 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         <div class="hint">Brings the dates from your main Google calendar into Plans as fixed blocks (same Google sign-in as Drive sync). It only reads your calendar, never changes it.</div>
         <div class="ctl"><span class="seg" data-seg="calsync"><button type="button" data-v="off">Off</button><button type="button" data-v="daily">Daily</button><button type="button" data-v="monthly">1st of the month</button></span></div>
         <div class="hint" id="calHint"></div>
-        <div class="sub" id="calSub">
-          <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="small"><b>Also add my plans to the calendar</b><br><span class="muted">sent when you tap "Done" in Plans</span></span><button class="sw" type="button" role="switch" data-sw="twoway" aria-label="Two-way calendar sync"></button></div>
-          <div class="hint">Goes into its own calendar "Time Budget plans" (no reminders).</div>
-        </div>
         <div class="hint" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="calStatus">Last import: never</span><button class="textlink small" type="button" id="calNow">Sync now</button></div>
+        <div class="datarow" id="sentRow" hidden><button class="btn sm" type="button" id="sentBtn">Remove sent plans</button></div>
+      </div>
+      <div class="row" data-key="allday_show" id="alldayRow" hidden>
+        <div class="top"><span class="name">Show all-day events<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="allday_show" aria-label="Show all-day events"></button></div>
       </div>
       <!-- v0.11.013 F-109: public holidays from OpenHolidays. Off = default; nothing is requested before a country is chosen. -->
       <div class="row" data-key="holidays">
@@ -538,7 +539,7 @@ const DEF = {
   chains: true, chainwhen: 'unplanned',
   selfcare: 'log', toilet: false, bath: 'chill',
   comments: true, sounds: false, snd_good: true, snd_neutral: true, snd_bad: false, pack: 'felt', theme: 'felt', plain: false,
-  calsync: 'off', twoway: false,
+  calsync: 'off', allday_show: true,
   holiday_country: '', holiday_region: '',   // v0.11.013 F-109: '' = Off
   // v2: alarms & notifications
   notif: true,
@@ -550,7 +551,7 @@ const DEF = {
 };
 const ALERTS = [
   ['al_day', 'Start the day', 'At wake-up (<span data-echo="wake"></span>).', 'Morning! Ready to start the day?'],
-  ['al_check', 'Evening checkout', 'At a time you pick.', 'Checkout time: 3 things to look at.'],
+  ['al_check', 'Evening daily check', 'At a time you pick.', 'Daily check time: 3 things to look at.'],
   ['al_next', 'Next planned activity', 'When a planned block ends and the next one would begin.', 'Lunch is over → Chores (dishes) next.'],
   ['al_bed', 'Bedtime', 'At bedtime (<span data-echo="bed"></span>), when the Sleep tile comes up. <i>Added by me, keep?</i>', 'Time to sleep! 🌙']
 ];
@@ -565,7 +566,7 @@ $('alerts').innerHTML = ALERTS.map(([k, n, h]) => `<div class="row" data-key="${
       <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px"><span class="small"><b>For</b></span><span class="seg" data-seg="al_next_which"><button type="button" data-v="all">all planned blocks</button><button type="button" data-v="fixed">only fixed times</button></span></div>` : ''}
   </div></div>`).join('') +
   `<div class="hint" style="padding:6px 0 10px">Banner = silent message · Sound = message + one sound · Alarm = rings until you tap it.</div>`;
-const ROWKEY = { workmin: 'workhours', workfrom: 'workhours', workto: 'workhours', workfixed: 'workhours', sleep_min: 'sleeprange', sleep_max: 'sleeprange', gap: 'untap', gapto: 'untap', forget_min: 'forget', chainwhen: 'chains', toilet: 'selfcare', bath: 'selfcare', snd_good: 'sounds', snd_neutral: 'sounds', snd_bad: 'sounds', pack: 'sounds', twoway: 'calsync', holiday_country: 'holidays', holiday_region: 'holidays',
+const ROWKEY = { workmin: 'workhours', workfrom: 'workhours', workto: 'workhours', workfixed: 'workhours', sleep_min: 'sleeprange', sleep_max: 'sleeprange', gap: 'untap', gapto: 'untap', forget_min: 'forget', chainwhen: 'chains', toilet: 'selfcare', bath: 'selfcare', snd_good: 'sounds', snd_neutral: 'sounds', snd_bad: 'sounds', pack: 'sounds', holiday_country: 'holidays', holiday_region: 'holidays',
   al_day_on: 'al_day', al_day_type: 'al_day', al_check_on: 'al_check', al_check_type: 'al_check', al_check_t: 'al_check',
   al_next_on: 'al_next', al_next_type: 'al_next', al_next_lead: 'al_next', al_next_which: 'al_next', al_bed_on: 'al_bed', al_bed_type: 'al_bed',
   vibpat: 'vibrate', vibalways: 'vibrate' };
@@ -652,7 +653,7 @@ function timeline() {
   let lane, cap;
   if (S.untap === 'A') {
     lane = seg('work', 20, 'Work') + seg('untap', 50, 'Untapped 50 min') + seg('hobby', 10, 'Hobby');
-    cap = 'Checkout asks: what were these 50 min?';
+    cap = 'The daily check asks: what were these 50 min?';
   } else if (S.untap === 'B') {
     const lim = +S.gap;
     if (50 < lim) {
@@ -660,11 +661,11 @@ function timeline() {
       cap = `The 50 min gap is shorter than ${fmt(lim * 60)}, so it goes to the ${S.gapto === 'next' ? 'next activity (Hobby)' : 'previous activity (Work)'}. Nothing to assign.`;
     } else {
       lane = seg('work', 20, 'Work') + seg('untap', 50, 'Untapped 50 min') + seg('hobby', 10, 'Hobby');
-      cap = `50 min is longer than ${fmt(lim * 60)} → unplanned time, assigned in the checkout. A gap of 8 min would go to the ${S.gapto === 'next' ? 'next' : 'previous'} activity.`;
+      cap = `50 min is longer than ${fmt(lim * 60)} → unplanned time, assigned in the daily check. A gap of 8 min would go to the ${S.gapto === 'next' ? 'next' : 'previous'} activity.`;
     }
   } else {
     lane = seg('work', 20, 'Work') + seg('untap', 10, '10') + seg('lunch fromplan', 30, 'Lunch · from plan') + seg('untap', 10, '10') + seg('hobby', 10, 'Hobby');
-    cap = 'Lunch 12:00–12:30 is logged from the plan (pre-approved, tap "wrong" in the checkout to change it). The 2 × 10 min around it had no plan → unplanned.';
+    cap = 'Lunch 12:00–12:30 is logged from the plan (pre-approved, tap "wrong" in the daily check to change it). The 2 × 10 min around it had no plan → unplanned.';
   }
   $('tl').innerHTML = plan + `<div class="lane">${lane}</div><div class="ticks"><span>11:30</span><span>11:50</span><span>12:10</span><span>12:30</span><span>12:50</span></div><div class="cap">${cap}</div>`;
 }
@@ -690,12 +691,11 @@ function render() {
   document.querySelectorAll('[data-len]').forEach(i => { if (document.activeElement !== i) { const p = SL.lenParts(S[i.dataset.len]); i.value = i.dataset.part === 'h' ? p.h : p.m; } });
   { const w = SL.workCheck(S); $('workWarn').hidden = !w.msg || S.workfixed === false; $('workWarn').textContent = w.msg; }
   {   // v0.11.007 F-095: workdays ticks + "No fixed hours"
-    const wd = SL.workdaysStr(S.workdays), n = wd.length, fixed = S.workfixed !== false;
+    const wd = SL.workdaysStr(S.workdays), fixed = S.workfixed !== false;
     document.querySelectorAll('[data-wd]').forEach(b => b.setAttribute('aria-pressed', wd.includes(b.dataset.wd)));
     document.querySelectorAll('.ctl.wk').forEach(c => { c.hidden = !fixed; });
-    const h = Math.floor(S.workmin / 60), m = S.workmin % 60, wk = S.workmin * n;
-    $('workHint').textContent = fixed
-      ? `Work is a locked part of each workday: at least this long, inside the usual range. Lowest weekly Work goal = ${h} h${m ? ' ' + m + ' min' : ''} × ${n} workday${n === 1 ? '' : 's'} = ${Math.floor(wk / 60)} h${wk % 60 ? ' ' + wk % 60 + ' min' : ''}. One day can leave the range (move it in Days).`
+        $('workHint').textContent = fixed
+      ? 'Work is a locked part of each workday: at least this long, inside the usual range. One day can leave the range (move it in Days).'
       : 'No fixed hours: Work has no locked time and no lowest goal. Set the Work goal per week in Plans → Goals; it is planned into free time like other goals.';
   }
   $('autofillHint').textContent = S.autofill ? 'On: goal time fills the days by itself.' : 'Off: each day in Plans → Days shows Suggest; press it to fill the day.';
@@ -705,9 +705,10 @@ function render() {
   $('chainsSub').hidden = !S.chains;
   document.querySelectorAll('[data-goals-link]').forEach(a => { a.onclick = ev => { ev.preventDefault(); TBDefaults.go('plans', 'goals'); }; });   // 04s (A10): link to Plans → Goals
   $('soundsSub').hidden = !S.sounds;
-  $('calSub').hidden = S.calsync === 'off';           // 05b: calendar sync built (04m had hidden it)
+  $('alldayRow').hidden = S.calsync === 'off';        // v0.12.001 F-122: only with calendar sync on
   $('calHint').textContent = { off: 'Off: only "Sync now" brings dates in.', daily: 'Checks for new dates once a day (today + 30 days).', monthly: 'Imports the rest of the month once, at the start of each month. "Sync now" in Plans gets new dates any time.' }[S.calsync] || '';
   calShow();
+  sentShow();
   holShow();
 
   // v2: alarms
@@ -927,6 +928,19 @@ function calShow(msg) {
   if (!window.TBCal) { $('calStatus').textContent = 'Calendar sync could not load.'; return; }
   $('calStatus').textContent = msg || TBCalLogic.statusText(TBCal.status());
 }
+// v0.12.001 F-119: planned blocks an earlier version sent to Google can be taken out again (two taps, also with sync off)
+let sentArm = null;
+function sentShow() { $('sentRow').hidden = !(window.TBCal && TBCal.hasSent()); }
+function sentDisarm() { clearTimeout(sentArm); sentArm = null; $('sentBtn').textContent = 'Remove sent plans'; $('sentBtn').classList.remove('armed'); }
+document.addEventListener('click', ev => { if (sentArm !== null && !(ev.target.closest && ev.target.closest('#sentBtn'))) sentDisarm(); }, true);
+$('sentBtn').addEventListener('click', async () => {
+  const b = $('sentBtn');
+  if (sentArm === null) { sentArm = setTimeout(sentDisarm, 5000); b.textContent = 'Tap again to remove'; b.classList.add('armed'); return; }
+  sentDisarm(); b.disabled = true;
+  try { await TBCal.removeSent(); toast('Sent plans removed.'); }
+  catch (e) { toast('Not removed from Google Calendar: ' + TBCalLogic.errorText(e)); }
+  finally { b.disabled = false; sentShow(); }
+});
 $('calNow').addEventListener('click', async () => {
   const b = $('calNow'); b.disabled = true; calShow('Syncing…');
   try { calShow('Done: ' + TBCalLogic.resultText(await TBCal.syncNow())); }

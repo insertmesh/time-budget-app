@@ -143,6 +143,7 @@ const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g,
 const hm = m => { m = Math.round(m || 0); const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}h ${r}` : `${h}h`) : `${r} min`; };
 // v0.11.004 (F-079): read-only goal line follows the same "Per day · Per week" view as Plans → Goals (setting goalview)
 const dayView = () => TBData.setting('goalview', 'week') === 'day';
+const weekIso = () => TBPlanEngine.mondayOf(TBDefaults.dayKey());   // v0.12.001 F-106: the goals shown are this week's
 function weekStart() {   // this week's Monday, 04:00 (the app's day starts at 04:00)
   const d = new Date(TBDefaults.dayKey() + 'T04:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime();
 }
@@ -152,6 +153,7 @@ function load() {
   TITLE = {}; CATS.forEach(c => { TITLE[c.id] = c.name; });
   let taps = []; try { taps = TBData.entries(); } catch (e) { taps = []; }
   D = { subs: TBData.list('subcategory'), entries: TBData.list('entry'), templates: TBData.list('template'), chains: TBData.list('chain'), taps };
+  D.week = TBPlansLogic.weekGoals(TBData, weekIso());   // v0.12.001 F-106: this week's goals (shown only; saving uses D.entries)
   if (!S.cat || !TITLE[S.cat]) S.cat = CATS[0] && CATS[0].id;
 }
 
@@ -178,7 +180,7 @@ function undoDiff(d) {
 const BAR = TBBar.create({ page: 'categories', apply: d => undoDiff(d), render: () => { render(); }, paint: () => paintBar() });   // v0.11.012 F-103
 TBBar.css();
 // write one result of TBCatsLogic (+ the derived old goal records) as ONE change on the bar
-function apply(r, label) {
+function apply(r, label, before, after) {
   if (!r || !r.ok) return false;
   const pre = pic();
   saving = true;
@@ -187,14 +189,14 @@ function apply(r, label) {
     Object.keys(r.del).forEach(t => r.del[t].forEach(id => TBData.remove(t, id)));
     r.taps.forEach(x => { try { TBData.updateEntry(x.id, x.patch); } catch (e) { /* tap gone */ } });
     if (r.put.entry) {   // old goal records are derived from the goal entries (same as Plans → Goals)
-      const want = TBDefaults.legacyGoals(TBData.list('entry')), have = TBData.list('goal');
+      const want = TBDefaults.legacyGoals(TBPlansLogic.weekGoals(TBData, weekIso())), have = TBData.list('goal');
       Object.values(want).forEach(g => { const o = have.find(x => x.id === g.id); const c = o && Object.assign({}, o); if (c) delete c.u;
         if (!c || JSON.stringify(c) !== JSON.stringify(Object.assign({}, c, g))) TBData.put('goal', Object.assign({}, c || {}, g)); });
       have.forEach(g => { if (!want[g.id]) TBData.remove('goal', g.id); });
     }
   } finally { saving = false; }
   const d = TBBar.diff(pre, pic());
-  if (d) BAR.add({ what: label, data: d });
+  if (d) BAR.add({ what: label, before, after, data: d });
   load(); return true;
 }
 
@@ -257,7 +259,7 @@ function moveAct(id, to) {
   const s = PL.find(D, id); if (!s || !to) return;
   const r = PL.move(D, id, to);
   if (!r.ok) { if (r.msg === 'exists') toast(`${TITLE[to]} has an activity called ${s.name} already. Rename one first.`); return; }
-  apply(r, s.name + ' moved to ' + TITLE[to]);
+  apply(r, s.name, TITLE[s.cat], TITLE[to]);   // F-114: old → new
   toast(`${s.name} now lives in ${TITLE[to]}. Its old goal time went back to Unplanned: set its time in Goals.`);
 }
 function toGoals(cat, sub) {
@@ -278,7 +280,7 @@ document.addEventListener('click', ev => {
   else if (d.actdelno) S.del = null;
   else if (d.actdel) { const s = PL.find(D, d.actdel); S.del = null; S.open = null; if (s && apply(PL.remove(D, d.actdel), s.name + ' removed')) toast(PL.archivedOf(D, S.cat).some(x => x.id === s.id) ? s.name + ' moved to Archive.' : s.name + ' removed.'); }
   else if (d.actrestore) { const r = PL.restore(D, d.actrestore), a = D.subs.find(x => x.id === d.actrestore); if (!r.ok) { if (r.msg) toast(r.msg); } else if (apply(r, a.name + ' restored')) toast(a.name + ' is back. Its old goal time is not restored: set it in Goals.'); }
-  else if (d.actadd) { const v = $('actNew').value, r = PL.add(D, S.cat, v, 's_' + TBData.uid()); if (!r.ok) { if (r.msg) toast(r.msg); return; } apply(r, 'Activity added'); const nw = D.subs.find(x => x.id === r.put.subcategory[0].id); if (nw) S.open = nw.id; }
+  else if (d.actadd) { const v = $('actNew').value, r = PL.add(D, S.cat, v, 's_' + TBData.uid()); if (!r.ok) { if (r.msg) toast(r.msg); return; } apply(r, r.put.subcategory[0].name + ' added'); const nw = D.subs.find(x => x.id === r.put.subcategory[0].id); if (nw) S.open = nw.id; }
   else if (d.sc) { const s = D.subs.find(x => x.isSelfCare && x.cat === S.cat); if (s && d.sc !== s.cat) { moveAct(s.id, d.sc); S.cat = d.sc; } }
   else return;
   render();
@@ -286,11 +288,11 @@ document.addEventListener('click', ev => {
 document.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
   if (d.actmove) { if (t.value) moveAct(d.actmove, t.value); }
-  else if (d.actname) { const s = PL.find(D, d.actname), r = PL.rename(D, d.actname, t.value); if (!r.ok) { if (r.msg) toast(r.msg); } else apply(r, s.name + ' renamed'); }
+  else if (d.actname) { const s = PL.find(D, d.actname), r = PL.rename(D, d.actname, t.value); if (!r.ok) { if (r.msg) toast(r.msg); } else apply(r, 'Renamed', s.name, r.put.subcategory.find(x => x.id === s.id).name); }
   else if (d.kid !== undefined && d.scid) {
     const s = PL.find(D, d.scid); if (!s) return;
     const o = JSON.parse(JSON.stringify(s)); o.kids[+d.kid].on = t.checked; delete o.u;
-    apply({ ok: true, put: { subcategory: [o] }, del: {}, taps: [] }, 'Self care part');
+    apply({ ok: true, put: { subcategory: [o] }, del: {}, taps: [] }, o.kids[+d.kid].n, t.checked ? 'off' : 'on', t.checked ? 'on' : 'off');
   }
   else return;
   render();

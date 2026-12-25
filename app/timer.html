@@ -76,7 +76,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* hero: fixed size so nothing moves */
 .hero { height: 350px; display: flex; flex-direction: column; align-items: center; }
 .hero.nocap { height: 330px; }
-/* v0.11.013 F-108: Check-in? / Check-out? beside the big tile (empty space there; nothing moves) */
+/* v0.11.013 F-108: Daily check? (v0.12.001 F-120) beside the big tile (empty space there; nothing moves) */
 .checkbtn { position: absolute; top: 78px; right: 4px; z-index: 3; width: 52px; padding: 5px 0; border: 1px solid var(--accent); border-radius: 12px; background: var(--surface); color: var(--accent); font-size: 12px; font-weight: 800; line-height: 1.2; text-align: center; }
 .hero .label { min-height: 22px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; text-align: center; line-height: 1.3; }
 .hero .stage { position: relative; width: 210px; height: 210px; transition: filter .3s ease; }
@@ -862,7 +862,8 @@ function undoSleep(t) {
 
 // 04v (02s answer 3): Change is always shown and usable (no 4 h limit): while a tile runs, while a grey tile waits
 // (it then fixes the last two tiles up to where they ended) and on the ? screen. Autopilot too (decided 2026-12-06).
-const CHANGE_MODES = { run: 1, confirm: 1, actpend: 1, pending: 1, missed: 1 };
+// v0.12.001 F-118: also on the bedtime cards, the "tired" card and the idle screen; only the Sleep screen (asleep, sleepq) has none.
+const CHANGE_MODES = { run: 1, confirm: 1, actpend: 1, pending: 1, missed: 1, idle: 1, tired: 1, 'bed-ask': 1, 'bed-why': 1, 'bed-alt': 1 };
 function changeShown(t) {
   return !!CHANGE_MODES[mode()] && !!M.changeRows(S.entries, t);
 }
@@ -939,6 +940,7 @@ function sliderSave(rows) {
   const last = S.entries.find(e => e.id === ids[0]), f = last && tapFirst(last);
   clearChange(); F.pending = null; F.review = null;
   if (!f) return;
+  if (mode_ === 'change' && last.tile === 'sleep' && last.end == null) { F.bed = null; F.up = null; F.bedDay = ldKey(t); }   // F-118: changed to Sleep = bedtime is over
   if (!M.isUnplanned(last) && f.tile !== 'sleep' && f.tile !== 'stuck' && !f.pmin) { const pm = M.planPmin(ENV, f.tile, f.start); if (pm) f.pmin = pm; }
   // it must not count as missed again right away
   if (!M.isUnplanned(last)) {
@@ -1337,31 +1339,31 @@ function drawDetail() {
     return;
   }
   if (m === 'bed-why') {
-    d.innerHTML = `<div class="lbl">Be honest, it is data, not shame: pick why, then tap the ? tile.</div>
+    d.innerHTML = chgHtml() + `<div class="lbl">Be honest, it is data, not shame: pick why, then tap the ? tile.</div>
       <div class="chips">${WHY_UP.map(x => chip(x === 'Worth it' && r ? 'Worth it (keep ' + entryName(r) + ')' : x, `data-why="${esc(x)}"`, F.bed.whyPick === x)).join('')}${chip('back to Sleep', 'data-bedback="1"', false, true)}</div>`;
     return;
   }
   if (m === 'bed-alt') {
-    d.innerHTML = `<div class="lbl">Tap the tile to start ${esc(TITLE[F.bed.alt])}. It counts as time past bedtime.</div>
+    d.innerHTML = chgHtml() + `<div class="lbl">Tap the tile to start ${esc(TITLE[F.bed.alt])}. It counts as time past bedtime.</div>
       <div class="chips">${chip('back to Sleep', 'data-bedback="1"', false, true)}</div>`;
     return;
   }
   if (m === 'tired') {   // 04o: Sleep · Not yet · Pick
     const c = sleepCfg();
     const x = noPlanSleep(t);
-    d.innerHTML = `<div class="lbl">Tap the moon to go to sleep. ${x ? `No wake-up is planned: the app expects you up after your usual sleep (${TBSleep.dur(TBSleep.usualLen(c))}), about ${hhmm(x.exp)}.` : 'Sleep runs until your planned wake-up.'}</div>
+    d.innerHTML = chgHtml() + `<div class="lbl">Tap the moon to go to sleep. ${x ? `No wake-up is planned: the app expects you up after your usual sleep (${TBSleep.dur(TBSleep.usualLen(c))}), about ${hhmm(x.exp)}.` : 'Sleep runs until your planned wake-up.'}</div>
       <div class="chips">${chip('Not yet', 'data-notyet="1"')}${chip('Pick', 'data-all="1"')}</div>
       <div class="segs late-txt">"Not yet" asks again in ${c.notYet} min. Staying up is your call. Shown, not blocked.</div>`;
     return;
   }
   if (m === 'bed-ask') {
-    d.innerHTML = `<div class="lbl">Tap the moon to go to sleep. Sleep runs until your wake-up time.</div>
+    d.innerHTML = chgHtml() + `<div class="lbl">Tap the moon to go to sleep. Sleep runs until your wake-up time.</div>
       <div class="chips">${chip('Not yet – stay up', 'data-stayup="1"')}${chip("Adjust tomorrow's plan", 'data-tomorrow="1"')}</div>
       <div class="segs late-txt">Staying up is your call. It shows as overtime.</div>`;
     return;
   }
   if (m === 'missed') {
-    d.innerHTML = chgHtml() + (F.quiet === r.id ? `<div class="lbl">${UNPLANNED} is counting. Nothing you have to answer: change it later in Check-in, or tap Pick.</div>` : choicesHtml());
+    d.innerHTML = chgHtml() + (F.quiet === r.id ? `<div class="lbl">${UNPLANNED} is counting. Nothing you have to answer: change it later in the daily check, or tap Pick.</div>` : choicesHtml());
     return;
   }
   if (m === 'pending') {
@@ -1370,7 +1372,7 @@ function drawDetail() {
       (p.info ? `<div class="box small">Your time isn't lost, it's just logged as unplanned. Achievements and streaks stay safe.</div>` : '') + chainsHtml(p.key);
     return;
   }
-  if (m === 'idle') { d.innerHTML = `<div class="lbl">Tap the tile to start.</div>`; return; }
+  if (m === 'idle') { d.innerHTML = chgHtml() + `<div class="lbl">Tap the tile to start.</div>`; return; }
   // run + confirm + actpend
   const up = F.up && r.tile !== 'sleep' ? (F.up.tdone ? `<div class="segs late-txt" style="margin:0 0 6px">✓ ${esc(F.up.tdone)}</div>`
     : `<div class="lbl late-txt" style="margin-bottom:4px">Staying up${F.up.reason ? ' (' + esc(F.up.reason) + ')' : ''}. Adjust tomorrow?</div>
@@ -1553,7 +1555,7 @@ function checkDue(t) {
 function renderCheck() {
   const b = $('check'), d = checkDue(now());
   b.hidden = !d;
-  if (d) { b.dataset.check = d.kind; b.innerHTML = d.label.replace('-', '-<br>'); b.setAttribute('aria-label', d.label); }
+  if (d) { b.dataset.check = d.kind; b.innerHTML = d.label.replace(' ', '<br>'); b.setAttribute('aria-label', d.label); }
 }
 $('check').addEventListener('click', () => {
   const kind = $('check').dataset.check;

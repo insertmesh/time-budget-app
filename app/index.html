@@ -122,8 +122,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 (function () {
 // v0.11.012 F-103: changes the old version had not accepted yet are saved at the first start, for every screen
 try {
-  const old = TBPlansLogic.saveOldDraft(TBData, localStorage);
-  if (old.length) { const K = 'sam10.timeBudget.local.plansPush'; localStorage.setItem(K, JSON.stringify([...new Set((JSON.parse(localStorage.getItem(K)) || []).concat(old))])); }
+  TBPlansLogic.saveOldDraft(TBData, localStorage);
 } catch (e) { console.warn('old plan draft not saved:', e); }
 const $ = id => document.getElementById(id);
 const M = '../mockup/';
@@ -186,9 +185,9 @@ const PAGE = {
 };
 const REAL = { tap: 1, plans: 1, overviews: 1, rewards: 1, checkin: 1, more: 1, sync: 1, feedback: 1, categories: 1, goals: 1, settings: 1, journey: 1, rules: 1, tour: 1, yes: 1 };         // screens that work for real (no "Preview" label)
 const TITLE = { tap: 'Tap', plans: 'Plans', overviews: 'Overviews', rewards: 'Rewards', more: 'More', categories: 'Categories', goals: 'Goals',
-  settings: 'Settings', rules: 'Rules', tour: 'Tour', checkin: 'Check-in', journey: 'Journey', yes: 'Yes-check', sync: 'Sync', feedback: 'Feedback' };
+  settings: 'Settings', rules: 'Rules', tour: 'Tour', checkin: 'Daily check', journey: 'Journey', yes: 'Yes-check', sync: 'Sync', feedback: 'Feedback' };
 // v0.11.012 F-102: the pages that have no other fixed place, sorted by name. Goals is in Plans, Sync and Settings are on the Settings tab.
-const MORE = [['categories','▤','Categories'],['checkin','☾','Check-in'],['feedback','✎','Feedback & bugs'],['journey','➶','Journey'],['rules','?','Rules'],['tour','▶','Tour']];
+const MORE = [['categories','▤','Categories'],['checkin','☾','Daily check'],['feedback','✎','Feedback & bugs'],['journey','➶','Journey'],['rules','?','Rules'],['tour','▶','Tour']];
 const MOCK = { plans: '/02a_plans/plans.html', overviews: '/02c_overviews/overviews.html', rewards: '/02d_rewards/rewards.html',
   settings: '/02e_settings/settings.html', checkin: '/06_checkin/checkin.html', journey: '/07_journey/journey.html' };
 const pathOf = u => decodeURIComponent(new URL(u, location.href).pathname);

@@ -2,7 +2,32 @@
 All notable changes to this project. Newest first.
 Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 
-## [Unreleased]
+## [v0.13] - 2026-12-25
+### Added
+- Daily check: a second step "Plan" lists bedtime and wake-up differences, new dates and unplanned time. A tap opens that day in Plans, with "← Daily check" to come back.
+- Goals: on your plan-week day, a "Last week" step shows each goal with the tapped time and a Keep / Reduce / Grow label. Change the goal there, or tap "Use tapped time" for the average of the last 4 weeks.
+- Goals: every goal has a switch "Only this week". On: the change counts for this week only. Off: it counts from this week on; earlier weeks keep their old goals.
+- Goals: "Reset all" at the end of the page sets the week shown back to last week's goals (the starting goals while no earlier week is saved). Tap twice; one Undo brings everything back.
+- Settings → Data & calendar → "Remove sent plans": deletes the activity blocks sent to Google earlier and keeps the dates you added.
+- Settings → Data & calendar → "Show all-day events".
+- Tap screen: "Change" also shows while a bedtime card is open.
+### Changed
+- The Work goal calculates itself each week from the Work blocks of the week's day types; days off lower it.
+- Goals under Musts go down on days whose day type lacks their blocks.
+- "Suggest" in Goals changes only the week shown.
+- Goals, "Per day": rows and bars show today.
+- With "Autofill days" off, regular goals under Musts are still filled in.
+- "Show changes" says what changed from which value to which.
+- Goals: bigger "Per day" / "Per week" buttons; "Categories & activities" is below Sleep.
+- Calendar: tapping a day type changes the day at once.
+- Check-in and Checkout are now one name: "Daily check". "When to plan ahead" moved to Settings → "Daily check & rewards".
+- Daily check: "Plan for tomorrow saved" also counts when the Plan step is done; its "plan it" link is gone.
+- Daily check: the closing button sits at the end of the page.
+### Removed
+- "Also add my plans to the calendar": only dates you add in Plans go to Google.
+- The ✕ on all-day events; events hidden with it show again.
+### Fixed
+- Changing the goal of a category without activities no longer changes past weeks.
 
 ## [v0.12] - 2026-12-23
 ### Added

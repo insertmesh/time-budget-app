@@ -246,9 +246,15 @@
     const first = monthStart(k), n = daysInMonth(first), today = dayKey(data.now), last = addDays(first, n - 1);
     const dayIdx = today < first ? 0 : today > last ? n : daysBetween(first, today) + 1;
     const to = today < last ? today : last, left = n - dayIdx;
-    const list = (data.goals || []).filter(g => g.amt != null || isDeadline(g)).map(g => {
+    // v0.12.001 F-106: goals kept per week (data.goalsAt) → every day of the month counts with its own week's goal
+    let goals = data.goals || [], sums = null;
+    if (data.goalsAt) {
+      goals = data.goalsAt(weekStart(today < first ? first : today > last ? last : today)); sums = {};
+      for (let i = 0; i < n; i++) data.goalsAt(weekStart(addDays(first, i))).forEach(g => { sums[g.id] = (sums[g.id] || 0) + (g.amt || 0) / 7; });
+    }
+    const list = goals.filter(g => g.amt != null || isDeadline(g)).map(g => {
       const eff = effWk(g, data, today), kind = dirOf(eff, g.base);
-      const amt = isDeadline(g) ? eff * n / 7 : g.unit === 'month' ? g.amt : g.unit === 'day' ? g.amt * n : g.amt * n / 7;
+      const amt = sums ? Math.round(sums[g.id] || 0) : isDeadline(g) ? eff * n / 7 : g.unit === 'month' ? g.amt : g.unit === 'day' ? g.amt * n : g.amt * n / 7;
       const so = dayIdx ? goalMinutes(g, data, first, to) : 0, pace = amt * dayIdx / n;
       return { g, kind, eff, amt, so, pace, cap: g.type === 'cap', line: paceLine(kind, so, pace, amt, left) };
     });

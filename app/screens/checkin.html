@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Time Budget · Checkout</title>
+<title>Time Budget · Daily check</title>
 <!--
   Evening checkout + morning check-in (step 06), real screen (04h3, 2026-11-26).
   Look + flow = mockup\02d_rewards\rewards.html v3 (Checkout tab) + mockup\02g_tap\tap.html v9.2 (checkout, morning check-in).
@@ -14,7 +14,7 @@
 <script src="../data/store.js"></script><script src="../data/defaults.js"></script>
 <script src="../data/missed.js"></script><script src="slider.js"></script>   <!-- 04k: change unplanned and autopilot times -->
 <script src="../data/holidays.js"></script><script src="plans.logic.js"></script><script src="../data/plan_engine.js"></script>   <!-- 04r: "planned" from the Plans engine -->
-<script src="checkin.logic.js"></script><script src="rewards.fx.js"></script>
+<script src="../data/sleep.js"></script><script src="checkin.logic.js"></script><script src="rewards.fx.js"></script>
 <script>
 // 04r: the Plans engine's day (goal entries, locked parts, calendar dates, chains); null = old day logic (no entries yet)
 let planOfCache = null;
@@ -29,12 +29,31 @@ function enginePlan() {
 <style id="tb-nosel">/* F-089: no text on any screen is selectable (a tap on a word opened Android's search bar); boxes stay selectable */
 html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; }</style>
+<style>/* v0.12.003 F-123: numbered steps, same look as Plans > Goals "Something came up" */
+.page { overflow-x: hidden; }
+.came { border: 1px solid var(--line); border-radius: 14px; margin: 10px 0; background: var(--bg); overflow: hidden; }
+.step { border-top: 1px solid var(--line); padding: 10px 12px; background: var(--surface); }
+.step:first-child { border-top: 0; }
+.step .sh { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
+.step .sh .num { width: 20px; height: 20px; flex: none; border-radius: 50%; background: var(--accent); color: var(--surface); font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; }
+.step .sh .when { margin-left: auto; color: var(--muted); font-weight: 600; }
+.step .sec { margin-top: 4px; }
+.step .earned { padding: 4px 10px; margin-top: 10px; }
+.pitem { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; border: 0; border-top: 1px solid var(--line); background: none; padding: 7px 0; text-align: left; font-size: 14px; font-weight: 600; }
+.step .sh + .pitem { border-top: 0; }
+.pitem .pi { width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; }
+.pitem .pt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pitem .pa { flex: none; color: var(--muted); font-size: 20px; }
+.pitem.done .pt { color: var(--muted); }
+.pitem.done .pa { color: var(--good); font-weight: 800; font-size: 17px; }
+.nothing { font-size: 13px; color: var(--muted); margin: 2px 0 4px; }
+.closebox { text-align: center; margin: 14px 0 4px; }</style>
 </head>
 <body>
 <div class="phone" id="phone" data-skin="felt">
   <div class="page" id="page"></div>
   <nav class="tabs" id="tabs">
-    <button type="button" data-tab="checkin" aria-pressed="true"><span class="ic">✓</span>Checkout</button>
+    <button type="button" data-tab="checkin" aria-pressed="true"><span class="ic">✓</span>Daily check</button>
     <button type="button" data-tab="progress" aria-pressed="false"><span class="ic">▦</span>Progress</button>
     <button type="button" data-tab="rewards" aria-pressed="false"><span class="ic">★</span>Rewards</button>
   </nav>
@@ -51,6 +70,7 @@ let mode = null;          // 'evening' | 'morning' (null = pick automatically)
 let picker = null;        // { key, cat } while the category picker of a row is open
 let busy = false;         // during the close FX: don't re-render from onChange
 let change = null;        // 04k: { key, entry, slider (state or null) } while a row's "Change" panel is open
+let shownSaved = false;   // v0.12.003: "Plan for tomorrow saved" as drawn = what closing pays
 
 // ---------- data ----------
 const set = (k, d) => TBData.setting(k, d);
@@ -71,7 +91,60 @@ function ctx(kind) {
   const rec = TBData.get('checkin', id);
   const closed = rec && !rec.open ? rec : null;
   const answers = (rec && rec.answers) || {}, reopen = (rec && rec.reopen) || {};
-  return { kind, date, id, now, today, from, to, plan, rows, rec, closed, answers, reopen, subs, names: Object.assign({}, C.NAMES, names), ev };
+  const ticks = (rec && rec.ticks) || {}, opened = (rec && rec.opened) || null;
+  return { kind, date, id, now, today, from, to, plan, rows, rec, closed, answers, reopen, ticks, opened, subs, names: Object.assign({}, C.NAMES, names), ev };
+}
+// ---------- v0.12.003 F-123: step 2 "Plan" ----------
+// the engine's input as Plans > Days builds it, so both show the same day
+function engineInput() {
+  const PLx = window.TBPlansLogic, PE = window.TBPlanEngine;
+  const tpls = {}; TBData.list('template').forEach(t => { const x = Object.assign({}, t); delete x.u; tpls[x.id] = x; });
+  const ex = PLx.engineCtx(TBData);
+  let SET;
+  if (ex.settings) SET = PE.settingsOf(ex.settings);
+  else { const o = {}; Object.keys(PE.SETTINGS).forEach(k => { o[k] = TBData.setting(k, PE.SETTINGS[k]); }); SET = PE.settingsOf(o); }
+  const merged = PLx.mergeDupEntries(TBData.list('entry'));
+  const x = PLx.withSkips(tpls, TBData.list('day'), SET.workdays);
+  const base = { types: x.types, dayRecords: x.dayRecords, calendar: TBData.list('calendar_date'), chains: TBData.list('chain'), entries: merged.entries,
+    settings: Object.assign({}, SET, PE.sleepFix((k, d) => TBData.setting(k, d))) };
+  return (date, more) => Object.assign({ date }, base, more || {});
+}
+function planItems(c) {
+  try {
+    const PE = window.TBPlanEngine, input = engineInput(), day = C.planDay(c.date);
+    const frames = {};
+    const frameOf = d => frames[d] || (frames[d] = PE.frameDay(d, input(d)));
+    const own = frameOf(c.date), bed = own.bed <= own.wake ? own.bed + 1440 : own.bed;
+    const entries = TBData.entries();
+    const bedAt = C.atMin(c.date, bed), wakeAt = C.atMin(day, frameOf(day).wake);
+    const main = c.kind === 'morning'
+      ? TBSleep.weekNights({ days: [c.date], frameOf, entries, goal: TBSleep.goalCfg(null, 8), now: c.now }).nights[0] : null, night = main && C.wholeNight(main, TBSleep.sleeps(entries, c.now), bedAt, wakeAt);
+    const nameOf = s => (!s.work && s.d) || c.names[s.k] || s.k;
+    const bare = PE.frameDay(day, input(day, { calendar: [] })).frame.map(s => ({ name: nameOf(s), start: s.start, dur: s.dur }));
+    const dates = TBData.list('calendar_date').filter(x => x.date === day && x.approved === false)
+      .map(x => ({ id: x.id, name: x.d || c.names[x.k] || x.k, start: x.start, dur: x.dur, over: C.overlapName(x.start, x.dur, bare) }));
+    const gaps = (PE.planWeek(input(day)).blocks[day] || []).filter(b => b.kind === 'gap' && b.dur > 0);
+    return C.planRows({ kind: c.kind, day, now: c.now, bedAt, wakeAt, night,
+      asleep: entries.some(e => e.end == null && C.catOf(e) === 'sleep'), dates, gaps, mingap: PE.MINGAP });
+  } catch (e) { console.warn('daily check, step Plan:', e); return []; }
+}
+function planStep(c, items) {
+  const rows = items.map(i => { const done = C.isTicked(i, c.ticks); return `<button type="button" class="pitem${done ? ' done' : ''}" data-item="${esc(i.id)}"><span class="pi" aria-hidden="true">${i.icon}</span><span class="pt">${esc(i.text)}</span><span class="pa" aria-label="${done ? 'done' : 'open'}">${done ? '✓' : '›'}</span></button>`; }).join('');
+  return `<div class="step"><div class="sh"><span class="num">2</span>Plan<span class="when">${c.kind === 'morning' ? 'Today' : 'Tomorrow'}</span></div>${rows || '<div class="nothing">Nothing new ✓</div>'}</div>`;
+}
+// a row opens Plans > Days inside this frame: the phone's back button comes back to this check
+function openPlans(c, id) {
+  c.opened = id; saveDraft(c);
+  try { sessionStorage.setItem('tb.checkscroll', String(page.scrollTop)); } catch (e) { /* no storage */ }
+  history.replaceState(history.state, '', '#' + c.kind);
+  location.href = 'plans.html?check=' + c.kind + '#' + C.plansHash(C.planDay(c.date), TBDefaults.dayKey());
+}
+// back from Plans: tick the row that was opened
+function settle() {
+  pickMode();
+  const c = ctx(mode);
+  if (c.closed || !c.opened) return;
+  c.ticks = C.settleTicks(planItems(c), c.ticks, c.opened); c.opened = null; saveDraft(c);
 }
 function morningPending() {
   const c = ctx('morning');
@@ -82,13 +155,14 @@ function morningPending() {
 }
 const events = () => TBData.list('reward_event');
 const walletNow = () => C.wallet(events());
-function saveDraft(c) { TBData.put('checkin', { id: c.id, date: c.date, kind: c.kind, open: true, answers: c.answers, reopen: c.reopen }); }
+function saveDraft(c) { TBData.put('checkin', { id: c.id, date: c.date, kind: c.kind, open: true, answers: c.answers, reopen: c.reopen, ticks: c.ticks, opened: c.opened }); }
 
 // ---------- render ----------
+function pickMode() { if (!mode) mode = /morning/.test(location.hash) ? 'morning' : /evening/.test(location.hash) ? 'evening' : morningPending() ? 'morning' : 'evening'; }
 function render() {
   if (busy) return;
   const sk = FX.pickSkin(TBData); FX.setSkin(sk); phone.dataset.skin = sk;
-  if (!mode) mode = /morning/.test(location.hash) ? 'morning' : /evening/.test(location.hash) ? 'evening' : morningPending() ? 'morning' : 'evening';
+  pickMode();
   const c = ctx(mode);
   const keep = page.scrollTop;
   page.innerHTML = c.closed ? closedView(c) : openView(c);
@@ -100,12 +174,12 @@ function render() {
 const S = () => FX.S(), mini = () => FX.mini();
 const span = (a, b) => C.clock(a) + '–' + C.clock(b);
 function header(c) {
-  const title = c.kind === 'morning' ? 'Morning check-in' : 'Evening checkout';
-  const other = c.kind === 'evening' ? (morningPending() ? `<div class="modeswitch small"><span class="muted">Last night has open times.</span><button class="textlink" type="button" data-mode="morning">Morning check-in →</button></div>` : '')
-    : `<div class="modeswitch small"><button class="textlink" type="button" data-mode="evening">← Today's checkout</button></div>`;
+  const title = c.kind === 'morning' ? 'Morning' : 'Evening';
+  const other = c.kind === 'evening' ? (morningPending() ? `<div class="modeswitch small"><span class="muted">Last night has open times.</span><button class="textlink" type="button" data-mode="morning">Morning →</button></div>` : '')
+    : `<div class="modeswitch small"><button class="textlink" type="button" data-mode="evening">← Evening</button></div>`;
   const intro = c.kind === 'morning'
-    ? `What happened after last night's checkout${c.ev && !c.ev.open ? ' (' + C.clock(c.ev.at) + ')' : ''}, except sleep (that comes on the tap screen). Sort it or click it away: either way it goes into your activity log, the reflect page and the weekly plan.`
-    : 'Sorts everything until now. Time after you close this goes to tomorrow\'s morning check-in.';
+    ? `What happened after last night's daily check${c.ev && !c.ev.open ? ' (' + C.clock(c.ev.at) + ')' : ''}, except sleep (that comes on the tap screen). Sort it or click it away: either way it goes into your activity log, the reflect page and the weekly plan.`
+    : 'Sorts everything until now. Time after you close this goes to tomorrow\'s morning daily check.';
   return `<h2>${title}</h2><p class="small muted" style="margin:0 0 4px">${intro}</p>${other}`;
 }
 function plannedTomorrow(c) { const d = TBData.get('day', C.addDays(c.date, 1)); return !!(d && d.doneAt); }
@@ -116,7 +190,10 @@ function openView(c) {
   const shown = c.rows.filter(r => !r.hidden);
   const open = shown.filter(r => C.isOpen(r, c.reopen));
   const auto = shown.filter(r => !C.isOpen(r, c.reopen));
-  const ahead = c.kind === 'evening' && plannedTomorrow(c) && !hasEvent('planahead', C.addDays(c.date, 1));
+  const items = planItems(c);
+  const saved = c.kind === 'evening' && C.planSaved(plannedTomorrow(c), items, c.ticks);
+  shownSaved = saved;
+  const ahead = shown.length > 0 && saved && !hasEvent('planahead', C.addDays(c.date, 1));
   const closedBonus = hasEvent('closed', c.date) ? 0 : C.BONUS.closed;
   const tonight = st.pts + (ahead ? C.BONUS.planahead : 0) + closedBonus;
   const sorted = open.filter(r => c.answers[r.key]).length;
@@ -124,21 +201,24 @@ function openView(c) {
     <div class="wallet">${FX.ico()}<span class="n">${walletNow()}</span><span class="lbl">${S().pts}</span><span class="pend">${c.kind === 'morning' ? 'this morning' : 'tonight'} +${tonight}</span></div>
     <div class="score"><div class="row"><span>Day score <span class="small muted">(data, not a grade)</span></span><span>${st.score} %</span></div><div class="track"><div class="fill" id="fill"></div></div>
       <div class="small muted" style="margin-top:4px">Plan kept = +1 · plan improved (more of what you want, less of what you don't) = +2 · went wrong = −1</div></div>`;
+  const closeBtn = `<div class="closebox"><button class="btn main" type="button" data-close="1">${c.kind === 'morning' ? 'Done, start my day' : 'Close the day'}</button></div>`;
+  h += `<div class="came"><div class="step"><div class="sh"><span class="num">1</span>Open times</div>`;
   if (!shown.length) {
-    h += `<div class="empty">${c.kind === 'morning' ? 'Nothing left from last night. Nice.' : 'No taps yet today. Tap a tile first, then come back here tonight.'}</div>`;
-    if (c.kind === 'morning') h += `<div style="text-align:center"><button class="btn main" type="button" data-close="1">Done, start my day</button></div>`;
+    h += `<div class="empty">${c.kind === 'morning' ? 'Nothing left from last night. Nice.' : 'No taps yet today. Tap a tile first, then come back here tonight.'}</div></div>${planStep(c, items)}</div>`;
+    if (c.kind === 'morning') h += closeBtn;
     return h;
   }
   h += `<div class="sec">Needs you · ${st.left} left · every answer +1 ${mini()}</div>`;
-  if (st.left === 0) h += `<div class="empty" style="padding:8px">Nothing left to sort. Nice.</div><div style="text-align:center;margin-bottom:6px"><button class="btn main" type="button" data-close="1">${c.kind === 'morning' ? 'Done, start my day' : 'Close the day'}</button><div class="small muted" style="margin-top:4px">Check the list below first: after closing, nothing can be changed.</div></div>`;
+  if (st.left === 0) h += `<div class="empty" style="padding:8px">Nothing left to sort. Nice.</div>`;
   h += open.map(r => [r, c.answers[r.key] ? 1 : 0]).sort((a, b) => a[1] - b[1] || a[0].from - b[0].from).map(([r]) => openRow(c, r)).join('');
   h += `<div class="sec">Lands in your wallet when the day is closed</div><div class="earned">
     ${auto.map(r => autoRow(c, r)).join('')}
-    ${c.kind === 'evening' ? `<div class="auto"><span>Plan for tomorrow saved${ahead || plannedTomorrow(c) ? '' : ` <button class="textlink" type="button" data-plans="1">plan it</button>`}</span><span class="ok">${plannedTomorrow(c) ? '✓ ' : ''}<span class="st">+${C.BONUS.planahead} ${mini()}</span></span></div>` : ''}
+    ${c.kind === 'evening' ? `<div class="auto"><span>Plan for tomorrow saved</span><span class="ok">${saved ? '✓ ' : ''}<span class="st">+${C.BONUS.planahead} ${mini()}</span></span></div>` : ''}
     <div class="auto"><span>Sorted open times <span class="muted small">· ${sorted} of ${open.length}</span></span><span class="ok"><span class="st">+${sorted} ${mini()}</span></span></div>
     ${closedBonus ? `<div class="auto"><span>Day closed</span><span class="ok"><span class="st">+${closedBonus} ${mini()}</span></span></div>` : ''}
-  </div>
+  </div></div>${planStep(c, items)}</div>
   <p class="small muted">No minus ${S().pts}, ever. The score above may go down; the wallet never does.</p>`;
+  if (st.left === 0) h += closeBtn;
   if (c.kind === 'morning') h += `<div class="modeswitch" style="justify-content:flex-end">${st.left ? '<button class="textlink" type="button" data-clearall="1">click it all away (log as is)</button>' : ''}<button class="textlink" type="button" data-later="1">${st.left ? 'later' : ''}</button></div>`;
   return h;
 }
@@ -274,7 +354,7 @@ function closedView(c) {
     <div style="text-align:center;margin-top:12px">${c.kind === 'morning' ? `<button class="btn main" type="button" data-tap="1">Start my day →</button>` : `<button class="btn main" type="button" data-progress="1">${S().verb} today's ${S().piece} →</button>`}</div>
     <div class="sec">Sorted at ${C.clock(r.at)}</div>
     <div class="earned">${rows.map(x => `<div class="auto"><span>${esc(x.title)} <span class="muted small">· ${span(x.from, x.to)} · ${esc(x.choice || '')}</span></span><span class="ok">✓ ${x.points ? `<span class="st">+${x.points} ${mini()}</span>` : ''}</span></div>`).join('') || '<div class="empty">Nothing was open.</div>'}</div>
-    <p class="small muted">${c.kind === 'evening' ? 'Anything after this goes to tomorrow\'s morning check-in.' : 'Sleep is asked on the tap screen.'}</p>`;
+    <p class="small muted">${c.kind === 'evening' ? 'Anything after this goes to tomorrow\'s morning daily check.' : 'Sleep is asked on the tap screen.'}</p>`;
 }
 // everything this close banked (rows + closed / plan ahead / week bonus share the close time `at`)
 function bankedAt(c) { const ev = events().filter(e => e.at === c.closed.at && e.points > 0); return ev.length ? ev.reduce((a, e) => a + e.points, 0) : c.closed.points; }
@@ -299,7 +379,7 @@ async function closeDay() {
   TBData.put('checkin', { id: c.id, date: c.date, kind: c.kind, at, score: st.score, points: st.pts, from: c.from, to: Math.min(c.to, at),
     rows: C.recordRows(c.rows, c.answers, c.reopen), answers: c.answers, reopen: c.reopen });
   const closedAll = TBData.list('checkin').filter(x => !x.open);
-  const ev = C.closeEvents({ date: c.date, kind: c.kind, rowPts: st.pts, checkins: closedAll, events: events(), tomorrowPlanned: c.kind === 'evening' && plannedTomorrow(c), at });
+  const ev = C.closeEvents({ date: c.date, kind: c.kind, rowPts: st.pts, checkins: closedAll, events: events(), tomorrowPlanned: c.kind === 'evening' && shownSaved, at });
   busy = true;
   ev.forEach(e => TBData.put('reward_event', e));
   busy = false; picker = null;
@@ -325,10 +405,10 @@ document.addEventListener('click', e => {
   if (d.mode) { mode = d.mode; picker = null; page.scrollTop = 0; render(); return; }
   if (d.progress) { FX.goTo('rewards', 'progress-new'); return; }
   if (d.tap) { FX.goTo('tap'); return; }
-  if (d.plans) { FX.goTo('plans'); return; }
   if (d.later) { FX.goTo('tap'); return; }
   const c = ctx(mode);
   const rowOf = k => c.rows.find(r => r.key === k);
+  if (d.item !== undefined) { openPlans(c, d.item); return; }
   if (d.k !== undefined) {
     const r = rowOf(d.k); if (!r) { render(); return; }
     const a = d.j === 'n' ? { label: C.NOIDEA, val: 0 } : Object.assign({}, r.opts[+d.j]);
@@ -363,9 +443,12 @@ document.addEventListener('click', e => {
   else if (d.clearall) { c.rows.filter(r => C.isOpen(r, c.reopen) && !c.answers[r.key]).forEach(r => { c.answers[r.key] = { label: 'logged as is', val: 0 }; }); saveDraft(c); closeDay(); }
   else if (d.close) closeDay();
 });
+settle();
 TBData.onChange(() => render());
 addEventListener('hashchange', () => { mode = null; render(); });
+addEventListener('pageshow', e => { if (e.persisted) { settle(); render(); } });   // back button, page kept in memory
 render();
+try { const y = sessionStorage.getItem('tb.checkscroll'); if (y != null) { page.scrollTop = +y; sessionStorage.removeItem('tb.checkscroll'); } } catch (e) { /* no storage */ }
 </script>
 </body>
 </html>

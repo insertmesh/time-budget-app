@@ -124,7 +124,7 @@
   const fmtD = m => { m = Math.round(m); if (m < 60) return m + ' min'; const h = Math.floor(m / 60), r = m % 60; return r ? h + ' h ' + String(r).padStart(2, '0') + ' min' : h + ' h'; };
   const niceD = iso => iso ? (+iso.slice(8)) + ' ' + MON[+iso.slice(5, 7) - 1] : '';
   function goalLine(data, subId, view) {
-    const e = (data.entries || []).find(x => (x.acts || []).some(a => a.sub === subId)), a = e && e.acts.find(x => x.sub === subId);
+    const e = (data.week || data.entries || []).find(x => (x.acts || []).some(a => a.sub === subId)), a = e && e.acts.find(x => x.sub === subId);
     const type = typeOf(data, subId), min = a ? Math.max(0, Math.round(a.min || 0)) : 0, g = (a && a.gt) || {};
     let s = NAME[type] || NAME.regular;
     if (!a || !min) return s + ' · no goal time';

@@ -104,6 +104,193 @@
   const actSum = e => sum(e.acts || [], a => a.min || 0);
   const goalOf = e => (e.acts && e.acts.length ? Math.max(e.total || 0, actSum(e)) : (e.goal || 0));
   const byOrder = (a, b) => (a.order ?? 1e9) - (b.order ?? 1e9);
+
+  /* ---------- v0.12.001 F-106: goals per week ----------
+     A goal value = an activity's min / gt / until, or an entry's total. The record's own field is the standing value (latest weeks).
+       x.hist = { key: [[Monday, value]] }  value of the weeks before that Monday (ascending; the first pair later than the week counts)
+       x.only = { Monday: { key: value } }  that one week only ("Only this week", Suggest, a typed Work goal)
+     null = the field is not there. Entries without hist / only (older data) read the same in every week. */
+  const ACT_KEYS = ['min', 'gt', 'until'];
+  const jsn = v => JSON.stringify(v === undefined ? null : v);
+  function valueBefore(x, k, mon) { const p = ((x.hist || {})[k] || []).find(h => mon < h[0]); return p ? p[1] : (x[k] === undefined ? null : x[k]); }
+  function valueAt(x, k, mon) { const o = (x.only || {})[mon]; return o && k in o ? o[k] : valueBefore(x, k, mon); }
+  const putField = (x, k, v) => { if (v == null) delete x[k]; else x[k] = cp(v); };
+  function dropOnly(x, mon, k) {
+    if (!x.only || !x.only[mon]) return;
+    delete x.only[mon][k];
+    if (!Object.keys(x.only[mon]).length) delete x.only[mon];
+    if (!Object.keys(x.only).length) delete x.only;
+  }
+  // counts from week `mon` on: that week and all later ones; earlier weeks keep what they had
+  function setFrom(x, k, mon, v) {
+    const prev = valueBefore(x, k, addDays(mon, -7)), list = ((x.hist || {})[k] || []).filter(h => h[0] < mon);
+    if (jsn(prev) !== jsn(v)) list.push([mon, cp(prev)]);
+    if (list.length) { x.hist = Object.assign({}, x.hist); x.hist[k] = list; } else if (x.hist) { delete x.hist[k]; if (!Object.keys(x.hist).length) delete x.hist; }
+    putField(x, k, v); dropOnly(x, mon, k);
+  }
+  function setOnly(x, k, mon, v) {
+    if (jsn(valueBefore(x, k, mon)) === jsn(v)) { dropOnly(x, mon, k); return; }
+    x.only = Object.assign({}, x.only); x.only[mon] = Object.assign({}, x.only[mon]); x.only[mon][k] = cp(v === undefined ? null : v);
+  }
+  const hasOnly = (e, mon) => !!(e && ((e.only && e.only[mon]) || (e.acts || []).some(a => a.only && a.only[mon])));
+  function plainValues(x, keys, mon) {
+    const o = Object.assign({}, x); delete o.hist; delete o.only;
+    keys.forEach(k => { putField(o, k, valueAt(x, k, mon)); });
+    return o;
+  }
+  const workEntry = entries => owner(entries, 'a09', null);
+  // F-105: does Work's goal calculate itself? (fixed hours + day types known)
+  const autoWork = ctx => !!(ctx && ctx.types && Object.keys(ctx.types).length && fixedHours(settingsOf(ctx.settings)));
+  // the Work blocks of the day type a date runs on, minutes (a part left out for the day adds 0)
+  function workBlockMin(iso, ctx, set) {
+    return sum((dayOn(iso, ctx, set).t.blocks || []).filter(b => b && b.k === 'a09' && !b.skipped), b => (b.work ? +set.workmin || 0 : b.dur || 0));
+  }
+  const workWeekMin = (mon, ctx) => { const set = settingsOf(ctx.settings); return sum(weekOf(mon), d => workBlockMin(d, ctx, set)); };
+  // activity times never add up to more than `max` (locked ones are cut last)
+  function fitActs(acts, max) {
+    if (sum(acts, a => a.min || 0) <= max) return acts;
+    const locked = sum(acts.filter(a => a.lock), a => a.min || 0), open = sum(acts.filter(a => !a.lock), a => a.min || 0);
+    const fl = Math.min(1, locked ? max / locked : 1), fo = open ? Math.max(0, max - locked) / open : 0;
+    return acts.map(a => Object.assign({}, a, { min: Math.floor((a.min || 0) * (a.lock ? fl : fo) / STEP) * STEP }));
+  }
+  /* THE goals of one week: the entries with the values that week has. Every screen reads goals through this (planWeek does it itself).
+     ctx = { types, dayRecords, settings } (planWeek's input) → with fixed hours Work calculates itself:
+     a number typed for that week, else the Work blocks of the day types of its 7 days. Such an entry is marked wk (= week), typed.
+     Pure; calling it again on its own result changes nothing. */
+  function entriesFor(entries, mon, ctx) {
+    mon = mondayOf(mon);
+    const work = autoWork(ctx) ? workEntry(entries) : null;
+    return (entries || []).map(e => {
+      if (e.wk === mon) return e;
+      const x = plainValues(e, ['total'], mon);
+      if (e.acts) x.acts = e.acts.map(a => plainValues(a, ACT_KEYS, mon));
+      if (work && e.id === work.id) {
+        const typed = !!(e.only && e.only[mon] && e.only[mon].total != null);
+        if (!typed) { x.total = workWeekMin(mon, ctx); if (x.acts) x.acts = fitActs(x.acts, x.total); }
+        x.wk = mon; x.typed = typed; x.goal = x.acts && x.acts.length ? goalOf(x) : x.total;
+      } else if (e.acts && e.acts.length) x.goal = goalOf(x);
+      else if (e.hist || e.only) x.goal = x.total != null ? x.total : x.goal;
+      return x;
+    });
+  }
+  /* What was changed on one week's view goes back into the saved (standing) entries.
+     after = entriesFor(...) after the change · only = true / false / fn(entry): "Only this week". Order, locks, names and
+     sections are the same for every week. A typed Work number (fixed hours) always counts for its week only. */
+  function applyWeek(saved, after, mon, ctx, only) {
+    mon = mondayOf(mon);
+    const before = entriesFor(saved, mon, ctx), work = autoWork(ctx) ? workEntry(after) : null;
+    const clearWeek = x => { const o = cp(x); if (o.only) { delete o.only[mon]; if (!Object.keys(o.only).length) delete o.only; } if (o.acts) o.acts = o.acts.map(clearWeek); return o; };
+    const find = (list, e, a) => {
+      const own = list.find(x => x.id === e.id), hit = own && (own.acts || []).find(y => y.sub === a.sub);
+      return hit || [].concat(...list.filter(x => x.cat === e.cat).map(x => x.acts || [])).find(y => y.sub === a.sub) || null;
+    };
+    return (after || []).map(n => {
+      const s = (saved || []).find(x => x.id === n.id), b = before.find(x => x.id === n.id), isWork = !!work && n.id === work.id;
+      const one = typeof only === 'function' ? !!only(n) : !!only;
+      const out = cp(n); delete out.wk; delete out.typed;
+      ['total', 'hist', 'only'].forEach(f => { if (s && s[f] !== undefined) out[f] = cp(s[f]); else delete out[f]; });
+      const workChange = isWork && (!b || jsn(b.total) !== jsn(n.total) || (n.acts || []).some(a => { const o = find(before, n, a); return (o ? o.min : 0) !== a.min; }));
+      if (n.acts) out.acts = n.acts.map(a => {
+        const sa = find(saved || [], n, a), ba = sa ? find(before, n, a) : null, r = cp(a);
+        if (sa) ACT_KEYS.concat('hist', 'only').forEach(f => { if (sa[f] !== undefined) r[f] = cp(sa[f]); else delete r[f]; });
+        else { delete r.hist; delete r.only; r.min = 0; }   // a new activity had no time before this week
+        ACT_KEYS.forEach(k => {
+          const now = a[k] === undefined ? null : a[k], was = ba ? (ba[k] === undefined ? null : ba[k]) : k === 'min' ? 0 : now;
+          if (k === 'min' && isWork) { if (workChange) setOnly(r, k, mon, now); }
+          else if (jsn(now) !== jsn(was)) (one ? setOnly : setFrom)(r, k, mon, now);
+        });
+        return sa ? keyOrder(sa, r) : r;
+      });
+      const now = n.total === undefined ? null : n.total, was = b && b.total !== undefined ? b.total : null;
+      if (isWork) {
+        if (workChange) {
+          setOnly(out, 'total', mon, goalOf(n));
+          const auto = entriesFor([clearWeek(out)], mon, ctx)[0];   // typed exactly what it calculates itself → automatic again
+          if (auto.total === goalOf(n) && jsn((auto.acts || []).map(a => a.min)) === jsn((n.acts || []).map(a => a.min))) { dropOnly(out, mon, 'total'); if (out.acts) out.acts.forEach(a => dropOnly(a, mon, 'min')); }
+        }
+      } else {
+        // v0.12.002: an entry without activities keeps its number in `goal`: it is saved per week as the total
+        const bare = !(n.acts && n.acts.length) && !!s && !!b && (n.goal || 0) !== (b.goal || 0) && jsn(now) === jsn(was);
+        if (bare && out.total === undefined) out.total = s.goal || 0;
+        if (bare || jsn(now) !== jsn(was)) (one ? setOnly : setFrom)(out, 'total', mon, bare ? n.goal || 0 : now);
+        if (!(out.acts && out.acts.length) && out.total != null) out.goal = out.total;   // the standing number
+      }
+      if (!isWork && one && hasOnly(out, mon)) {   // "Only this week" back to what the week has anyway → nothing extra is kept
+        const same = x => { const v = entriesFor([x], mon)[0]; return jsn([goalOf(v), (v.acts || []).map(a => ACT_KEYS.map(k => a[k]))]); };
+        if (same(out) === same(clearWeek(out))) { dropOnly(out, mon, 'total'); (out.acts || []).forEach(a => ACT_KEYS.forEach(k => dropOnly(a, mon, k))); }
+      }
+      out.goal = !(out.acts && out.acts.length) && out.total != null ? out.total : goalOf(out);
+      return s ? keyOrder(s, out) : out;
+    });
+  }
+  // takes a change that starts in week `mon` back out: that week (up to the next change) reads `prior` again
+  function unsetFrom(x, k, mon, prior) {
+    const list = ((x.hist || {})[k] || []).filter(h => h[0] !== mon), i = list.findIndex(h => h[0] > mon);
+    if (i >= 0) list[i] = [list[i][0], cp(prior)]; else putField(x, k, prior);
+    x.hist = Object.assign({}, x.hist); if (list.length) x.hist[k] = list; else delete x.hist[k];
+    if (!Object.keys(x.hist).length) delete x.hist;
+  }
+  const standGoal = x => (x.acts && x.acts.length ? goalOf(x) : (x.total != null ? x.total : (x.goal || 0)));
+  /* F-106 the switch "Only this week" of entry `id` in week `mon`.
+     on  = the values shown count for this week only: a change that starts this week is taken out of the standing goals.
+     off = this week's one-week values become the standing goals from this week on.
+     Nothing changed for this week → the entries come back as they were. */
+  function switchOnly(saved, id, mon, on) {
+    mon = mondayOf(mon);
+    return (saved || []).map(e => {
+      if (e.id !== id) return e;
+      const x = cp(e);
+      const turn = (o, k) => {
+        if (on) {
+          const v = valueAt(o, k, mon), prior = valueBefore(o, k, addDays(mon, -7));
+          if (jsn(valueBefore(o, k, mon)) !== jsn(prior)) { unsetFrom(o, k, mon, prior); setOnly(o, k, mon, v); }
+        } else { const w = (o.only || {})[mon]; if (w && k in w) setFrom(o, k, mon, w[k]); }
+      };
+      turn(x, 'total');
+      (x.acts || []).forEach(a => ACT_KEYS.forEach(k => turn(a, k)));
+      if (jsn(x) === jsn(e)) return e;
+      x.goal = standGoal(x);
+      return x;
+    });
+  }
+  /* F-113 "Reset all" in Goals: the goals of week `mon` go back to `source`.
+     standing = false: source = the week before (entriesFor view); only week `mon` changes.
+     standing = true:  source = the starting goals; they count from `mon` on. An activity they don't have becomes "Open ended".
+     Entries, activities, sections, order and locks stay. Work with fixed hours calculates itself again. */
+  function resetWeek(saved, mon, ctx, source, standing) {
+    mon = mondayOf(mon);
+    const work = autoWork(ctx) ? workEntry(saved) : null, put = standing ? setFrom : setOnly;
+    return (saved || []).map(e => {
+      const x = cp(e), own = (source || []).find(s => s.id === e.id), isWork = !!work && e.id === work.id;
+      const srcAct = sub => (own && (own.acts || []).find(a => a.sub === sub))
+        || [].concat(...(source || []).filter(s => s.cat === e.cat).map(s => s.acts || [])).find(a => a.sub === sub) || null;
+      if (isWork) { dropOnly(x, mon, 'total'); (x.acts || []).forEach(a => dropOnly(a, mon, 'min')); }
+      (x.acts || []).forEach(a => {
+        const s = srcAct(a.sub);
+        if (!s) {
+          if (!standing) return;
+          put(a, 'gt', mon, { type: 'open' }); put(a, 'until', mon, null); if (!isWork) put(a, 'min', mon, 0);
+          return;
+        }
+        const once = !standing && !!s.gt && s.gt.type === 'once';   // a one-time goal of last week does not come again
+        if (!isWork) put(a, 'min', mon, once ? 0 : (s.min || 0));
+        if (!once) { put(a, 'gt', mon, s.gt === undefined ? null : s.gt); put(a, 'until', mon, s.until === undefined ? null : s.until); }
+      });
+      if (!isWork) {
+        const bare = !(x.acts && x.acts.length);
+        const v = own ? (own.total != null ? own.total : bare ? (own.goal || 0) : null) : bare ? 0 : null;
+        put(x, 'total', mon, v);
+      }
+      if (jsn(x) === jsn(e)) return e;
+      x.goal = standGoal(x);
+      return x;
+    });
+  }
+  // the saved record's field order stays (an unchanged record compares equal)
+  function keyOrder(from, o) { const out = {}; Object.keys(from).concat(Object.keys(o)).forEach(k => { if (k in o) out[k] = o[k]; }); return out; }
+  // goals are saved per week from `from` on (model record goalweeks) → is there a saved week before week `mon`?
+  const lastWeekSaved = (from, mon) => !!from && mondayOf(from) <= addDays(mondayOf(mon), -7);
+
   const ordered = entries => KINDS.flatMap(kd => (entries || []).filter(e => e.kind === kd).sort(byOrder));
   // which entry owns a tile + activity: the entry that lists it, else the tile's Must, else its first entry
   function owner(entries, k, sub) {
@@ -234,7 +421,7 @@
     return o;
   }
   // a Work day for the weekly Work minimum: its day type is the Workday type or has a Work part that is not left out
-  const isWorkType = (id, t) => id === 'work' || !!(t && (t.blocks || []).some(b => b && b.work && !b.skipped));
+  const isWorkType = (id, t) => !!(t && (t.blocks || []).some(b => b && b.work && !b.skipped));
   const recOf = (dayRecords, iso) => { if (!dayRecords) return null; if (Array.isArray(dayRecords)) return dayRecords.find(r => r && r.id === iso && !r.deleted) || null; const r = dayRecords[iso]; return r && !r.deleted ? r : null; };
   // ---------- v0.11.011 F-097: sleep goal type Fixed ----------
   /* get(key, default) = TBData.setting → the two settings frameDay needs: { sleepGoal: minutes per night, sleepFrom: first app day it counts }.
@@ -410,7 +597,8 @@
        left = C − G: > 0 → buffer + unplanned, < 0 → overtime (over) */
   function planWeek(input) {
     input = input || {};
-    const days = weekOf(input.date), set = settingsOf(input.settings), entries = weekEntries(input.entries, days[0]);   // 04t: goal types
+    const days = weekOf(input.date), set = settingsOf(input.settings);
+    const entries = weekEntries(entriesFor(input.entries, days[0], input), days[0]);   // F-106: this week's goals · 04t: goal types
     const ctx = { types: input.types, dayRecords: input.dayRecords, calendar: input.calendar, chains: input.chains, settings: set };
     const fr = {}; days.forEach(d => { fr[d] = frameDay(d, ctx); });
     const fixedE = {}, preE = {}, skipE = {}, chainD = {}; let frameAll = 0;
@@ -424,11 +612,27 @@
       (fr[d].skipped || []).forEach(b => addTo(skipE, b));
     });
     const F = sum(days, d => fr[d].usable), small = sum(days, d => fr[d].small), C = F + frameAll;
-    const goalW = e => Math.max(0, goalOf(e) - (skipE[e.id] || 0));   // the week's goal: minus locked parts left out this week
+    const we = owner(entries, 'a09', null), selfWork = autoWork(input) ? we : null;   // F-105: its goal already counts only the blocks there are
+    if (selfWork && selfWork.typed) delete skipE[selfWork.id];
+    /* F-106: a Must (not self-calculating Work) on a day whose type lacks blocks of the weekday's normal type: the week's goal is
+       lower by their length. A block left out by hand still counts as there (skipE has it already). */
+    const missE = {};
+    days.forEach(d => {
+      const types = input.types || {}, normal = isWorkday(d, set.workdays) ? 'work' : 'weekend';
+      if (!types[normal] || String(fr[d].type).split('~')[0] === normal) return;
+      const have = ((types[fr[d].type] || {}).blocks || []).slice();
+      (types[normal].blocks || []).filter(b => b && !b.skipped).forEach(b => {
+        const i = have.findIndex(h => h.k === b.k && (h.sub || null) === (b.sub || null));
+        if (i >= 0) { have.splice(i, 1); return; }
+        const e = owner(entries, b.k, b.sub);
+        if (e && e.kind === 'must' && e !== selfWork) missE[e.id] = (missE[e.id] || 0) + (b.work ? (fixedHours(set) ? +set.workmin || 0 : 0) : b.dur || 0);
+      });
+    });
+    const goalW = e => Math.max(0, goalOf(e) - (e === selfWork ? 0 : skipE[e.id] || 0) - (missE[e.id] || 0));   // the week's goal: minus blocks not there this week
     /* v0.11.008 F-085: the Work minimum = max(Work hours per workday × Work days of THIS week, locked Work in the week).
        Work days = dates running on a Work day type (holidays / days off don't count). "No fixed hours" = locked parts only. */
     const workDays = days.filter(d => fr[d].workDay).length, workLock = fixedHours(set) ? (+set.workmin || 0) * workDays : 0;
-    const floorE = Object.assign({}, fixedE), we = owner(entries, 'a09', null);
+    const floorE = Object.assign({}, fixedE);
     if (we) floorE[we.id] = Math.max(floorE[we.id] || 0, workLock);
     const target = {}; entries.forEach(e => { target[e.id] = Math.max(goalW(e), floorE[e.id] || 0); });
     const G = sum(entries, e => target[e.id]), left = C - G;
@@ -443,7 +647,17 @@
       while (rest >= STEP && i < 500) { const x = sh.find(y => y.d === by[i % by.length]); const add = Math.min(rest, MINCHUNK); x.m += add; rest -= add; i++; }
       sh.forEach(x => { perDay[x.d][e.id] = x.m; });
     });
-    if (!set.autofill) days.forEach(d => { if (!fr[d].fill) perDay[d] = {}; });   // 04t: Days Suggest writes fill at once (no preview any more)
+    // 04t: Days Suggest writes fill at once · F-124: Autofill off = only the Regular goals under Must are filled by themselves
+    if (!set.autofill) days.forEach(d => {
+      if (fr[d].fill) return;
+      const kept = {};
+      order.filter(e => e.kind === 'must' && perDay[d][e.id]).forEach(e => {
+        const other = sum((e.acts || []).filter(a => a.gt && a.gt.type && a.gt.type !== 'regular'), a => a.min || 0);
+        const share = want[e.id] ? Math.max(0, want[e.id] - other) / want[e.id] : 0;
+        const m = r5(perDay[d][e.id] * share); if (m) kept[e.id] = m;
+      });
+      perDay[d] = kept;
+    });
     // v0.11 F-071: a day type's Autofill row. The shares above were spread over ALL days as before; only now the shares a day type
     // does not allow are set to 0 = dropped (never moved to other days). v0.11.004: a day with `fill` (Suggest) is filled with the
     // ticked entries only (rule.off applies in 'some' and 'none'); without Suggest, 'none' stays empty.
@@ -456,8 +670,21 @@
     const blocks = {}; days.forEach(d => { blocks[d] = layDay(fr[d], perDay[d], order, entries); });
     const room = Math.max(0, left);
     const buffer = input.buffer != null ? Math.min(room, Math.max(0, r5(input.buffer))) : r5(room / 2);
-    return { days, fr, F, C, G, left, over: Math.max(0, -left), buffer, unplanned: room - buffer, small, fixedE, floorE, workDays, workLock, preE, skipE, chainD, want, perDay, blocks, target, settings: set };
+    // F-115: Work per day = the Work blocks of that day (a number typed for the week is shared by them)
+    let workByDay = null;
+    if (selfWork) {
+      const ctxD = { types: input.types, dayRecords: input.dayRecords, settings: set }, own = {}; let auto = 0;
+      days.forEach(d => { own[d] = workBlockMin(d, ctxD, set); auto += own[d]; });
+      workByDay = {};
+      days.forEach(d => {
+        const fixed = sum(fr[d].frame.filter(b => b.k === 'a09'), b => b.dur);
+        workByDay[d] = selfWork.typed ? (auto ? r5(target[selfWork.id] * own[d] / auto) : fixed) : Math.max(own[d], fixed);
+      });
+    }
+    return { days, fr, F, C, G, left, over: Math.max(0, -left), buffer, unplanned: room - buffer, small, fixedE, floorE, workDays, workLock, preE, skipE, missE, workByDay, workId: selfWork ? selfWork.id : null, entries, chainD, want, perDay, blocks, target, settings: set };
   }
+  // F-115: the goal of one day of a planned week (Per day view rows)
+  const dayGoal = (week, eid, iso) => (week.workId === eid ? week.workByDay[iso] || 0 : r5((week.target[eid] || 0) / 7));
   const floorOf = (week, eid) => (week && (week.floorE || week.fixedE)[eid]) || 0;   // v0.11.008: incl. the Work minimum from Settings
   // 04w (S28): the goal Goals shows = never below this week's locked parts / calendar dates (same number as the header's target).
   // The stored goal (Σ acts) can be lower, e.g. Work 36 h saved while Settings' work minimum makes 8 h × 5 = 40 h locked.
@@ -655,7 +882,7 @@
     const nights = opts.sleep ? sleepNights(input, opts.sleep) : [];   // v0.11.011 F-097
     let beds = opts.sleep ? alignBeds(nights, opts.sleep.ideal) : {}, sleepCut = 0;
     let inp = withBeds(input, beds);
-    const P = planWeek(inp), set = P.settings, es = cp(input.entries || []), delta = {};
+    const P = planWeek(inp), set = P.settings, es = cp(entriesFor(input.entries, P.days[0], inp)), delta = {};   // F-106: this week's goals
     const o = e => ({ mode: opts.mode || set.slider, tapped: opts.tapped, floor: floorOf(P, e.id), step: opts.step });
     let rest = P.left - set.buffer;
     // v0.11.010 F-085: a goal below this week's floor gets no extra time (adding to it would save this week's floor for all weeks)
@@ -723,7 +950,7 @@
   const api = {
     STEP, MINGAP, MINCHUNK, GOAL_STEP, NAME_MAX, KINDS, SLIDER_MODES, SETTINGS,
     settingsOf, workdaysOf, isWorkday, fixedHours, workMinWeek, addDays, weekdayOf, mondayOf, weekOf,
-    goalOf, actEnd, actWeekMin, weekEntries, ordered, owner, mainSub, fillAllows, tickAllows, entryProblems, tileList, missingSubs, typeName,
+    goalOf, entriesFor, applyWeek, switchOnly, resetWeek, hasOnly, lastWeekSaved, workWeekMin, dayGoal, actEnd, actWeekMin, weekEntries, ordered, owner, mainSub, fillAllows, tickAllows, entryProblems, tileList, missingSubs, typeName,
     isLocked, lockedUnits, placeParts, chainTimeline, chainHome, chainsByTile, defaultType, handType, dayTypeOf, forType, bedRecord, isWorkType, sleepFix, dayLocks, frameDay, layDay,
     planWeek, floorOf, goalShown, plannedWeek, dayBlocks,
     tappedByEntry, tapSum, setActivity, setGoal, stepGoal, plannedSoFar, status, suggest, overdueNeeds

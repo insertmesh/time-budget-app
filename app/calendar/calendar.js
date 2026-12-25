@@ -4,28 +4,28 @@
    Same Google sign-in as Drive sync (sync\google.js, TBGoogleAuth). Two narrow scopes, asked only when needed:
      READ  calendar.events.owned.readonly  – see events on calendars you own (import into Plans). Never changes them.
      WRITE calendar.app.created            – make ONE own calendar "Time Budget plans" and write only there
-                                             ("Also add my plans to the calendar"). The app can never touch your other events.
+                                             (dates you add with "Sync"). The app can never touch your other events.
 
-   Settings (TBData.setting): calsync = 'off' | 'daily' | 'monthly', twoway = true | false (Settings → Data & calendar).
+   Settings (TBData.setting): calsync = 'off' | 'daily' | 'monthly' (Settings → Data & calendar).
 
    API (all async ones reject with an Error whose .type is 'needtap' | 'denied' | 'expired' | 'offline' | 'calendar' | …):
      TBCal.syncNow()          → import today → end of this month now. Call from a tap (may open Google's window once).
                                 Resolves { added, changed, removed, skipped, from, to }.
      TBCal.auto()             → the Daily / 1st-of-month import, when due. Never opens a window: without a valid token it
                                 waits for the next tap in the app (message { tbUserTap }) and tries quietly then.
-     TBCal.pushDone(days)     → "Done" in Plans with twoway on (v0.11.012 F-103): days = [{ date, items }] (items from TBCalLogic.planItems).
-                                Replaces what an earlier Done sent for those dates (04t: no separate calendar undo any more;
-                                an Undo sends the day again).
-     TBCal.status()           → { mode, twoway, lastRun, lastError, pending, connected }
+     TBCal.status()           → { mode, lastRun, lastError, connected }
+     TBCal.hasSent()          → are there planned blocks an earlier version sent to Google (cal_push with ids)?
+     TBCal.removeSent()       → v0.12.001 F-119: takes exactly those events out again ("Remove sent plans"); dates the user
+                                created stay. Call from a tap. Stops halfway → the rest stays in cal_push.
      TBCal.connect(write)     → ask Google for the calendar permission now (from a tap).
      TBCal.addDates(recs)     → 04q4: app-made calendar_date records ("Sync" in Plans' add row) → events in "Time Budget plans";
                                 writes gid (event id) on each record. TBCal.removeDates(gids) takes them out again (Undo / delete).
 
    Data (synced through TBData records, additive): calendar_date (imported dates, source 'google', id 'gc_<event id>'),
    allday_event (v0.11.013 F-109: all-day events, one per event and day, id 'ga_<event id>_<date>'; never a time block, never sent back),
-   cal_push (id = date: { items, ids } = what this app put in its calendar for that day),
+   cal_push (id = date: { items, ids } = planned blocks an earlier version sent; only read by removeSent),
    cal_state (id 'main': { pushCal } = id of the "Time Budget plans" calendar).
-   Device only: localStorage 'sam10.timeBudget.local.calendar' = { token, tokenExp, scope, lastRun, lastError, pending }. */
+   Device only: localStorage 'sam10.timeBudget.local.calendar' = { token, tokenExp, scope, lastRun, lastError }. */
 (function (root) {
   'use strict';
   const SCOPE_READ = 'https://www.googleapis.com/auth/calendar.events.owned.readonly';
@@ -46,9 +46,11 @@
     const saveSt = st => { try { ls.setItem(LKEY, JSON.stringify(st)); } catch (e) { /* ignore */ } };
     const patchSt = ch => { const st = Object.assign(readSt(), ch); saveSt(st); return st; };
     const err = (type, msg) => Object.assign(new Error(msg || type), { type });
+    // v0.12.001 F-119: plans are not sent any more → a send an earlier version still had waiting is dropped
+    { const st = readSt(); if ('pending' in st) { if (st.pending) st.lastError = ''; delete st.pending; saveSt(st); } }
+    try { ls.removeItem('sam10.timeBudget.local.plansPush'); ls.removeItem('sam10.timeBudget.local.plansPush.sending'); } catch (e) { /* ignore */ }
 
     const mode = () => data.setting('calsync', 'off');
-    const twoway = () => !!data.setting('twoway', false);
     const needScopes = write => (write ? [SCOPE_READ, SCOPE_WRITE] : [SCOPE_READ]);
     const hasScopes = (st, list) => list.every(s => String(st.scope || '').split(' ').includes(s));
     const tokenOk = (st, list) => !!st.token && now() < (st.tokenExp || 0) - 60000 && hasScopes(st, list);
@@ -56,7 +58,7 @@
 
     /* interactive = called from a tap. quiet = a tap happened elsewhere; try without asking again. */
     async function token(write, how) {
-      const list = needScopes(write || twoway()), st = readSt();
+      const list = needScopes(write), st = readSt();
       if (tokenOk(st, list)) return st.token;
       if (!how) throw err('needtap', 'Calendar needs one tap to sign in again.');
       if (!auth || !auth.configured()) throw err('config', 'No Google client ID in this version of the app.');
@@ -123,28 +125,23 @@
     let waitingTap = false, triedQuiet = false;
     const api = {
       SCOPE_READ, SCOPE_WRITE, CAL_NAME,
-      status() { const st = readSt(); return { mode: mode(), twoway: twoway(), lastRun: st.lastRun || null, lastAt: Math.max((st.lastRun && st.lastRun.at) || 0, st.lastNow || 0) || null, lastError: st.lastError || '', pending: !!st.pending, connected: tokenOk(st, needScopes(twoway())) }; },
+      status() { const st = readSt(); return { mode: mode(), lastRun: st.lastRun || null, lastAt: Math.max((st.lastRun && st.lastRun.at) || 0, st.lastNow || 0) || null, lastError: st.lastError || '', connected: tokenOk(st, needScopes(false)) }; },
       connect(write) { return guarded(() => token(write, 'tap')); },
 
       async syncNow() {
         return guarded(async () => {
           const r = await runImport(L.window('now', today()), 'tap');
           patchSt({ lastNow: now() });
-          await retryPending('tap');
           return r;
         });
       },
 
       async auto(how) {
         const m = mode(), st = readSt();
-        if (!L.isDue(m, st.lastRun, today()) && !st.pending) return null;
+        if (!L.isDue(m, st.lastRun, today())) return null;
         try {
-          let r = null;
-          if (L.isDue(m, st.lastRun, today())) {
-            r = await guarded(() => runImport(L.window(m, today()), how));
-            patchSt({ lastRun: { day: today(), at: now() } });
-          }
-          await retryPending(how);
+          const r = await guarded(() => runImport(L.window(m, today()), how));
+          patchSt({ lastRun: { day: today(), at: now() } });
           waitingTap = false;
           return r;
         } catch (e) {
@@ -153,10 +150,25 @@
         }
       },
 
-      async pushDone(days) {
-        if (!twoway() || !days || !days.length) return null;
-        try { return await guarded(() => doPush(days, 'tap')); }
-        catch (e) { patchSt({ pending: { days } }); throw e; }
+      hasSent: () => data.list('cal_push').some(r => (r.ids || []).length),
+      async removeSent() {
+        if (!api.hasSent()) return { deleted: 0 };
+        return guarded(async () => {
+          const tok = await token(true, 'tap');
+          const s = data.get('cal_state', 'main'), calId = s && s.pushCal;   // never ownCal: no new calendar just to empty it
+          const keep = new Set(data.list('calendar_date').map(r => r.gid).filter(Boolean));   // the user's own dates stay
+          let n = 0;
+          for (const rec of data.list('cal_push')) {
+            const ids = (rec.ids || []).slice();
+            while (ids.length) {
+              if (calId && !keep.has(ids[0])) { await delEvent(tok, calId, ids[0]); n++; }
+              ids.shift();
+              if (ids.length) data.patch('cal_push', rec.id, { ids });   // remembered: a stop halfway keeps only the rest
+            }
+            data.remove('cal_push', rec.id);
+          }
+          return { deleted: n };
+        });
       },
 
       /* 04q4: a date added in Plans with "Sync" (calendar sync on) → also into the app's own "Time Budget plans" calendar.
@@ -208,35 +220,6 @@
       try { await call(tok, API + '/calendars/' + encodeURIComponent(calId) + '/events/' + encodeURIComponent(id), { method: 'DELETE' }); }
       catch (e) { if (e.type !== 'missing') throw e; }   // already gone (deleted by hand) = fine
     }
-    async function addItems(tok, calId, items) {
-      const ids = [];
-      for (const it of items) { const ev = await call(tok, API + '/calendars/' + encodeURIComponent(calId) + '/events', { method: 'POST', body: JSON.stringify(L.eventBody(it, tz())) }); ids.push(ev.id); }
-      return ids;
-    }
-    async function doPush(days, how) {
-      const tok = await token(true, how);
-      let calId = await ownCal(tok);
-      let events = 0;
-      for (const day of days) {
-        const old = data.get('cal_push', day.date);
-        for (const id of (old && old.ids) || []) await delEvent(tok, calId, id);
-        let ids;
-        try { ids = await addItems(tok, calId, day.items); }
-        catch (e) {
-          if (e.type !== 'missing') throw e;   // the "Time Budget plans" calendar was deleted by hand → make a new one once
-          data.patch('cal_state', 'main', { pushCal: null }); calId = await ownCal(tok); ids = await addItems(tok, calId, day.items);
-        }
-        data.put('cal_push', { id: day.date, items: day.items, ids });
-        events += ids.length;
-      }
-      patchSt({ pending: null });
-      return { days: days.length, events };
-    }
-    async function retryPending(how) {
-      const st = readSt();
-      if (st.pending && twoway()) await doPush(st.pending.days, how);
-    }
-
     api._onUserTap = () => { if (waitingTap && !triedQuiet) { triedQuiet = true; waitingTap = false; api.auto('quiet'); } };   // one quiet try per app start: no window flashing on every tap
     return api;
   }

@@ -279,23 +279,88 @@
     if (o.planahead === 'evening') {
       if (isDone(o.checkins, today + '_evening')) return null;
       const bed = o.bed < cut ? o.bed + 1440 : o.bed;
-      if (now >= atMin(today, bed - EARLY_MIN)) return tapped(from, now + 1) ? { kind: 'evening', date: today, label: 'Check-out?' } : null;
+      if (now >= atMin(today, bed - EARLY_MIN)) return tapped(from, now + 1) ? { kind: 'evening', date: today, label: 'Daily check?' } : null;
       if (isDone(o.checkins, yest + '_evening')) return null;
     }
     if (isDone(o.checkins, yest + '_morning') || !tapped(atMin(yest, cut), from) || !tapped(gotUpAt(entries, from, now), now + 1)) return null;
-    return { kind: 'morning', date: yest, label: 'Check-in?' };
+    return { kind: 'morning', date: yest, label: 'Daily check?' };
   }
   // the Plans button (always there on Today) → { label, done, kind (null = the page picks) }
   function dayCheck(o) {
     const cut = hmMin(o.daystart || '04:00'), today = dayKey(o.now, cut);
-    if (o.planahead === 'evening' && isDone(o.checkins, today + '_evening')) return { label: 'Check-out', done: true, kind: 'evening' };
+    if (o.planahead === 'evening' && isDone(o.checkins, today + '_evening')) return { label: 'Daily check', done: true, kind: 'evening' };
     const d = due(o);
-    if (d) return { label: d.kind === 'evening' ? 'Check-out' : 'Check-in', done: false, kind: d.kind };
+    if (d) return { label: 'Daily check', done: false, kind: d.kind };
     const done = isDone(o.checkins, addDays(today, -1) + '_morning');
-    return { label: 'Check-in', done, kind: done ? 'morning' : null };
+    return { label: 'Daily check', done, kind: done ? 'morning' : null };
   }
 
-  const api = { due, dayCheck, NAMES, STUCK_TYPES, NOIDEA, BONUS, MINGAP, OVER_MIN, LATE_MIN,
+  // ---------- v0.12.003 F-123: step 2 "Plan" of the Daily check ----------
+  const SLEEP_DIFF = 30;   // minutes, earlier or later
+  const fmtDur = m => { const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + pad(r) + ' min' : '') : r + ' min'; };   // = Plans > Days
+  const minuteOf = ms => Math.floor(ms / MIN);
+  // the day the check plans: a morning check's current app day, an evening check's next one
+  const planDay = checkDate => addDays(checkDate, 1);
+  // how Plans > Days is opened: today = the app day Plans counts in
+  const plansHash = (day, today) => (day === today ? 'today' : day === addDays(today, 1) ? 'tomorrow' : 'day=' + day);
+  // name of the day block (segs = the day without calendar dates: { name, start, dur }) a date covers the most, or null
+  function overlapName(start, dur, segs) {
+    let best = null, most = 0;
+    (segs || []).forEach(s => { const o = overlap(s.start, s.start + s.dur, start, start + dur); if (o > most) { most = o; best = s.name; } });
+    return best;
+  }
+  /* o = { kind, day (planned date), now,
+           bedAt (planned bedtime of the check's date, ms), wakeAt (planned wake-up of `day`, ms),
+           night: { from, to, state ('done' | 'running' | …) } (main night sleep, sleep.js) | null, asleep,
+           dates: [{ id, name, start, dur, over }] (new calendar dates of `day`), gaps: [{ start, dur }] (minutes of `day`), mingap }
+     → [{ id, icon, text (not escaped), sig (the facts: another sig = new again) }] */
+  function planRows(o) {
+    const out = [], day = o.day, now = o.now, n = o.night;
+    const row = (id, icon, text, sig) => out.push({ id, icon, text, sig: id + '|' + day + '|' + sig });
+    const off = (a, b) => Math.abs(minuteOf(a) - minuteOf(b)) >= SLEEP_DIFF;
+    if (o.kind === 'morning') {
+      if (n && n.from != null && o.bedAt != null && off(n.from, o.bedAt)) row('bed', '☾', 'Bedtime ' + clock(o.bedAt) + ' → went to bed ' + clock(n.from), clock(o.bedAt) + '|' + clock(n.from));
+      if (n && n.state === 'done' && n.to != null && o.wakeAt != null && off(n.to, o.wakeAt)) row('wake', '☀', 'Wake up ' + clock(o.wakeAt) + ' → ' + clock(n.to), clock(o.wakeAt) + '|' + clock(n.to));
+    } else if (!o.asleep && o.bedAt != null && minuteOf(now) - minuteOf(o.bedAt) >= SLEEP_DIFF) {
+      row('bed', '☾', 'Bedtime ' + clock(o.bedAt) + ' → still up ' + clock(now), clock(o.bedAt) + '|up');
+    }
+    const hm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+    (o.dates || []).slice().sort((a, b) => a.start - b.start).forEach(d => {
+      const span = hm(d.start) + '-' + hm(d.start + d.dur);
+      row('date:' + d.id, '◷', 'New date · ' + d.name + ' ' + span + (d.over ? ' · overlaps ' + d.over : ''), [d.name, d.start, d.dur, d.over || ''].join('|'));
+    });
+    const min = o.mingap || 20, gaps = (o.gaps || []).filter(g => g.dur >= min);
+    const sum = gaps.reduce((a, g) => {
+      if (o.kind !== 'morning') return a + g.dur;
+      const left = Math.min(g.dur, Math.max(0, Math.round((atMin(day, g.start + g.dur) - now) / MIN)));   // a running gap is cut at now
+      return a + (left >= min ? left : 0);
+    }, 0);
+    if (sum) row('free', '＋', 'Unplanned time · ' + fmtDur(sum), gaps.map(g => g.start + '+' + g.dur).join(','));
+    return out;
+  }
+  /* A night with a short time awake is one night: from the first falling asleep to the last getting up.
+     night = the main sleep (sleep.js) · sleeps = all sleeps [{ start, end, running }] · bedAt / wakeAt = as planned (ms).
+     An earlier part counts when it ended after the planned bedtime, a later part when it began before the planned wake-up; an evening nap doesn't. */
+  const AWAKE_MAX = 120;   // minutes awake in between
+  function wholeNight(night, sleeps, bedAt, wakeAt) {
+    if (!night || night.from == null || night.to == null) return night;
+    const out = Object.assign({}, night), near = ms => ms >= 0 && ms <= AWAKE_MAX * MIN, list = (sleeps || []).slice().sort((x, y) => x.start - y.start);
+    list.slice().reverse().forEach(x => { if (x.start < out.from && near(out.from - x.end) && x.end > bedAt) out.from = x.start; });
+    list.forEach(x => { if (x.end > out.to && near(x.start - out.to) && x.start < wakeAt) { out.to = x.end; if (x.running) out.state = 'running'; } });
+    return out;
+  }
+  const isTicked = (row, ticks) => !!ticks && ticks[row.id] === row.sig;
+  // back from Plans: the opened row is ticked with the facts it has now (a row that is gone needs no tick)
+  function settleTicks(rows, ticks, opened) {
+    const out = Object.assign({}, ticks || {}), r = (rows || []).find(x => x.id === opened);
+    if (r) out[r.id] = r.sig;
+    return out;
+  }
+  const stepDone = (rows, ticks) => (rows || []).every(r => isTicked(r, ticks));   // nothing new counts as finished
+  // "Plan for tomorrow saved": saved in Plans (doneAt), or step 2 of the evening check finished
+  const planSaved = (doneAt, rows, ticks) => !!doneAt || stepDone(rows, ticks);
+
+  const api = { SLEEP_DIFF, planDay, plansHash, overlapName, wholeNight, planRows, isTicked, settleTicks, stepDone, planSaved, due, dayCheck, NAMES, STUCK_TYPES, NOIDEA, BONUS, MINGAP, OVER_MIN, LATE_MIN,
     hmMin, isoOf, midnight, atMin, dayStartMs, addDays, dayKey, clock, mins, fmtMin, weekday, weekStart,
     planFor, layoutDay, planSlots, subIdOf, catOf, endOf, nameOf, buildRows, isOpen, state, sayFor, entryChanges, recordRows, wallet, earned, closeEvents };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
