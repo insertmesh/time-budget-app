@@ -100,8 +100,10 @@
     const out = { key: k, future: a > now, today: a <= now && now < b, plan, wakePlan, bedPlan, planCat: planByCat(plan),
       cat: {}, subs: {}, stuck: [], tapped: 0, untapped: 0, gaps: [], awake: 0, wake: null, end: null, bedActual: null,
       slept: null, ot: 0, otCat: {}, otLine: null, otWhy: null, over16: 0, act: [], hasData: false, score: null };
-    const ck = (data.checkins || []).filter(c => c.date === k && c.kind === 'evening').pop();
-    if (ck && ck.score != null) out.score = ck.score;
+    // the day's check: closed in the evening, else the next morning (its record carries the same date)
+    const cks = (data.checkins || []).filter(c => c.date === k && !c.open && c.score != null);
+    const ck = cks.filter(c => c.kind === 'evening').pop() || cks.pop();
+    if (ck) out.score = ck.score;
     // last night's sleep: sleep taps that end inside this day, before the first awake tap
     // 04k: unplanned time (entry src "unplanned") only counts inside the planned waking hours
     const isUn = x => x.e.tile === 'stuck' && x.e.src === 'unplanned' && !x.e.cat;

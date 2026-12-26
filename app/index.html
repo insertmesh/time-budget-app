@@ -123,6 +123,13 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 <script src="themes.data.js"></script>   <!-- 04l: tile themes for the Tap tab icon -->
 <script src="themes.js"></script>
 <script src="screens/games.list.js"></script>   <!-- F-128: the mini games that may be opened -->
+<!-- v0.13.005 F-135: the one notification clock and its banner (notify.js); the plan and Daily check rules it asks -->
+<script src="data/sleep.js"></script>
+<script src="data/plan_engine.js"></script>
+<script src="screens/checkin.logic.js"></script>
+<script src="sounds.js"></script>
+<script src="haptics.js"></script>
+<script src="notify.js"></script>
 <script>
 (function () {
 // v0.11.012 F-103: changes the old version had not accepted yet are saved at the first start, for every screen
@@ -399,6 +406,8 @@ document.addEventListener('click', e => {
   if (t.id === 'subBack') return back();
 });
 show();
+
+if (window.TBNotify) TBNotify.start();   // v0.13.005: banners over every screen, while the app is open and visible
 
 /* ---------- installable app (step 04d): offline copy + ask the browser to keep our data ---------- */
 var STORE = 'checking…';

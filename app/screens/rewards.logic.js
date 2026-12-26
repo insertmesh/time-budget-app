@@ -58,14 +58,16 @@
     dates.forEach(d => { const w = C.weekStart(d), m = d.slice(0, 7); byWeek[w] = (byWeek[w] || 0) + 1; byMonth[m] = (byMonth[m] || 0) + 1; });
     const maxOf = x => Math.max(0, ...Object.values(x));
     const honest = closed.reduce((a, c) => a + (c.rows || []).filter(r => !r.auto && (r.type === 'stuck' || r.reason)).length, 0);
-    const planned = (o.events || []).filter(e => e.why === 'planahead').length;
+    // planned days: the old +2 events, and closed days whose Plan part was done (F-139); one per planned day
+    const planned = new Set((o.events || []).filter(e => e.why === 'planahead').map(e => e.ref || e.id || e));
+    closed.filter(c => c.planDone).forEach(c => planned.add(C.addDays(c.date, 1)));
     const pweeks = (o.events || []).filter(e => e.why === 'plannedweek').length;   // 04q7
     const sk = o.skin;
     return [
       ['🏁', 'First day', 'First daily check done', Math.min(1, dates.length), 1],
       ['🗓️', sk.week.replace('!', ''), '7 days in one week', Math.min(7, maxOf(byWeek)), 7],
       ['🧩', sk.month, '28 days in a month', Math.min(28, maxOf(byMonth)), 28],
-      ['📅', 'Planner', 'Plan ahead 10 times', Math.min(10, planned), 10],
+      ['📅', 'Planner', 'Plan ahead 10 times', Math.min(10, planned.size), 10],
       ['🔗', 'Connected', 'Calendar synced', o.calendar ? 1 : 0, 1],
       ['❓', 'Honest', 'Sort 20 Stuck times', Math.min(20, honest), 20],
       ['★', 'Planned weeks', '4 weeks with nothing over or unplanned', Math.min(4, pweeks), 4]   // 04q7 (02q rule 8)

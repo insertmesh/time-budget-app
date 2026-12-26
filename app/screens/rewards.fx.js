@@ -52,6 +52,8 @@
         { duration: 1400, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' }).finished.then(() => c.remove()).catch(() => c.remove());
     }
   }
+  // the reward moments sound like Settings "Rewards" (sounds.js; the page sets it up)
+  const chime = () => { if (root.TBSounds) root.TBSounds.reward(); };
   // FX 1: points fly from the stamp to the wallet; the wallet counts from `start` to `start + gain`
   async function fxFly(from, start, gain) {
     const st = from || page.querySelector('.stamp'), wl = page.querySelector('.wallet'); if (!st || !wl || gain <= 0) return;
@@ -79,6 +81,7 @@
   // FX 2: today's piece drops in, edge line draws, sparkle
   async function fxPiece(el) {
     if (!el) return;
+    chime();
     el.style.opacity = 0; await wait(200); el.style.opacity = '';
     await anim(el, [{ transform: 'scale(1.4)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: .7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 300, easing: 'ease-out' });
     const path = el.querySelector('.edge .draw');
@@ -91,6 +94,7 @@
   // FX 3: week complete: wave, ribbon, confetti
   async function fxWeek(bonus) {
     const ps = [...page.querySelectorAll('.week .patch')]; if (!ps.length) return;
+    chime();
     await Promise.all(ps.map((p, i) => wait(i * 70).then(() => anim(p, [{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)', offset: .4 }, { transform: 'translateY(0)' }], { duration: 260, easing: 'ease-in-out', fill: 'none' }))));
     const wk = page.querySelector('.week'), r = posIn(wk);
     const rb = document.createElement('div'); rb.className = 'ribbon'; rb.innerHTML = `${S().week} +${bonus} ${mini()}`;
@@ -102,6 +106,7 @@
   }
   // FX 5: new badge spins in + shine
   async function fxBadge(icon, name, sub) {
+    chime();
     const nb = document.createElement('div'); nb.className = 'newbadge';
     nb.innerHTML = `<div class="badge">${icon}<i class="shine"></i></div><div><b>New badge: ${esc(name)}</b><div class="small muted">${esc(sub)}</div></div>`;
     phone.appendChild(nb);
@@ -114,6 +119,7 @@
   // FX 4: theme unlock
   async function fxUnlock(card) {
     if (!card) return;
+    chime();
     await anim(card, [{ transform: 'translateX(0)' }, { transform: 'translateX(-4px) rotate(-1deg)' }, { transform: 'translateX(4px) rotate(1deg)' }, { transform: 'translateX(0)' }], { duration: 80, iterations: 2, fill: 'none' });
     const wr = card.querySelector('.wrapper');
     if (wr) { await anim(wr, [{ transform: 'none', opacity: 1 }, { transform: 'translate(60%, -70%) rotate(35deg) scale(.6)', opacity: 0 }], { duration: 400, easing: 'cubic-bezier(.5,0,.8,.4)' }); wr.remove(); }
@@ -132,15 +138,6 @@
     p.style.left = (br.left - pr.left + br.width / 2) + 'px'; p.style.top = (br.top - pr.top + page.scrollTop - 6) + 'px';
     page.appendChild(p); setTimeout(() => p.remove(), 1150);
   }
-  function beep(kind) {
-    try {
-      const ac = new (root.AudioContext || root.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain();
-      const f = { good: [660, 'sine'], neutral: [440, 'sine'], bad: [220, 'sine'] }[kind] || [440, 'sine'];
-      o.type = f[1]; o.frequency.setValueAtTime(f[0], ac.currentTime); o.frequency.exponentialRampToValueAtTime(f[0] * (kind === 'bad' ? .7 : 1.5), ac.currentTime + .12);
-      g.gain.setValueAtTime(.18, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + .25);
-      o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .26);
-    } catch (e) { /* no sound */ }
-  }
   function init(ph, pg) {
     phone = ph; page = pg;
     phone.addEventListener('pointerdown', () => { if (fxRunning) { skipping = true; document.getAnimations().forEach(a => { try { a.finish(); } catch (e) { /* */ } }); } }, true);
@@ -154,5 +151,5 @@
   }
 
   root.TBFX = { ICON, SKINS, REDUCE, esc, init, pickSkin, setSkin: s => { skin = SKINS[s] ? s : 'felt'; }, get skin() { return skin; }, S, ico, mini,
-    wait, anim, runFX, get busy() { return fxRunning > 0; }, posIn, confettiAt, fxFly, fxPiece, fxWeek, fxBadge, fxUnlock, pop, beep, goTo };
+    wait, anim, runFX, get busy() { return fxRunning > 0; }, posIn, confettiAt, fxFly, fxPiece, fxWeek, fxBadge, fxUnlock, pop, goTo };
 })(typeof self !== 'undefined' ? self : this);

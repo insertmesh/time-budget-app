@@ -9,7 +9,7 @@
      calendarSynced(x)   "Connected" badge (testing: synced since the app started, else x)
      useTheme(id)        "Use" on a tile theme; testing: the theme before comes back after a restart
      themePicked(id)     a theme picked in Settings (it stays)
-     undoSounds(TBData)  for pages whose only sound is Undo: sets up sounds.js and follows the settings (sounds = tile theme) */
+     undoSounds(TBData)  for pages with Undo (and Rewards): sets up sounds.js from the settings and follows them */
 (function (root) {
   'use strict';
   const KEY = 'sam10.timeBudget.rewardsTest';          // sessionStorage: gone when the app is fully closed
@@ -104,10 +104,7 @@
       themePicked(id) { const m = item(ls, MARK); if (m && m.used === id) dropMark(); },
       undoSounds(store) {
         const snd = deps.sounds && deps.sounds(); if (!snd) return;
-        const set = () => {
-          const v = store.setting('snd_undo', false);
-          snd.configure({ theme: store.setting('theme', 'felt'), tap: false, alert: false, undo: v === true || v === 'true', base: '../assets/sounds/' });
-        };
+        const set = () => snd.use((k, d) => store.setting(k, d), '../assets/sounds/');
         set(); store.onChange(set);
       }
     };

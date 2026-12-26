@@ -13,7 +13,8 @@
   const NOIDEA = 'TBH? No idea';
   const MIN = 60000, MINGAP = 2;            // gaps shorter than 2 min are ignored (tap jitter)
   const OVER_MIN = 30, LATE_MIN = 10;       // overtime row from 30 min past plan; bedtime row from 10 min past bed
-  const BONUS = { closed: 3, planahead: 2, week: 5 };   // rewards v3 numbers (D14: fixed for now)
+  const PLAN_GAP = 20;                      // = TBPlanEngine.MINGAP: shortest unplanned block
+  const BONUS = { closed: 3, week: 5 };     // rewards v3 numbers (D14: fixed for now)
 
   // ---------- time ----------
   const pad = n => String(n).padStart(2, '0');
@@ -85,7 +86,8 @@
   const opt = (label, val, fx) => ({ label, val, fx: fx || null });
 
   /* buildRows(o) → rows. o = { entries, date, kind ('evening'|'morning'), from, to, now, plan, untap ('A'|'B'|'C'), gap (min), gapto ('next'|'prev'),
-       subs: [{id, cat, name}], names }   (04q7: o.cap is gone: no "want less" goals since 02q Musts / Needs / Wants)
+       subs: [{id, cat, name}], names,
+       own (check id: taps stamped by this check still show), since (end of the last closed check, ms) }   (04q7: o.cap is gone: no "want less" goals since 02q Musts / Needs / Wants)
      row = { key, type, from, to, min, cat, sub, title, sub2 (small text), auto, val, pts, q, opts:[{label,val,fx}], entry, entries, hidden } */
   function buildRows(o) {
     const names = o.names || NAMES, now = o.now, from = o.from, to = o.to;
@@ -100,13 +102,30 @@
     (o.entries || []).forEach(e => { groupMin[e.tap || e.id] = (groupMin[e.tap || e.id] || 0) + mins(e.start, endOf(e, now)); });
     const lastOfGroup = {};
     (o.entries || []).forEach(e => { const g = e.tap || e.id; if (!lastOfGroup[g] || e.start > lastOfGroup[g].start) lastOfGroup[g] = e; });
-    all.filter(e => !e.checkin).forEach(e => {
+    // a short or gap row: what it could have been
+    const choices = (s, en, nb) => {
+      const os = [], seen = new Set();
+      const add = (cat, sub, val, tag) => { const k = cat + '|' + (sub || ''); if (seen.has(k) || !names[cat] || cat === 'sleep' || cat === 'stuck') return; seen.add(k); os.push(opt(nameOf(cat, sub, names) + (tag ? ' (' + tag + ')' : ''), val, { cat, sub: sub || null })); };
+      slots.filter(x => overlap(x.from, x.to, s, en) > 0).forEach(x => add(x.k, x.d, 1, 'planned'));
+      if (nb.prev && !(nb.prev.src === 'unplanned' && !nb.prev.cat)) add(catOf(nb.prev), nb.prev.detail, 0, 'kept going');
+      if (nb.next && !(nb.next.src === 'unplanned' && !nb.next.cat)) add(catOf(nb.next), nb.next.detail, 0, 'started early');
+      add('a03', null, 0);
+      ["Can't start", 'Low energy', 'Shutdown'].forEach(x => os.push(opt(x, -1, { cat: 'stuck', reason: x })));
+      return os;
+    };
+    const neighbour = (a, b) => {
+      const prev = all.filter(e => endOf(e, now) <= a + MIN).pop(), next = all.find(e => e.start >= b - MIN);
+      return { prev, next };
+    };
+    all.filter(e => !e.checkin || (o.own && e.checkin === o.own)).forEach(e => {
       const s = Math.max(e.start, from), en = Math.min(endOf(e, now), to), m = mins(s, en);
       const cat = catOf(e), sid = subIdOf(e, subs), sname = e.detail || null;
       const base = { from: s, to: en, min: m, cat, sub: sname, subId: sid, entry: e.id, auto: true };
       if (cat === 'sleep') { rows.push(Object.assign(base, { key: 'e:' + e.id, type: 'tap', title: nameOf('sleep', null, names), sub2: 'sleep', val: 0, pts: 0, hidden: true })); return; }
-      if (e.src === 'unplanned' && !e.cat) {        // 04k: time without a tap. Nothing to answer: no points, never lowers the score.
-        rows.push(Object.assign(base, { key: 'e:' + e.id, type: 'unplanned', title: 'Unplanned time · ' + fmtMin(m), sub2: e.approved ? 'confirmed by you' : 'time not lost, just not logged', val: 0, pts: 0, confirmed: !!e.approved, running: e.end == null }));
+      if (e.src === 'unplanned' && !e.cat) {        // 04k: time without a tap, never lowers the score. F-139: asked until answered.
+        const un = Object.assign(base, { key: 'e:' + e.id, type: 'unplanned', title: 'Unplanned time · ' + fmtMin(m), sub2: e.approved ? 'confirmed by you' : 'time not lost, just not logged', val: 0, pts: 0, confirmed: !!e.approved, running: e.end == null });
+        if (!e.approved && e.end != null && m >= MINGAP) Object.assign(un, { auto: false, q: 'What did you do?', opts: choices(s, en, neighbour(s, en)).map(x => opt(x.label, 0, x.fx)) });
+        rows.push(un);
         return;
       }
       if (cat === 'stuck') {
@@ -129,7 +148,7 @@
       else if (e.edited) why = 'changed by you';
       else if (inPlan) why = 'planned, kept';
       const g = e.tap || e.id, total = groupMin[g];
-      const carried = o.kind === 'morning' && e.start < from;   // still running at last night's checkout: earned its point there
+      const carried = o.since != null ? e.start < o.since : o.kind === 'morning' && e.start < from;   // running at the last check: earned its point there
       const autopilot = e.src === 'auto' && !!e.autoFrom && !e.edited;                // 04k: its times can be changed here
       rows.push(Object.assign(base, { key: 'e:' + e.id, type: 'tap', title: nameOf(cat, sname, names), sub2: carried ? why + ', continued' : why, val, pts: carried ? 0 : val >= 2 ? 2 : 1, autopilot }));
 
@@ -157,10 +176,6 @@
     const gaps = []; let t = gFrom;
     all.forEach(e => { const s = Math.min(Math.max(e.start, gFrom), gTo), en = Math.min(endOf(e, now), gTo); if (s - t >= MINGAP * MIN) gaps.push([t, s]); t = Math.max(t, en); });
     if (gTo - t >= MINGAP * MIN) gaps.push([t, gTo]);
-    const neighbour = (a, b) => {
-      const prev = all.filter(e => endOf(e, now) <= a + MIN).pop(), next = all.find(e => e.start >= b - MIN);
-      return { prev, next };
-    };
     gaps.forEach(([a, b]) => {
       const nb = neighbour(a, b);
       const parts = [];   // [from, to, slot|null]
@@ -181,13 +196,7 @@
           const j = (o.gapto === 'prev' ? nb.prev || nb.next : nb.next || nb.prev);
           if (j && catOf(j) !== 'sleep' && catOf(j) !== 'stuck') { rows.push({ key: 'j:' + s, type: 'join', from: s, to: en, min: m, cat: catOf(j), sub: j.detail || null, subId: subIdOf(j, subs), auto: true, val: 0, pts: 0, title: nameOf(catOf(j), j.detail, names), sub2: 'short gap, joined' }); return; }
         }
-        const os = [], seen = new Set();
-        const add = (cat, sub, val, tag) => { const k = cat + '|' + (sub || ''); if (seen.has(k) || !names[cat] || cat === 'sleep' || cat === 'stuck') return; seen.add(k); os.push(opt(nameOf(cat, sub, names) + (tag ? ' (' + tag + ')' : ''), val, { cat, sub: sub || null })); };
-        slots.filter(x => overlap(x.from, x.to, s, en) > 0).forEach(x => add(x.k, x.d, 1, 'planned'));
-        if (nb.prev) add(catOf(nb.prev), nb.prev.detail, 0, 'kept going');
-        if (nb.next) add(catOf(nb.next), nb.next.detail, 0, 'started early');
-        add('a03', null, 0);
-        ["Can't start", 'Low energy', 'Shutdown'].forEach(x => os.push(opt(x, -1, { cat: 'stuck', reason: x })));
+        const os = choices(s, en, nb);
         const q = !all.some(e => e.start < s) ? 'Awake, but no tap yet. What was it?' : 'No tap here. What was it?';
         rows.push({ key: 'g:' + s, type: 'gap', from: s, to: en, min: m, cat: null, sub: null, auto: false, val: 0, pts: 0, title: 'Unlogged · ' + fmtMin(m), q, opts: os });
       });
@@ -203,6 +212,7 @@
     rows.forEach(r => {
       if (!isOpen(r, reopen)) { sum += r.val; max += r.val; pts += r.pts; return; }
       const a = answers[r.key];
+      if (r.type === 'unplanned') { if (a) { pts += 1; sorted++; } else left++; return; }   // never moves the score
       const best = r.opts && r.opts.length ? Math.max(1, ...r.opts.map(x => x.val)) : 1;
       max += best;
       if (a) { sum += a.val; pts += 1; sorted++; } else left++;
@@ -221,7 +231,7 @@
     const fx = a ? (a.fix || a.fx) : null;
     if (fx) {
       if (fx.reason) ch.reason = fx.reason;
-      if (fx.cat && fx.cat !== r.cat) ch.cat = fx.cat;
+      if (fx.cat && (fx.cat !== r.cat || r.type === 'unplanned')) ch.cat = fx.cat;   // an answered unplanned time is no longer unplanned
       if (fx.subId !== undefined) ch.sub = fx.subId;
       else if (fx.cat) ch.sub = null;
     }
@@ -239,25 +249,9 @@
     });
   }
 
-  // ---------- points ----------
-  // wallet = sum of events, never below 0 (D14); earned = only the + events (never goes down)
-  const wallet = events => (events || []).slice().sort((a, b) => (a.at || 0) - (b.at || 0)).reduce((w, e) => Math.max(0, w + (e.points || 0)), 0);
-  const earned = events => (events || []).reduce((a, e) => a + (e.points > 0 && e.why !== 'refund' ? e.points : 0), 0);
-  // bonus events for closing a checkout. checkins = all closed checkin records (incl. the one just closed); events = existing reward_events
-  function closeEvents(o) {
-    const { date, kind, rowPts, checkins, events, tomorrowPlanned } = o, at = o.at || Date.now(), cid = date + '_' + kind;
-    const has = (why, ref) => (events || []).some(e => e.why === why && e.ref === ref);
-    const ev = [];
-    if (rowPts > 0) ev.push({ id: 'rw_checkin_' + cid, at, points: rowPts, why: 'checkin', ref: cid });
-    if (!has('closed', date)) ev.push({ id: 'rw_closed_' + date, at, points: BONUS.closed, why: 'closed', ref: date });
-    if (kind === 'evening' && tomorrowPlanned && !has('planahead', addDays(date, 1))) ev.push({ id: 'rw_planahead_' + addDays(date, 1), at, points: BONUS.planahead, why: 'planahead', ref: addDays(date, 1) });
-    const ws = weekStart(date), days = new Set((checkins || []).filter(c => weekStart(c.date) === ws).map(c => c.date));
-    if (days.size >= 7 && !has('week', ws)) ev.push({ id: 'rw_week_' + ws, at, points: BONUS.week, why: 'week', ref: ws });
-    return ev;
-  }
-
-  // ---------- v0.11.013 F-108: which check is offered now (Tap screen button, Plans › Days button) ----------
-  const EARLY_MIN = 120, LONG_SLEEP = 180 * MIN;   // Check-out from 2 h before bedtime · a shorter sleep is a nap
+  // ---------- F-139: which check runs now, and whether the Tap screen offers it ----------
+  const CHK_AM = '08:00', CHK_PM = '20:00';                   // defaults of the settings chk_am / chk_pm
+  const LONG_SLEEP = 180 * MIN;                                // a shorter sleep is a nap
   const isDone = (checkins, id) => (checkins || []).some(c => c.id === id && !c.open);
   // something you did yourself: not Sleep, not unplanned time, not a tile that started on its own
   const isTap = e => catOf(e) !== 'sleep' && !(e.src === 'unplanned' && !e.cat) && !(e.src === 'auto' && !e.edited && !e.approved);
@@ -269,30 +263,44 @@
     });
     return Object.values(by).reduce((up, s) => s.ms >= LONG_SLEEP && s.end <= now ? Math.max(up, s.end) : up, from);
   }
-  /* o = { now, planahead, daystart ('04:00'), bed (planned bedtime of the current app day, minutes; after midnight < daystart or > 1440),
-           entries: taps, checkins: records } → null | { kind: 'evening' | 'morning', date, label } */
+  // a typed time → minutes since midnight; anything that is not a time → the default
+  function typedMin(s, def) {
+    const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(String(s == null ? '' : s));
+    return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : hmMin(def);
+  }
+  /* o = { now, daystart ('04:00'), chk_pm ('20:00') } → { kind, date, id, planDay }
+     day start → chk_pm: 'morning' (date = the previous app day, plans today); chk_pm → next day start: 'evening' (date = today, plans tomorrow).
+     A chk_pm earlier than daystart is a time after midnight. */
+  function phase(o) {
+    const cut = hmMin(o.daystart || '04:00'), today = dayKey(o.now, cut);
+    let pm = typedMin(o.chk_pm, CHK_PM); if (pm < cut) pm += 1440;
+    const kind = o.now >= atMin(today, pm) ? 'evening' : 'morning', date = kind === 'evening' ? today : addDays(today, -1);
+    return { kind, date, id: date + '_' + kind, planDay: addDays(date, 1) };
+  }
+  /* The Tap screen button. o = { now, daystart, chk_am ('08:00'), chk_pm ('20:00'), entries: taps, checkins: records,
+       open: number of unanswered Open-times rows of the current check (toDo().open),
+       plan: number of unanswered Plan rows of the current check, the unplanned row included (toDo().plan),
+       gapsToday: [{ start, dur }] unplanned blocks of the current app day (plan engine, minutes of that day; past ones included) }
+     → null | { kind, date, label } */
   function due(o) {
-    const now = o.now, cut = hmMin(o.daystart || '04:00'), today = dayKey(now, cut), yest = addDays(today, -1);
+    const now = o.now, cut = hmMin(o.daystart || '04:00'), today = dayKey(now, cut), p = phase(o);
     const from = atMin(today, cut), entries = o.entries || [];
     if (entries.some(e => e.end == null && catOf(e) === 'sleep')) return null;
-    const tapped = (a, b) => entries.some(e => isTap(e) && e.start >= a && e.start < b);
-    if (o.planahead === 'evening') {
-      if (isDone(o.checkins, today + '_evening')) return null;
-      const bed = o.bed < cut ? o.bed + 1440 : o.bed;
-      if (now >= atMin(today, bed - EARLY_MIN)) return tapped(from, now + 1) ? { kind: 'evening', date: today, label: 'Daily check?' } : null;
-      if (isDone(o.checkins, yest + '_evening')) return null;
+    if (isDone(o.checkins, p.id)) return null;
+    if (!(o.open > 0) && !(o.plan > 0)) return null;
+    if (p.kind === 'morning') {
+      if (now < atMin(today, Math.max(cut, typedMin(o.chk_am, CHK_AM)))) return null;
+      const up = gotUpAt(entries, from, now);
+      if (!entries.some(e => isTap(e) && e.start >= up && e.start <= now)) return null;
+      const gaps = (o.gapsToday || []).filter(g => g.dur >= PLAN_GAP);
+      if (gaps.length && now >= atMin(today, Math.min(...gaps.map(g => g.start)))) return null;
     }
-    if (isDone(o.checkins, yest + '_morning') || !tapped(atMin(yest, cut), from) || !tapped(gotUpAt(entries, from, now), now + 1)) return null;
-    return { kind: 'morning', date: yest, label: 'Daily check?' };
+    return { kind: p.kind, date: p.date, label: 'Daily check?' };
   }
-  // the Plans button (always there on Today) → { label, done, kind (null = the page picks) }
+  // the Plans button (always there on Today) → { label, done, kind }
   function dayCheck(o) {
-    const cut = hmMin(o.daystart || '04:00'), today = dayKey(o.now, cut);
-    if (o.planahead === 'evening' && isDone(o.checkins, today + '_evening')) return { label: 'Daily check', done: true, kind: 'evening' };
-    const d = due(o);
-    if (d) return { label: 'Daily check', done: false, kind: d.kind };
-    const done = isDone(o.checkins, addDays(today, -1) + '_morning');
-    return { label: 'Daily check', done, kind: done ? 'morning' : null };
+    const p = phase(o);
+    return { label: 'Daily check', done: isDone(o.checkins, p.id), kind: p.kind };
   }
 
   // ---------- v0.12.003 F-123: step 2 "Plan" of the Daily check ----------
@@ -309,33 +317,34 @@
     (segs || []).forEach(s => { const o = overlap(s.start, s.start + s.dur, start, start + dur); if (o > most) { most = o; best = s.name; } });
     return best;
   }
-  /* o = { kind, day (planned date), now,
+  /* Part 2 "Plan today" (kind 'morning') / "Plan tomorrow" (kind 'evening').
+     o = { kind, day (planned date), now,
            bedAt (planned bedtime of the check's date, ms), wakeAt (planned wake-up of `day`, ms),
-           night: { from, to, state ('done' | 'running' | …) } (main night sleep, sleep.js) | null, asleep,
+           night: { from, to, state ('done' | 'running' | …) } (main night sleep, sleep.js) | null,
            dates: [{ id, name, start, dur, over }] (new calendar dates of `day`), gaps: [{ start, dur }] (minutes of `day`), mingap }
-     → [{ id, icon, text (not escaped), sig (the facts: another sig = new again) }] */
+     → [{ id, icon, text (not escaped), sig (the facts: another sig = new again),
+          bed / wake: real, plan ('HH:MM') · date: dateId, start, dur · free: dur, gaps (those counted) }] */
   function planRows(o) {
     const out = [], day = o.day, now = o.now, n = o.night;
-    const row = (id, icon, text, sig) => out.push({ id, icon, text, sig: id + '|' + day + '|' + sig });
+    const row = (id, icon, text, sig, more) => out.push(Object.assign({ id, icon, text, sig: id + '|' + day + '|' + sig }, more));
     const off = (a, b) => Math.abs(minuteOf(a) - minuteOf(b)) >= SLEEP_DIFF;
     if (o.kind === 'morning') {
-      if (n && n.from != null && o.bedAt != null && off(n.from, o.bedAt)) row('bed', '☾', 'Bedtime ' + clock(o.bedAt) + ' → went to bed ' + clock(n.from), clock(o.bedAt) + '|' + clock(n.from));
-      if (n && n.state === 'done' && n.to != null && o.wakeAt != null && off(n.to, o.wakeAt)) row('wake', '☀', 'Wake up ' + clock(o.wakeAt) + ' → ' + clock(n.to), clock(o.wakeAt) + '|' + clock(n.to));
-    } else if (!o.asleep && o.bedAt != null && minuteOf(now) - minuteOf(o.bedAt) >= SLEEP_DIFF) {
-      row('bed', '☾', 'Bedtime ' + clock(o.bedAt) + ' → still up ' + clock(now), clock(o.bedAt) + '|up');
+      if (n && n.from != null && o.bedAt != null && off(n.from, o.bedAt)) row('bed', '☾', 'Bedtime ' + clock(o.bedAt) + ' → went to bed ' + clock(n.from), clock(o.bedAt) + '|' + clock(n.from), { real: clock(n.from), plan: clock(o.bedAt) });
+      if (n && n.state === 'done' && n.to != null && o.wakeAt != null && off(n.to, o.wakeAt)) row('wake', '☀', 'Wake up ' + clock(o.wakeAt) + ' → ' + clock(n.to), clock(o.wakeAt) + '|' + clock(n.to), { real: clock(n.to), plan: clock(o.wakeAt) });
     }
     const hm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
     (o.dates || []).slice().sort((a, b) => a.start - b.start).forEach(d => {
       const span = hm(d.start) + '-' + hm(d.start + d.dur);
-      row('date:' + d.id, '◷', 'New date · ' + d.name + ' ' + span + (d.over ? ' · overlaps ' + d.over : ''), [d.name, d.start, d.dur, d.over || ''].join('|'));
+      row('date:' + d.id, '◷', 'New date · ' + d.name + ' ' + span + (d.over ? ' · overlaps ' + d.over : ''), [d.name, d.start, d.dur, d.over || ''].join('|'), { dateId: d.id, start: d.start, dur: d.dur, name: d.name, over: d.over || '', google: !!d.google });
     });
-    const min = o.mingap || 20, gaps = (o.gaps || []).filter(g => g.dur >= min);
-    const sum = gaps.reduce((a, g) => {
-      if (o.kind !== 'morning') return a + g.dur;
-      const left = Math.min(g.dur, Math.max(0, Math.round((atMin(day, g.start + g.dur) - now) / MIN)));   // a running gap is cut at now
-      return a + (left >= min ? left : 0);
-    }, 0);
-    if (sum) row('free', '＋', 'Unplanned time · ' + fmtDur(sum), gaps.map(g => g.start + '+' + g.dur).join(','));
+    const min = o.mingap || PLAN_GAP, ahead = [];
+    let sum = 0;
+    const gaps = (o.gaps || []).filter(g => g.dur >= min);
+    gaps.forEach(g => {
+      const left = o.kind !== 'morning' ? g.dur : Math.min(g.dur, Math.max(0, Math.round((atMin(day, g.start + g.dur) - now) / MIN)));   // a running gap is cut at now
+      if (left >= min) { sum += left; ahead.push({ start: g.start + g.dur - left, dur: left }); }
+    });
+    if (sum) row('free', '＋', 'Unplanned time · ' + fmtDur(sum), gaps.map(g => g.start + '+' + g.dur).join(','), { dur: sum, gaps: ahead });
     return out;
   }
   /* A night with a short time awake is one night: from the first falling asleep to the last getting up.
@@ -349,20 +358,221 @@
     list.forEach(x => { if (x.end > out.to && near(x.start - out.to) && x.start < wakeAt) { out.to = x.end; if (x.running) out.state = 'running'; } });
     return out;
   }
-  const isTicked = (row, ticks) => !!ticks && ticks[row.id] === row.sig;
-  // back from Plans: the opened row is ticked with the facts it has now (a row that is gone needs no tick)
-  function settleTicks(rows, ticks, opened) {
-    const out = Object.assign({}, ticks || {}), r = (rows || []).find(x => x.id === opened);
-    if (r) out[r.id] = r.sig;
+  const isAnswered = (item, answers) => !!(answers && answers[item.id] && answers[item.id].sig === item.sig);
+  /* Back from the day plan (or after Suggest). o = { items: planRows now, answers, had: the unplanned row was there before }
+     → answers; the unplanned row is ticked only when no unplanned gap is left. */
+  function planReturn(o) {
+    const out = Object.assign({}, o.answers || {});
+    if (o.had && !out.free && !(o.items || []).some(i => i.id === 'free')) out.free = { label: 'Filled', sig: 'filled' };
     return out;
   }
-  const stepDone = (rows, ticks) => (rows || []).every(r => isTicked(r, ticks));   // nothing new counts as finished
-  // "Plan for tomorrow saved": saved in Plans (doneAt), or step 2 of the evening check finished
-  const planSaved = (doneAt, rows, ticks) => !!doneAt || stepDone(rows, ticks);
 
-  const api = { SLEEP_DIFF, planDay, plansHash, overlapName, wholeNight, planRows, isTicked, settleTicks, stepDone, planSaved, due, dayCheck, NAMES, STUCK_TYPES, NOIDEA, BONUS, MINGAP, OVER_MIN, LATE_MIN,
+  /* Goal blocks removed by hand in Plans > Days: the day record holds adj[entry] < 0. Time kept as a gap (a shortened block,
+     gapAt['g' + entry]) or moved to a split part (moved[entry]) was not removed.
+     → { adj: the record's adj with the removed time back (null = nothing removed), changed: { entry: [before, after] } } */
+  function removedGoal(rec, ids, moved) {
+    const adj = Object.assign({}, rec && rec.adj), changed = {};
+    (ids || []).forEach(id => {
+      const before = adj[id] || 0, gone = -before - Math.max(0, ((rec && rec.gapAt) || {})['g' + id] || 0) - ((moved || {})[id] || 0);
+      if (gone > 0) { adj[id] = before + gone; changed[id] = [before, adj[id]]; }
+    });
+    return { adj: Object.keys(changed).length ? adj : null, changed };
+  }
+
+  // ---------- F-139: the rows of one check, its answers and its points ----------
+  const isRowKey = k => /^(e|g|p|j|b|o):/.test(k);             // else a Plan row: bed · wake · date:<id> · free
+  /* answers saved by this check, plus those an earlier check left behind (null = taken back).
+     o = { date, kind, checkins } */
+  function answersFor(o) {
+    const id = o.date + '_' + o.kind, out = {}, list = o.checkins || [];
+    list.filter(c => c.id !== id && (c.date === o.date || c.date === addDays(o.date, -1))).sort((a, b) => (a.u || a.at || 0) - (b.u || b.at || 0))
+      .forEach(c => Object.keys(c.answers || {}).forEach(k => { if (c.answers[k] && (c.date === o.date || isRowKey(k))) out[k] = c.answers[k]; }));
+    const own = list.find(c => c.id === id);
+    return Object.assign(out, own && own.answers);
+  }
+  /* Part 1 "Open times": everything since the last closed check, at the earliest since the start of the check's date.
+     o = { date, kind, now, daystart, checkins, planOf: day → plan (planFor), entries, untap, gap, gapto, subs, names }
+     → { from, to, rows } */
+  function openRows(o) {
+    const cut = hmMin(o.daystart || '04:00'), id = o.date + '_' + o.kind;
+    const own = (o.checkins || []).find(c => c.id === id);
+    const frozen = !!(own && own.closedTo);                       // closed once: the same window again
+    const since = (o.checkins || []).filter(c => c.id !== id && !c.open).map(c => c.to || c.at || 0)
+      .filter(t => t <= o.now).reduce((a, t) => Math.max(a, t), 0);
+    const to = frozen ? own.closedTo : o.now, from = frozen ? own.from : Math.max(since, dayStartMs(o.date, cut));
+    let rows = [];
+    for (let d = dayKey(from, cut); dayStartMs(d, cut) < to; d = addDays(d, 1)) {
+      const a = Math.max(from, dayStartMs(d, cut)), b = Math.min(to, dayStartMs(addDays(d, 1), cut));
+      if (a >= b) continue;
+      rows = rows.concat(buildRows({ entries: o.entries, date: d, kind: d < dayKey(o.now, cut) ? 'morning' : 'evening', from: a, to: b, now: o.now,
+        plan: o.planOf(d), untap: o.untap, gap: o.gap, gapto: o.gapto, subs: o.subs, names: o.names, own: id, since: since || null }));
+    }
+    // a question asked once stays the same question, also after its tap was stamped
+    const asked = new Map(((own && own.asked) || []).map(r => [r.key, r]));
+    rows = rows.map(r => { const x = asked.get(r.key); asked.delete(r.key); return x || r; }).concat([...asked.values()]);
+    return { from, to, rows: rows.sort((p, q) => p.from - q.from) };
+  }
+  const openOnes = (rows, reopen) => (rows || []).filter(r => !r.hidden && isOpen(r, reopen));
+  // → { open, plan }: unanswered rows of part 1 and part 2
+  function toDo(o) {
+    const answers = o.answers || {};
+    return { open: openOnes(o.rows, o.reopen).filter(r => !answers[r.key]).length, plan: (o.items || []).filter(i => !isAnswered(i, answers)).length };
+  }
+
+  // ---------- F-139: everything one check is made of, read from the saved data (the page and the Tap screen share this) ----------
+  // part 2 and today's unplanned blocks, from the Plans engine (the same input as Plans > Days, so both show the same day)
+  function planPart(o, p, entries, names) {
+    const T = o.data, PL = o.PL, PE = o.PE, SL = o.SL, now = o.now;
+    const tpls = {}; T.list('template').forEach(t => { const x = Object.assign({}, t); delete x.u; tpls[x.id] = x; });
+    const ex = PL.engineCtx(T);
+    let SET;
+    if (ex.settings) SET = PE.settingsOf(ex.settings);
+    else { const s = {}; Object.keys(PE.SETTINGS).forEach(k => { s[k] = T.setting(k, PE.SETTINGS[k]); }); SET = PE.settingsOf(s); }
+    const merged = PL.mergeDupEntries(T.list('entry'));
+    const x = PL.withSkips(tpls, T.list('day'), SET.workdays);
+    const base = { types: x.types, dayRecords: x.dayRecords, calendar: T.list('calendar_date'), chains: T.list('chain'), entries: merged.entries,
+      settings: Object.assign({}, SET, PE.sleepFix((k, d) => T.setting(k, d))) };
+    const input = (date, more) => Object.assign({ date }, base, more || {});
+    const frames = {};
+    const frameOf = d => frames[d] || (frames[d] = PE.frameDay(d, input(d)));
+    const day = p.planDay, own = frameOf(p.date), bed = own.bed <= own.wake ? own.bed + 1440 : own.bed;
+    const bedAt = atMin(p.date, bed), wakeAt = atMin(day, frameOf(day).wake);
+    const main = p.kind === 'morning' ? SL.weekNights({ days: [p.date], frameOf, entries, goal: SL.goalCfg(null, 8), now }).nights[0] : null;
+    const night = main && wholeNight(main, SL.sleeps(entries, now), bedAt, wakeAt);
+    const nameOfSeg = s => (!s.work && s.d) || names[s.k] || s.k;
+    const bare = PE.frameDay(day, input(day, { calendar: [] })).frame.map(s => ({ name: nameOfSeg(s), start: s.start, dur: s.dur }));
+    const dates = T.list('calendar_date').filter(c => c.date === day && c.approved === false)
+      .map(c => ({ id: c.id, name: c.d || names[c.k] || c.k, start: c.start, dur: c.dur, google: c.source === 'google', over: overlapName(c.start, c.dur, bare) }));
+    const gapsOf = d => (PE.planWeek(input(d)).blocks[d] || []).filter(b => b.kind === 'gap' && b.dur > 0).map(b => ({ start: b.start, dur: b.dur }));
+    const today = dayKey(now, hmMin(T.setting('daystart', '04:00')));
+    return { items: planRows({ kind: p.kind, day, now, bedAt, wakeAt, night, dates, gaps: gapsOf(day), mingap: PE.MINGAP }), gapsToday: gapsOf(today) };
+  }
+  // the rows of part 2 that count: those the plan lists now, plus taken-back ones it no longer lists (ticks = every row seen by this check)
+  const withTakenBack = (items, ticks, answers) => items.concat(Object.keys(ticks || {})
+    .filter(k => k in answers && !answers[k] && ticks[k] && ticks[k].sig && !items.some(i => i.id === k)).map(k => ticks[k]));
+  /* o = { data (TBData), PL (TBPlansLogic), PE (TBPlanEngine), SL (TBSleep), now, entries? (default data.entries()) }
+     → { p (phase), daystart, chk_am, chk_pm, entries, names, subs, checkins, own (this check's record), rows, from, to, rowArgs,
+         answers, reopen, ticks, items (planRows now), all (items + taken-back rows that are no longer in the plan), gapsToday } */
+  function gather(o) {
+    const T = o.data, now = o.now, get = (k, d) => T.setting(k, d);
+    const daystart = get('daystart', '04:00'), chk_am = get('chk_am', CHK_AM), chk_pm = get('chk_pm', CHK_PM);
+    const p = phase({ now, daystart, chk_pm });
+    const entries = o.entries || T.entries();
+    const tpls = {}; T.list('template').forEach(t => { tpls[t.id] = t; });
+    const names = Object.assign({}, NAMES); T.list('category').forEach(c => { names[c.id] = c.name; });
+    const subs = T.list('subcategory');
+    const ex = o.PL && o.PL.engineCtx ? o.PL.engineCtx(T) : {};
+    const cache = ex.entries ? o.PL.planCache(Object.assign({ templates: tpls, dayRecords: T.list('day'), calendar: T.list('calendar_date') }, ex)) : null;
+    const planOf = d => planFor(d, T.get('day', d), tpls, { wake: get('wake', '07:00'), bed: get('bed', '22:30') }, cache);
+    const checkins = T.list('checkin'), own = checkins.find(c => c.id === p.id) || null;
+    const rowArgs = { date: p.date, kind: p.kind, now, daystart, checkins, planOf, entries, untap: get('untap', 'C'), gap: +get('gap', 10), gapto: get('gapto', 'next'), subs, names };
+    const w = openRows(rowArgs);
+    const answers = answersFor({ date: p.date, kind: p.kind, checkins });
+    let part = { items: [], gapsToday: [] };
+    try { if (o.PL && o.PE && o.SL) part = planPart(o, p, entries, names); } catch (e) { console.warn('daily check, plan rows:', e); }
+    const ticks = Object.assign({}, own && own.ticks);
+    part.items.forEach(i => { ticks[i.id] = i; });
+    return { p, daystart, chk_am, chk_pm, entries, names, subs, checkins, own, rows: w.rows, from: w.from, to: w.to, rowArgs, answers,
+      reopen: (own && own.reopen) || {}, ticks, items: part.items, all: withTakenBack(part.items, ticks, answers), gapsToday: part.gapsToday };
+  }
+
+  // ---------- points ----------
+  /* wallet = sum of events, never below 0 (D14). A taken-back point keeps its event with off: true: it is counted in its old
+     place and subtracted at the end, so a point that was already spent is owed, and giving it back restores the old balance.
+     earned = only the + events */
+  const wallet = events => {
+    let back = 0;
+    const w = (events || []).slice().sort((a, b) => (a.at || 0) - (b.at || 0)).reduce((w, e) => { if (e.off) back += e.points || 0; return Math.max(0, w + (e.points || 0)); }, 0);
+    return Math.max(0, w - back);
+  };
+  const earned = events => (events || []).reduce((a, e) => a + (!e.off && e.points > 0 && e.why !== 'refund' ? e.points : 0), 0);
+
+  /* Run after opening the check and after every answer, take-back or return from Plans. Safe to run any number of times.
+     o = { date, kind, from, to, rows (openRows), reopen, items (planRows), answers (answersFor; null = taken back), ticks, opened,
+           daystart, checkins: all records, counted: records that count for the week bonus (default checkins), events: reward_events, at }
+     → { puts: reward_events to put, record: the checkin record to put (null = leave it), closed, animate (play the closing animation),
+         done1, done2, gain (points added, negative = taken) } */
+  function settle(o) {
+    const at = o.at || Date.now(), cut = hmMin(o.daystart || '04:00'), id = o.date + '_' + o.kind;
+    const rows = o.rows || [], items = o.items || [], answers = o.answers || {}, reopen = o.reopen || {}, events = o.events || [];
+    const prev = (o.checkins || []).find(c => c.id === id) || null, wasClosed = !!prev && !prev.open;
+    const done1 = openOnes(rows, reopen).every(r => answers[r.key]), done2 = items.every(i => isAnswered(i, answers));
+    if (wasClosed && prev.v !== 2) return { puts: [], record: null, closed: true, animate: false, done1, done2, gain: 0 };   // closed by the old rules
+    const others = (o.checkins || []).filter(c => c.id !== id && !c.open);
+    const puts = [];
+    let gain = 0;
+    const put = (old, ev) => {
+      const next = Object.assign({}, old || {}, ev);
+      delete next.off; delete next.u; if (ev.off) next.off = true;
+      const worth = e => (e && !e.off ? e.points : 0);
+      gain += worth(next) - worth(old);
+      puts.push(next);
+    };
+    const byId = x => events.find(e => e.id === x);
+    const turnOff = e => { if (e && !e.off) put(e, { off: true }); };
+    const pay = (eid, ev) => { const old = byId(eid); if (!old) put(null, Object.assign({ id: eid, at }, ev)); else if (old.off) put(old, {}); };
+
+    // one point per answer, the id names the day the question is about
+    const day = planDay(o.date), byKey = new Map(rows.map(r => [r.key, r]));
+    Object.keys(answers).forEach(k => {
+      const item = !isRowKey(k), r = byKey.get(k);
+      if (answers[k]) {
+        if (!item && !(r && isOpen(r, reopen))) return;
+        const d = item ? day : dayKey(r.from, cut);
+        pay('rw_answer_' + d + '_' + k, { points: 1, why: 'checkin', ref: id, key: k, day: d });
+      } else if (!others.some(c => c.answers && c.answers[k] && (!item || c.date === o.date))) {
+        events.filter(e => e.key === k && (!item || e.day === day)).forEach(turnOff);
+      }
+    });
+    // automatically approved time: one event per day, paid when part 1 is done; a row opened again leaves it
+    const auto = {};
+    rows.filter(r => !r.hidden).forEach(r => {
+      const d = dayKey(r.from, cut), a = auto[d] || (auto[d] = { add: {}, drop: [] });
+      if (isOpen(r, reopen)) a.drop.push(r.key); else if (r.pts > 0 && done1) a.add[r.key] = r.pts;
+    });
+    Object.keys(auto).forEach(d => {
+      const eid = 'rw_auto_' + d, old = byId(eid), map = Object.assign({}, old && old.rows, auto[d].add);
+      auto[d].drop.forEach(k => delete map[k]);
+      const points = Object.values(map).reduce((a, b) => a + b, 0);
+      if (old ? points !== old.points || Object.keys(map).join() !== Object.keys(old.rows || {}).join() : points > 0) put(old, { id: eid, at: old ? old.at : at, points, why: 'checkin', ref: id, rows: map });
+    });
+
+    // both parts done closes the day; only a taken-back answer opens it again
+    const takenBack = wasClosed && Object.keys(prev.answers || {}).some(k => prev.answers[k] && !answers[k]);
+    const something = rows.some(r => !r.hidden) || items.length > 0 || Object.keys(answers).some(k => answers[k]);
+    const closed = wasClosed && !takenBack ? true : done1 && done2 && something;
+    const ws = weekStart(o.date), cid = 'rw_closed_' + o.date;
+    const days = new Set((o.counted || o.checkins || []).filter(c => c.id !== id && !c.open && weekStart(c.date) === ws).map(c => c.date));
+    if (closed) days.add(o.date);
+    const ofWeek = events.filter(e => e.why === 'week' && e.ref === ws);
+    let animate = false;
+    if (closed) {
+      const had = events.find(e => e.why === 'closed' && e.ref === o.date);
+      animate = !wasClosed && !had;
+      if (!had) pay(cid, { points: BONUS.closed, why: 'closed', ref: o.date }); else if (had.off) put(had, {});
+      if (days.size >= 7) {
+        if (!ofWeek.length) pay('rw_week_' + ws, { points: BONUS.week, why: 'week', ref: ws });
+        else if (ofWeek.every(e => e.off)) put(ofWeek[0], {});
+      }
+    } else if (wasClosed) {
+      if (!others.some(c => c.date === o.date)) events.filter(e => e.why === 'closed' && e.ref === o.date).forEach(turnOff);
+      if (days.size < 7) ofWeek.forEach(turnOff);
+    }
+
+    const closedTo = closed ? (prev && prev.closedTo) || Math.min(o.to || at, at) : prev && prev.closedTo;
+    const record = { id, date: o.date, kind: o.kind, v: 2, open: !closed, from: o.from, answers: Object.assign({}, answers), reopen: Object.assign({}, reopen),
+      asked: openOnes(rows, reopen).filter(r => answers[r.key] || closedTo), ticks: o.ticks || {}, opened: o.opened || null };
+    if (closedTo) record.closedTo = closedTo;
+    if (closed) {
+      Object.assign(record, { at: wasClosed ? prev.at : at, to: closedTo, planDone: true, score: state(rows, answers, reopen).score,
+        points: state(rows, answers, reopen).pts + items.filter(i => isAnswered(i, answers)).length, rows: recordRows(rows, answers, reopen) });
+    }
+    return { puts, record, closed, animate, done1, done2, gain };
+  }
+
+  const api = { gather, removedGoal, withTakenBack, SLEEP_DIFF, planDay, plansHash, overlapName, wholeNight, planRows, isAnswered, planReturn, answersFor, openRows, toDo, settle, phase, due, dayCheck, CHK_AM, CHK_PM, PLAN_GAP, NAMES, STUCK_TYPES, NOIDEA, BONUS, MINGAP, OVER_MIN, LATE_MIN,
     hmMin, isoOf, midnight, atMin, dayStartMs, addDays, dayKey, clock, mins, fmtMin, weekday, weekStart,
-    planFor, layoutDay, planSlots, subIdOf, catOf, endOf, nameOf, buildRows, isOpen, state, sayFor, entryChanges, recordRows, wallet, earned, closeEvents };
+    planFor, layoutDay, planSlots, subIdOf, catOf, endOf, nameOf, buildRows, isOpen, state, sayFor, entryChanges, recordRows, wallet, earned };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBCheckin = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -908,8 +908,7 @@ function renderPlan() {
 }
 // ---------- v0.11.013 F-108: Check-in / Check-out button on Today ----------
 function checkBtn() {
-  const C = TBCheckin, now = Date.now(), daystart = TBData.setting('daystart', '04:00'), date = C.dayKey(now, C.hmMin(daystart));
-  const s = C.dayCheck({ now, planahead: TBData.setting('planahead', 'before'), daystart, bed: weekFor(date).fr[date].bed, entries: TBData.entries(), checkins: TBData.list('checkin') });
+  const s = TBCheckin.dayCheck({ now: Date.now(), daystart: TBData.setting('daystart', '04:00'), chk_pm: TBData.setting('chk_pm', '20:00'), checkins: TBData.list('checkin') });
   return `<button type="button" class="checkbtn" data-check="${s.kind || ''}">${s.label}${s.done ? ' ✓' : ''}</button>`;
 }
 function freshCheck() { const b = document.querySelector('[data-check]'); if (b) b.outerHTML = checkBtn(); }   // only the button: a box being typed in stays

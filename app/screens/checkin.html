@@ -5,50 +5,48 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Time Budget · Daily check</title>
 <!--
-  Evening checkout + morning check-in (step 06), real screen (04h3, 2026-11-26).
-  Look + flow = mockup\02d_rewards\rewards.html v3 (Checkout tab) + mockup\02g_tap\tap.html v9.2 (checkout, morning check-in).
-  Rows/score/points = checkin.logic.js (tests\checkin.test.js). Data: taps via TBData.entries()/updateEntry, records `checkin`, `reward_event`.
+  Daily check (F-139), look = mockup\02y_daily_check\daily_check.html.
+  Rules, rows and points = checkin.logic.js (gather / settle; tests\daily_check_rules_v013005.test.js). The Tap screen button uses the same gather.
+  Data: taps via TBData.entries()/updateEntry, records `checkin`, `reward_event`, `day`, `calendar_date`.
 -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
 <link rel="stylesheet" href="rewards.css">
 <script src="../data/store.js"></script><script src="../data/defaults.js"></script>
 <script src="../data/reward_store.js"></script>   <!-- v0.13.003 F-132: points (test store while testing) -->
-<script src="../data/missed.js"></script><script src="slider.js"></script>   <!-- 04k: change unplanned and autopilot times -->
 <script src="../data/holidays.js"></script><script src="plans.logic.js"></script><script src="../data/plan_engine.js"></script>   <!-- 04r: "planned" from the Plans engine -->
-<script src="../data/sleep.js"></script><script src="checkin.logic.js"></script><script src="rewards.fx.js"></script>
-<script>
-// 04r: the Plans engine's day (goal entries, locked parts, calendar dates, chains); null = old day logic (no entries yet)
-let planOfCache = null;
-function enginePlan() {
-  if (planOfCache !== null) return planOfCache || null;
-  const PLx = window.TBPlansLogic, ex = PLx && PLx.engineCtx ? PLx.engineCtx(TBData) : {};
-  const tpls = {}; TBData.list('template').forEach(t => { tpls[t.id] = t; });
-  planOfCache = ex.entries ? PLx.planCache(Object.assign({ templates: tpls, dayRecords: TBData.list('day'), calendar: TBData.list('calendar_date') }, ex)) : false;
-  return planOfCache || null;
-}
-</script>
+<script src="../data/sleep.js"></script><script src="../data/time24.js"></script><script src="checkin.logic.js"></script><script src="rewards.fx.js"></script><script src="../sounds.js"></script>
 <style id="tb-nosel">/* F-089: no text on any screen is selectable (a tap on a word opened Android's search bar); boxes stay selectable */
 html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; }</style>
-<style>/* v0.12.003 F-123: numbered steps, same look as Plans > Goals "Something came up" */
-.page { overflow-x: hidden; }
-.came { border: 1px solid var(--line); border-radius: 14px; margin: 10px 0; background: var(--bg); overflow: hidden; }
-.step { border-top: 1px solid var(--line); padding: 10px 12px; background: var(--surface); }
-.step:first-child { border-top: 0; }
-.step .sh { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
-.step .sh .num { width: 20px; height: 20px; flex: none; border-radius: 50%; background: var(--accent); color: var(--surface); font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; }
-.step .sh .when { margin-left: auto; color: var(--muted); font-weight: 600; }
-.step .sec { margin-top: 4px; }
-.step .earned { padding: 4px 10px; margin-top: 10px; }
-.pitem { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; border: 0; border-top: 1px solid var(--line); background: none; padding: 7px 0; text-align: left; font-size: 14px; font-weight: 600; }
-.step .sh + .pitem { border-top: 0; }
-.pitem .pi { width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; }
-.pitem .pt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.pitem .pa { flex: none; color: var(--muted); font-size: 20px; }
-.pitem.done .pt { color: var(--muted); }
-.pitem.done .pa { color: var(--good); font-weight: 800; font-size: 17px; }
-.nothing { font-size: 13px; color: var(--muted); margin: 2px 0 4px; }
-.closebox { text-align: center; margin: 14px 0 4px; }</style>
+<style>/* F-139: mockup 02y */
+/* Riso is a light theme: keep its text and row colours light-mode when the device is dark */
+.phone[data-skin="riso"] { --ink: #1D2927; --muted: #5E6D68; --accent-soft: #DDEAE4; --warn: #9A4F36; --warn-soft: #F5E4DC; --good: #2F7A4F; color: var(--ink); color-scheme: light; }
+.page { overflow-x: hidden; padding-bottom: 24px; }
+h2 { margin: 12px 0 2px; }
+.score .row { gap: 8px; }
+.track .fill { width: auto; }
+.part { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 8px; }
+.ph { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; padding: 2px 0; text-align: left; }
+div.ph { cursor: default; }
+.ph .num { font: 700 44px/1 var(--font-head); color: var(--accent); width: 30px; flex: none; text-align: center; }
+.ph .nm { font: 600 19px/1.3 var(--font-head); flex: 1; min-width: 0; }
+.ph .tick { font-size: 22px; font-weight: 800; color: var(--good); }
+.added { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+.entry .top { flex-wrap: wrap; gap: 2px 8px; }
+.entry .top span { overflow-wrap: anywhere; min-width: 0; }
+.entry .top .time { white-space: normal; }
+.entry .q { overflow-wrap: anywhere; }
+.phone .entry.done { background: none; border-color: var(--line); }
+.entry.done .q { margin-bottom: 0; }
+.chips { margin-top: 6px; }
+.chip { padding: 5px 12px; }
+.tbox { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; }
+.tbox button { min-width: 34px; height: 32px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; font-weight: 800; padding: 0 8px; }
+.tbox input { width: 68px; height: 32px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; text-align: center; font: 700 15px var(--font-ui); font-variant-numeric: tabular-nums; }
+.tbox input.bad { border: 2px solid var(--warn); }
+.pick { margin-top: 8px; }
+.go { text-align: center; margin-top: 16px; }
+.fxfrom { position: absolute; left: 50%; top: 45%; width: 0; height: 0; pointer-events: none; }</style>
 </head>
 <body>
 <div class="phone" id="phone" data-skin="felt">
@@ -62,282 +60,186 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 <script>
 'use strict';
 TBDefaults.ensure(TBData);
-const C = TBCheckin, FX = TBFX, esc = FX.esc;
+const C = TBCheckin, FX = TBFX, PL = TBPlansLogic, PE = TBPlanEngine, esc = FX.esc;
 const $ = id => document.getElementById(id);
 const page = $('page'), phone = $('phone');
 FX.init(phone, page);
 
-let mode = null;          // 'evening' | 'morning' (null = pick automatically)
-let picker = null;        // { key, cat } while the category picker of a row is open
-let busy = false;         // during the close FX: don't re-render from onChange
-let change = null;        // 04k: { key, entry, slider (state or null) } while a row's "Change" panel is open
-let shownSaved = false;   // v0.12.003: "Plan for tomorrow saved" as drawn = what closing pays
+let cur = null;           // what is on screen: C.gather() + the record's answers
+let picker = null;        // { key, cat } while "Other…" of a row is open
+let box = null;           // { id, value } while the time box of a row is open
+let open = {};            // finished parts opened again by a tap
+let busy = false;         // during the closing animation: no re-render
+let writing = false;      // our own writes: don't answer them
+let held = 0;             // closing points not yet flown into the wallet
 
-// ---------- data ----------
 const set = (k, d) => TBData.setting(k, d);
-const cut = () => C.hmMin(set('daystart', '04:00'));
-const todayKey = () => C.dayKey(Date.now(), cut());
-function ctx(kind) {
-  const now = Date.now(), today = todayKey();
-  const date = kind === 'morning' ? C.addDays(today, -1) : today;
-  const id = date + '_' + kind;
-  const ev = TBData.get('checkin', date + '_evening');
-  const from = kind === 'morning' ? (ev && !ev.open && ev.at ? ev.at : C.dayStartMs(date, cut())) : C.dayStartMs(date, cut());
-  const to = kind === 'morning' ? C.dayStartMs(today, cut()) : now;
-  const tpl = {}; TBData.list('template').forEach(t => { tpl[t.id] = t; });
-  const plan = C.planFor(date, TBData.get('day', date), tpl, { wake: set('wake', '07:00'), bed: set('bed', '22:30') }, enginePlan());
-  const subs = TBData.list('subcategory');
-  const names = {}; TBData.list('category').forEach(c => { names[c.id] = c.name; });
-  const rows = C.buildRows({ entries: TBData.entries(), date, kind, from, to, now, plan, untap: set('untap', 'C'), gap: +set('gap', 10), gapto: set('gapto', 'next'), subs, names: Object.assign({}, C.NAMES, names) });
-  const rec = TBData.get('checkin', id);
-  const closed = rec && !rec.open ? rec : null;
-  const answers = (rec && rec.answers) || {}, reopen = (rec && rec.reopen) || {};
-  const ticks = (rec && rec.ticks) || {}, opened = (rec && rec.opened) || null;
-  return { kind, date, id, now, today, from, to, plan, rows, rec, closed, answers, reopen, ticks, opened, subs, names: Object.assign({}, C.NAMES, names), ev };
-}
-// ---------- v0.12.003 F-123: step 2 "Plan" ----------
-// the engine's input as Plans > Days builds it, so both show the same day
-function engineInput() {
-  const PLx = window.TBPlansLogic, PE = window.TBPlanEngine;
-  const tpls = {}; TBData.list('template').forEach(t => { const x = Object.assign({}, t); delete x.u; tpls[x.id] = x; });
-  const ex = PLx.engineCtx(TBData);
-  let SET;
-  if (ex.settings) SET = PE.settingsOf(ex.settings);
-  else { const o = {}; Object.keys(PE.SETTINGS).forEach(k => { o[k] = TBData.setting(k, PE.SETTINGS[k]); }); SET = PE.settingsOf(o); }
-  const merged = PLx.mergeDupEntries(TBData.list('entry'));
-  const x = PLx.withSkips(tpls, TBData.list('day'), SET.workdays);
-  const base = { types: x.types, dayRecords: x.dayRecords, calendar: TBData.list('calendar_date'), chains: TBData.list('chain'), entries: merged.entries,
-    settings: Object.assign({}, SET, PE.sleepFix((k, d) => TBData.setting(k, d))) };
-  return (date, more) => Object.assign({ date }, base, more || {});
-}
-function planItems(c) {
-  try {
-    const PE = window.TBPlanEngine, input = engineInput(), day = C.planDay(c.date);
-    const frames = {};
-    const frameOf = d => frames[d] || (frames[d] = PE.frameDay(d, input(d)));
-    const own = frameOf(c.date), bed = own.bed <= own.wake ? own.bed + 1440 : own.bed;
-    const entries = TBData.entries();
-    const bedAt = C.atMin(c.date, bed), wakeAt = C.atMin(day, frameOf(day).wake);
-    const main = c.kind === 'morning'
-      ? TBSleep.weekNights({ days: [c.date], frameOf, entries, goal: TBSleep.goalCfg(null, 8), now: c.now }).nights[0] : null, night = main && C.wholeNight(main, TBSleep.sleeps(entries, c.now), bedAt, wakeAt);
-    const nameOf = s => (!s.work && s.d) || c.names[s.k] || s.k;
-    const bare = PE.frameDay(day, input(day, { calendar: [] })).frame.map(s => ({ name: nameOf(s), start: s.start, dur: s.dur }));
-    const dates = TBData.list('calendar_date').filter(x => x.date === day && x.approved === false)
-      .map(x => ({ id: x.id, name: x.d || c.names[x.k] || x.k, start: x.start, dur: x.dur, over: C.overlapName(x.start, x.dur, bare) }));
-    const gaps = (PE.planWeek(input(day)).blocks[day] || []).filter(b => b.kind === 'gap' && b.dur > 0);
-    return C.planRows({ kind: c.kind, day, now: c.now, bedAt, wakeAt, night,
-      asleep: entries.some(e => e.end == null && C.catOf(e) === 'sleep'), dates, gaps, mingap: PE.MINGAP });
-  } catch (e) { console.warn('daily check, step Plan:', e); return []; }
-}
-function planStep(c, items) {
-  const rows = items.map(i => { const done = C.isTicked(i, c.ticks); return `<button type="button" class="pitem${done ? ' done' : ''}" data-item="${esc(i.id)}"><span class="pi" aria-hidden="true">${i.icon}</span><span class="pt">${esc(i.text)}</span><span class="pa" aria-label="${done ? 'done' : 'open'}">${done ? '✓' : '›'}</span></button>`; }).join('');
-  return `<div class="step"><div class="sh"><span class="num">2</span>Plan<span class="when">${c.kind === 'morning' ? 'Today' : 'Tomorrow'}</span></div>${rows || '<div class="nothing">Nothing new ✓</div>'}</div>`;
-}
-// a row opens Plans > Days inside this frame: the phone's back button comes back to this check
-function openPlans(c, id) {
-  c.opened = id; saveDraft(c);
-  try { sessionStorage.setItem('tb.checkscroll', String(page.scrollTop)); } catch (e) { /* no storage */ }
-  history.replaceState(history.state, '', '#' + c.kind);
-  location.href = 'plans.html?check=' + c.kind + '#' + C.plansHash(C.planDay(c.date), TBDefaults.dayKey());
-}
-// back from Plans: tick the row that was opened
-function settle() {
-  pickMode();
-  const c = ctx(mode);
-  if (c.closed || !c.opened) return;
-  c.ticks = C.settleTicks(planItems(c), c.ticks, c.opened); c.opened = null; saveDraft(c);
-}
-function morningPending() {
-  const c = ctx('morning');
-  if (c.closed) return 0;
-  const open = C.state(c.rows, c.answers, c.reopen).left;           // open times from last night
-  const unsorted = (!c.ev || c.ev.open) && c.rows.some(r => !r.hidden);   // or last evening was never checked out
-  return open || (unsorted ? 1 : 0);
-}
 const events = () => TBRewardStore.list('reward_event');
 const walletNow = () => C.wallet(events());
-function saveDraft(c) { TBData.put('checkin', { id: c.id, date: c.date, kind: c.kind, open: true, answers: c.answers, reopen: c.reopen, ticks: c.ticks, opened: c.opened }); }
+const stable = o => JSON.stringify(o, (k, v) => (k === 'u' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((a, x) => { a[x] = v[x]; return a; }, {}) : v));
+const gather = () => C.gather({ data: TBData, PL, PE, SL: TBSleep, now: Date.now() });
+// a day closed by the old rules keeps what was saved then
+const oldClosed = g => !!(g.own && !g.own.open && g.own.v !== 2);
+
+// ---------- rules ----------
+/* Read everything, apply `change` ({ answers, opened }), let settle() pay and save. back = returning from Plans. */
+function update(change = {}, back = false) {
+  let g = gather(), res = null;
+  writing = true;
+  try {
+    if (!oldClosed(g)) {
+      const own = g.own, wasOpen = !own || own.open;
+      let answers = Object.assign({}, g.answers, change.answers);
+      let opened = change.opened !== undefined ? change.opened : (own && own.opened) || null;
+      if (back && opened) {
+        const had = opened === 'free';
+        const next = C.planReturn({ items: g.items, answers, had });
+        if (next.free && next.free !== answers.free) next.free = Object.assign({ row: g.ticks.free }, next.free);
+        answers = next; opened = null;
+      }
+      res = C.settle({ date: g.p.date, kind: g.p.kind, from: g.from, to: g.to, rows: g.rows, reopen: g.reopen, items: C.withTakenBack(g.items, g.ticks, answers), answers, ticks: g.ticks, opened,
+        daystart: g.daystart, checkins: g.checkins, counted: TBRewardStore.counted(g.checkins), events: events(), at: Date.now() });
+      res.puts.forEach(e => TBRewardStore.put('reward_event', e));
+      if (res.record && stable(res.record) !== stable(own)) {
+        TBData.put('checkin', res.record);
+        if (!res.record.open && wasOpen) stampTaps(g, res.record);
+      }
+      g = gather();
+    }
+  } finally { writing = false; }
+  cur = g;
+  if (res && res.animate) ending(res); else render();
+  return res;
+}
+// the closed day is written onto its taps (not a tap that is still running: it goes to the next check)
+function stampTaps(g, rec) {
+  const taps = TBData.entries();
+  g.rows.filter(r => r.entry && (r.type === 'tap' || r.type === 'stuck' || r.type === 'unplanned')).forEach(r => {
+    const e = taps.find(x => x.id === r.entry); if (!e || e.end == null) return;
+    const a = C.isOpen(r, rec.reopen) ? rec.answers[r.key] : null;
+    try { TBData.updateEntry(r.entry, C.entryChanges(r, a, rec.id)); } catch (err) { /* tap deleted meanwhile */ }
+  });
+}
+// back from Plans (and on opening): the unplanned row ticks itself when no gap is left
+function settle() { update({}, true); }
+
+// ---------- writing the plan ----------
+const tpls = () => { const o = {}; TBData.list('template').forEach(t => { o[t.id] = t; }); return o; };
+const workdays = () => { const ex = PL.engineCtx(TBData); return ex.settings ? PE.settingsOf(ex.settings).workdays : undefined; };
+// a day record as Plans > Days writes it
+function dayRecord(date, fields) {
+  const old = TBData.get('day', date);
+  const r = PL.cleanDay(Object.assign({}, old, { id: date }, fields));
+  if (!r.base) { r.base = PL.typeIdFor(date, r, tpls(), workdays()); r.auto = true; }
+  if (old && old.doneAt) r.doneAt = old.doneAt;
+  return r;
+}
+function writeDay(date, fields) { TBData.put('day', dayRecord(date, fields)); }
+/* "Change" of the wake-up (id 'wake': the planned day) or the bedtime (id 'bed': the check's date). → { undo } */
+function changeSleep(id, min) {
+  let date = id === 'wake' ? cur.p.planDay : cur.p.date, field = id, value = min;
+  if (id === 'bed') {
+    const fix = PE.sleepFix((k, d) => TBData.setting(k, d));
+    if (fix.sleepFrom && date >= fix.sleepFrom) { date = cur.p.planDay; field = 'wake'; value = (min + fix.sleepGoal) % 1440; }   // F-097: Fixed = the bedtime follows the next wake-up
+  }
+  const old = TBData.get('day', date), before = old && old[field] != null ? old[field] : null;
+  writeDay(date, { [field]: value });
+  return { day: date, field, before, after: value, was: !!old };
+}
+// takes the day record back to how it was, only what this check wrote
+function revertDay(u) {
+  const r = TBData.get('day', u.day); if (!r || r[u.field] !== u.after) return;
+  const o = Object.assign({}, r); delete o.u;
+  if (u.before == null) delete o[u.field]; else o[u.field] = u.before;
+  if (!u.was && Object.keys(o).every(k => ['id', 'base', 'auto', 'doneAt'].includes(k))) TBData.remove('day', u.day);
+  else TBData.put('day', o);
+}
+// as Plans' calEdit: an item that is in Google is marked to be sent again
+function moveDate(id, start) {
+  const r = TBData.get('calendar_date', id); if (!r) return null;
+  const o = Object.assign({}, r, { start }); delete o.u; if (o.gid) o.dirty = true;
+  TBData.put('calendar_date', o);
+  return { date: id, before: r.start, after: start };
+}
+function revertDate(u) {
+  const r = TBData.get('calendar_date', u.date); if (!r || r.start !== u.after) return;
+  const o = Object.assign({}, r, { start: u.before }); delete o.u; if (o.gid) o.dirty = true;
+  TBData.put('calendar_date', o);
+}
+// a day as Plans > Days shows it → { goal: { activity name: minutes }, left: unplanned minutes }. rec = try this record instead of the stored one
+function dayPlanned(date, rec) {
+  const ex = PL.engineCtx(TBData);
+  const days = TBData.list('day'), x = PL.withSkips(tpls(), rec ? days.filter(d => d.id !== date).concat(rec) : days, workdays());
+  const SET = ex.settings || {};
+  const w = PE.planWeek({ date, types: x.types, dayRecords: x.dayRecords, calendar: TBData.list('calendar_date'), chains: TBData.list('chain'),
+    entries: PL.mergeDupEntries(TBData.list('entry')).entries, settings: Object.assign({}, PE.settingsOf(SET), PE.sleepFix((k, d) => TBData.setting(k, d))) });
+  const goal = {}, sub = {}, blocks = (w.blocks[date] || []).filter(b => b.dur > 0);
+  TBData.list('subcategory').forEach(s => { sub[s.id] = s.name; });
+  blocks.filter(b => b.kind === 'goal').forEach(b => { const n = b.d || sub[b.sub] || cur.names[b.k] || b.k; goal[n] = (goal[n] || 0) + b.dur; });
+  return { goal, left: PL.dayStats(blocks).left };
+}
+/* What Suggest would do on the planned day; writes nothing. It fills the day with the ticked goals (Plans' Suggest) and brings
+   back goal blocks removed by hand. → { rec, added: text, undo } or null = nothing to add (Plans' rule: unplanned time must shrink) */
+function suggestPlan() {
+  const date = cur.p.planDay, old = TBData.get('day', date);
+  const entries = PL.mergeDupEntries(TBData.list('entry')).entries, moved = {};
+  // a split locked entry's other part is an own entry now: that time was not removed
+  ((old && old.extra) || []).filter(x => x.xl).forEach(x => { const e = PE.owner(entries, x.k, x.sub); if (e) moved[e.id] = (moved[e.id] || 0) + x.dur; });
+  const back = C.removedGoal(old, entries.map(e => e.id), moved);
+  const rec = dayRecord(date, Object.assign({ fill: true }, back.adj ? { adj: back.adj } : {}));
+  const before = dayPlanned(date), after = dayPlanned(date, rec);
+  const got = Object.keys(after.goal).filter(n => after.goal[n] > (before.goal[n] || 0));
+  if (!got.length || before.left < PL.STEP || after.left >= before.left) return null;
+  return { rec, added: 'Added: ' + got.map(n => n + ' ' + C.fmtMin(after.goal[n] - (before.goal[n] || 0))).join(', '),
+    undo: { day: date, was: !!old, fill: !(old && old.fill), adj: back.changed } };
+}
+function suggest() {
+  const s = suggestPlan(); if (!s) return null;
+  writing = true;
+  try { TBData.put('day', s.rec); } finally { writing = false; }
+  return s;
+}
+// takes back only what Suggest wrote: its "fill" and the removed time it brought back
+function revertFill(u) {
+  const r = TBData.get('day', u.day); if (!r) return;
+  const o = Object.assign({}, r), adj = Object.assign({}, r.adj); delete o.u;
+  if (u.fill !== false) delete o.fill;
+  Object.keys(u.adj || {}).forEach(k => {
+    const [before, after] = u.adj[k]; if ((adj[k] || 0) !== after) return;
+    if (before) adj[k] = before; else delete adj[k];
+  });
+  if (Object.keys(adj).length) o.adj = adj; else delete o.adj;
+  if (!u.was && Object.keys(o).every(k => ['id', 'base', 'auto', 'doneAt'].includes(k))) TBData.remove('day', u.day);
+  else TBData.put('day', o);
+}
+
+// ---------- sounds (Settings: "Daily check answers" · "Rewards") ----------
+function answerSound() {
+  if (window.TBSounds) { TBSounds.use(set, '../assets/sounds/'); TBSounds.answer(); }
+}
+function doneSound() {
+  if (window.TBSounds) { TBSounds.use(set, '../assets/sounds/'); TBSounds.reward(); }
+}
 
 // ---------- render ----------
-function pickMode() { if (!mode) mode = /morning/.test(location.hash) ? 'morning' : /evening/.test(location.hash) ? 'evening' : morningPending() ? 'morning' : 'evening'; }
-function render() {
-  if (busy) return;
-  const sk = FX.pickSkin(TBData); FX.setSkin(sk); phone.dataset.skin = sk;
-  pickMode();
-  const c = ctx(mode);
-  const keep = page.scrollTop;
-  page.innerHTML = c.closed ? closedView(c) : openView(c);
-  page.scrollTop = keep;
-  mountSlider(c);
-  const st = C.state(c.rows, c.answers, c.reopen), score = c.closed ? c.closed.score : st.score;
-  requestAnimationFrame(() => requestAnimationFrame(() => { const f = $('fill'); if (f) f.style.width = score + '%'; }));
-}
-const S = () => FX.S(), mini = () => FX.mini();
+const ico = () => FX.mini();
+const plus = () => `<span class="st">+1 ${ico()}</span>`;
 const span = (a, b) => C.clock(a) + '–' + C.clock(b);
-function header(c) {
-  const title = c.kind === 'morning' ? 'Morning' : 'Evening';
-  const other = c.kind === 'evening' ? (morningPending() ? `<div class="modeswitch small"><span class="muted">Last night has open times.</span><button class="textlink" type="button" data-mode="morning">Morning →</button></div>` : '')
-    : `<div class="modeswitch small"><button class="textlink" type="button" data-mode="evening">← Evening</button></div>`;
-  const intro = c.kind === 'morning'
-    ? `What happened after last night's daily check${c.ev && !c.ev.open ? ' (' + C.clock(c.ev.at) + ')' : ''}, except sleep (that comes on the tap screen). Sort it or click it away: either way it goes into your activity log, the reflect page and the weekly plan.`
-    : 'Sorts everything until now. Time after you close this goes to tomorrow\'s morning daily check.';
-  return `<h2>${title}</h2><p class="small muted" style="margin:0 0 4px">${intro}</p>${other}`;
-}
-function plannedTomorrow(c) { const d = TBData.get('day', C.addDays(c.date, 1)); return !!(d && d.doneAt); }
-function hasEvent(why, ref) { return events().some(e => e.why === why && e.ref === ref); }
+const hm = m => { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const chip = (attr, txt, cls) => `<button type="button" class="chip${cls ? ' ' + cls : ''}" ${attr}>${txt}</button>`;
+const planLabel = () => (cur.p.kind === 'morning' ? 'Plan today' : 'Plan tomorrow');
+const answered = () => (oldClosed(cur) ? {} : cur.answers);
+const shownRows = () => cur.rows.filter(r => !r.hidden && C.isOpen(r, cur.reopen));
 
-function openView(c) {
-  const st = C.state(c.rows, c.answers, c.reopen);
-  const shown = c.rows.filter(r => !r.hidden);
-  const open = shown.filter(r => C.isOpen(r, c.reopen));
-  const auto = shown.filter(r => !C.isOpen(r, c.reopen));
-  const items = planItems(c);
-  const saved = c.kind === 'evening' && C.planSaved(plannedTomorrow(c), items, c.ticks);
-  shownSaved = saved;
-  const ahead = shown.length > 0 && saved && !hasEvent('planahead', C.addDays(c.date, 1));
-  const closedBonus = hasEvent('closed', c.date) ? 0 : C.BONUS.closed;
-  const tonight = st.pts + (ahead ? C.BONUS.planahead : 0) + closedBonus;
-  const sorted = open.filter(r => c.answers[r.key]).length;
-  let h = header(c) + `
-    <div class="wallet">${FX.ico()}<span class="n">${walletNow()}</span><span class="lbl">${S().pts}</span><span class="pend">${c.kind === 'morning' ? 'this morning' : 'tonight'} +${tonight}</span></div>
-    <div class="score"><div class="row"><span>Day score <span class="small muted">(data, not a grade)</span></span><span>${st.score} %</span></div><div class="track"><div class="fill" id="fill"></div></div>
-      <div class="small muted" style="margin-top:4px">Plan kept = +1 · plan improved (more of what you want, less of what you don't) = +2 · went wrong = −1</div></div>`;
-  const closeBtn = `<div class="closebox"><button class="btn main" type="button" data-close="1">${c.kind === 'morning' ? 'Done, start my day' : 'Close the day'}</button></div>`;
-  h += `<div class="came"><div class="step"><div class="sh"><span class="num">1</span>Open times</div>`;
-  if (!shown.length) {
-    h += `<div class="empty">${c.kind === 'morning' ? 'Nothing left from last night. Nice.' : 'No taps yet today. Tap a tile first, then come back here tonight.'}</div></div>${planStep(c, items)}</div>`;
-    if (c.kind === 'morning') h += closeBtn;
-    return h;
-  }
-  h += `<div class="sec">Needs you · ${st.left} left · every answer +1 ${mini()}</div>`;
-  if (st.left === 0) h += `<div class="empty" style="padding:8px">Nothing left to sort. Nice.</div>`;
-  h += open.map(r => [r, c.answers[r.key] ? 1 : 0]).sort((a, b) => a[1] - b[1] || a[0].from - b[0].from).map(([r]) => openRow(c, r)).join('');
-  h += `<div class="sec">Lands in your wallet when the day is closed</div><div class="earned">
-    ${auto.map(r => autoRow(c, r)).join('')}
-    ${c.kind === 'evening' ? `<div class="auto"><span>Plan for tomorrow saved</span><span class="ok">${saved ? '✓ ' : ''}<span class="st">+${C.BONUS.planahead} ${mini()}</span></span></div>` : ''}
-    <div class="auto"><span>Sorted open times <span class="muted small">· ${sorted} of ${open.length}</span></span><span class="ok"><span class="st">+${sorted} ${mini()}</span></span></div>
-    ${closedBonus ? `<div class="auto"><span>Day closed</span><span class="ok"><span class="st">+${closedBonus} ${mini()}</span></span></div>` : ''}
-  </div></div>${planStep(c, items)}</div>
-  <p class="small muted">No minus ${S().pts}, ever. The score above may go down; the wallet never does.</p>`;
-  if (st.left === 0) h += closeBtn;
-  if (c.kind === 'morning') h += `<div class="modeswitch" style="justify-content:flex-end">${st.left ? '<button class="textlink" type="button" data-clearall="1">click it all away (log as is)</button>' : ''}<button class="textlink" type="button" data-later="1">${st.left ? 'later' : ''}</button></div>`;
-  return h;
+// the existing score function, over the whole day of the check's date (yesterday before chk_pm, today from then on)
+function dayScore() {
+  if (oldClosed(cur)) return cur.own.score;
+  const entries = cur.entries.map(e => { const x = Object.assign({}, e); delete x.checkin; return x; });
+  const all = C.openRows(Object.assign({}, cur.rowArgs, { checkins: [], entries })).rows;
+  return C.state(all.filter(r => C.dayKey(r.from, C.hmMin(cur.daystart)) === cur.p.date), cur.answers, cur.reopen).score;
 }
-// ---------- 04k: unplanned time (Confirm · Change) and autopilot times (design 02m) ----------
-function autoRow(c, r) {
-  const k = esc(r.key), un = r.type === 'unplanned', open = !!change && change.key === r.key;
-  const btn = (attr, txt) => `<button type="button" class="chip" ${attr}>${txt}</button>`;
-  const acts = un ? `<div class="chips" style="flex:1 0 100%;margin-top:4px">${r.confirmed ? '' : btn(`data-confirmun="${k}"`, 'Confirm')}${btn(`data-change="${k}"`, 'Change')}</div>`
-    : r.autopilot ? `<div class="chips" style="flex:1 0 100%;margin-top:4px">${btn(`data-times="${k}"`, 'Change times or activity')}</div>` : '';
-  const link = un || r.autopilot ? '' : ` <button class="textlink" type="button" data-reopen="${k}">change</button>`;
-  return `<div class="auto" style="${acts || open ? 'flex-wrap:wrap' : ''}"><span style="flex:1">${esc(r.title)} <span class="muted small">· ${span(r.from, r.to)} · ${esc(r.sub2)}</span>${link}</span><span class="ok">${un && !r.confirmed ? '' : '✓ '}${r.pts ? `<span class="st">+${r.pts} ${mini()}</span>` : ''}</span>
-    ${acts}${open ? changePanel(c, r) : ''}</div>`;
-}
-function slTints() {
-  const t = Object.assign({}, TBDefaults.TINT);
-  TBData.list('category').forEach(x => { if (x.colour) t[x.id] = x.colour; });
-  t.stuck = '#8C8580'; t.sleep = t.sleep || '#5B5FA8'; t.un = 'repeating-linear-gradient(135deg, #C0522F 0 3px, #A7A09A 3px 9px)';
-  return t;
-}
-function planEnv() {
-  const tpl = {}; TBData.list('template').forEach(t => { tpl[t.id] = t; });
-  const cache = {};
-  return {
-    dayKey: ms => C.dayKey(ms, cut()),
-    day(key) {
-      if (cache[key]) return cache[key];
-      const p = C.planFor(key, TBData.get('day', key), tpl, { wake: set('wake', '07:00'), bed: set('bed', '22:30') }, enginePlan());
-      const bed = p.bed <= p.wake ? p.bed + 1440 : p.bed;
-      return (cache[key] = { wake: C.atMin(key, p.wake), bed: C.atMin(key, bed), slots: C.planSlots(key, p).filter(x => x.k !== 'sleep' && x.k !== 'stuck') });
-    }
-  };
-}
-// the whole entry behind a row, and the one before it
-function around(id) {
-  const all = TBData.entries(), i = all.findIndex(e => e.id === id);
-  return i < 0 ? null : { e: all[i], prev: all[i - 1] || null, all };
-}
-function sliderFor(a) {
-  const row = (e, from) => ({ key: TBMissed.isUnplanned(e) ? 'un' : e.cat || e.tile, from: from == null ? e.start : from, tap: e.tap, detail: e.detail });
-  const parts = [];
-  if (a.prev && a.prev.end != null && a.e.start - a.prev.end < 2 * 60000) {
-    const first = a.all.find(x => x.tap === a.prev.tap) || a.prev;
-    parts.push(row(a.prev, first.start));
-  }
-  parts.push(row(a.e));
-  return { parts, end: a.e.end == null ? Date.now() : a.e.end };
-}
-function changePanel(c, r) {
-  const a = around(r.entry); if (!a) return '';
-  const box = inner => `<div style="flex:1 0 100%;margin-top:8px">${inner}</div>`;
-  const close = '<button type="button" class="chip quiet" data-chclose="1">close, change nothing</button>';
-  if (change.slider) return box(`<div id="ed"></div><div class="chips">${close}</div>`);
-  const to = a.e.end == null ? Date.now() : a.e.end;
-  const planned = TBMissed.planParts(planEnv(), a.e.start, to).filter(p => p.src === 'plan').map(p => c.names[p.tile] || p.tile).filter((n, i, l) => n !== l[i - 1]);
-  const prevOk = a.prev && !TBMissed.isUnplanned(a.prev) && a.prev.end != null && a.e.start - a.prev.end < 2 * 60000;
-  return box(`<div class="chips">
-    ${planned.length ? `<button type="button" class="chip" data-as="planned">As planned (${esc(planned.join(' → '))})</button>` : ''}
-    ${prevOk ? `<button type="button" class="chip" data-as="still">Still ${esc(c.names[a.prev.tile] || a.prev.tile)}</button>` : ''}
-    <button type="button" class="chip" data-as="more">More detail ▾</button>${close}</div>`);
-}
-function mountSlider(c) {
-  const el = $('ed'); if (!el || !change || !change.slider) return;
-  const a = around(change.entry); if (!a) return;
-  TBSlider.mount(el, change.slider, { titles: Object.assign({}, c.names, { stuck: 'Stuck', un: 'Unplanned time', sleep: 'Sleep' }), tints: slTints(), endLabel: a.e.end == null ? 'now' : '',
-    onSave(rows) { applyChange(TBSlider.toParts(rows)); } });
-}
-// a running tap was changed here: the tap screen forgets its open choices
-function calmTapScreen(d) {
-  if (!d.flow) return;
-  d.flow.confirm = null; d.flow.quiet = null;
-  d.meta = Object.assign({}, d.meta || {}, { flow: Date.now() });
-}
-// writes the new parts over the time of the changed entry (and, in the slider, the one before it)
-function applyChange(parts) {
-  const a = change && around(change.entry); if (!a) { change = null; render(); return; }
-  const to = a.e.end;
-  change = null;
-  TBData.editTimer(d => {
-    const ids = TBMissed.replaceSpan(d, parts[0].from, to, parts, { now: Date.now(), newId: TBData.uid });
-    d.entries.filter(e => ids.includes(e.id) && e.edited).forEach(e => { e.okOver = true; });
-    if (to == null) {
-      calmTapScreen(d);
-      const last = d.entries.find(e => e.id === ids[0]);
-      if (last && !TBMissed.isUnplanned(last)) { const f = TBMissed.tapFirst(d.entries, last); f.stillAt = Date.now(); }
-    }
-  });
-  render();
-}
-function choosePast(kind) {
-  const a = around(change.entry); if (!a) { change = null; render(); return; }
-  const e = a.e;
-  if (kind === 'more') { change.slider = sliderFor(a); render(); return; }
-  if (kind === 'planned') { applyChange(TBMissed.planParts(planEnv(), e.start, e.end == null ? Date.now() : e.end)); return; }
-  change = null;                                         // "Still <tile>": the tile before ran the whole time
-  TBData.editTimer(d => {
-    const un = d.entries.find(x => x.id === e.id), prev = d.entries.find(x => x.id === a.prev.id); if (!un || !prev) return;
-    TBMissed.markDeleted(d, [un.id], Date.now());
-    prev.end = un.end;
-    const f = TBMissed.tapFirst(d.entries, prev);
-    f.okOver = true; f.edited = true; f.approved = true;
-    if (prev.end == null) { f.overFrom = f.overFrom || e.start; f.stillAt = Date.now(); calmTapScreen(d); }
-  });
-  render();
-}
-
-function openRow(c, r) {
-  const a = c.answers[r.key], k = esc(r.key);
-  const top = `<div class="top"><span>${esc(r.title)}</span><span class="time">${span(r.from, r.to)}</span></div>`;
-  if (a) return `<div class="entry done">${top}<div class="q">Sorted as <b>${esc(a.label)}</b> <span class="st">+1 ${mini()}</span> <button class="textlink" type="button" data-undo="${k}">change</button></div></div>`;
-  const isPick = picker && picker.key === r.key;
-  const opts = r.opts || [];
-  const q = r.auto ? `Was it something else? Pick the right category.` : r.q;
-  const chips = opts.map((o, j) => `<button type="button" class="chip" data-k="${k}" data-j="${j}">${esc(o.label)}</button>`).join('')
-    + (r.type === 'gap' || r.auto ? `<button type="button" class="chip" data-pick="${k}" aria-pressed="${isPick}">Other…</button>` : '')
-    + `<button type="button" class="chip quiet" data-k="${k}" data-j="n">${C.NOIDEA}</button>`;
-  return `<div class="entry">${top}<div class="q">${esc(q)}${r.auto ? ` <button class="textlink" type="button" data-keep="${k}">keep as it was</button>` : ''}</div><div class="chips">${chips}</div>${isPick ? pickerHTML(c, r) : ''}</div>`;
-}
-function pickerHTML(c, r) {
+function pickerHTML(r) {
+  const c = { subs: TBData.list('subcategory') };
   const cats = TBData.list('category').filter(x => !x.locked);
   let h = `<div class="pick"><div class="small muted">Category</div><div class="chips">${cats.map(x => `<button type="button" class="chip" data-pcat="${esc(x.id)}" aria-pressed="${picker.cat === x.id}" style="border-color:${esc(x.colour || '')}">${esc(x.name)}</button>`).join('')}</div>`;
   if (picker.cat && !r.auto) {
@@ -346,110 +248,197 @@ function pickerHTML(c, r) {
   }
   return h + '</div>';
 }
-function closedView(c) {
-  const r = c.closed, rows = (r.rows || []);
-  return header(c) + `
-    <div class="wallet">${FX.ico()}<span class="n">${walletNow()}</span><span class="lbl">${S().pts}</span><span class="pend">banked ✓</span></div>
-    <div class="score"><div class="row"><span>Day score <span class="small muted">(data, not a grade)</span></span><span>${r.score} %</span></div><div class="track"><div class="fill" id="fill"></div></div></div>
-    <div class="stamp">${c.kind === 'morning' ? 'All sorted' : 'Day closed'}<small>+${bankedAt(c)} ${S().pts}</small></div>
-    <div style="text-align:center;margin-top:12px">${c.kind === 'morning' ? `<button class="btn main" type="button" data-tap="1">Start my day →</button>` : `<button class="btn main" type="button" data-progress="1">${S().verb} today's ${S().piece} →</button>`}</div>
-    <div class="sec">Sorted at ${C.clock(r.at)}</div>
-    <div class="earned">${rows.map(x => `<div class="auto"><span>${esc(x.title)} <span class="muted small">· ${span(x.from, x.to)} · ${esc(x.choice || '')}</span></span><span class="ok">✓ ${x.points ? `<span class="st">+${x.points} ${mini()}</span>` : ''}</span></div>`).join('') || '<div class="empty">Nothing was open.</div>'}</div>
-    <p class="small muted">${c.kind === 'evening' ? 'Anything after this goes to tomorrow\'s morning daily check.' : 'Sleep is asked on the tap screen.'}</p>`;
+const doneRow = (id, top, label, extra) => `<div class="entry done" data-row="${esc(id)}">${top}<div class="q"><b>${esc(label)}</b>${plus()} <button type="button" class="textlink" data-undo="${esc(id)}">change</button></div>${extra || ''}</div>`;
+const rowTop = (title, time) => `<div class="top"><span>${esc(title)}</span><span class="time">${esc(time)}</span></div>`;
+// part 1: the app's own questions and answers
+function openRow(r) {
+  const a = answered()[r.key], k = esc(r.key);
+  const top = rowTop(r.title, span(r.from, r.to));
+  if (a) return doneRow(r.key, top, a.label);
+  const isPick = !!picker && picker.key === r.key;
+  const q = r.auto ? 'Was it something else? Pick the right category.' : r.q;
+  const chips = (r.opts || []).map((o, j) => chip(`data-k="${k}" data-j="${j}"`, esc(o.label))).join('')
+    + (r.type === 'gap' || r.auto ? chip(`data-pick="${k}" aria-pressed="${isPick}"`, 'Other…') : '')
+    + chip(`data-k="${k}" data-j="n"`, C.NOIDEA, 'quiet');
+  return `<div class="entry" data-row="${k}">${top}<div class="q">${esc(q)}</div><div class="chips">${chips}</div>${isPick ? pickerHTML(r) : ''}</div>`;
 }
-// everything this close banked (rows + closed / plan ahead / week bonus share the close time `at`)
-function bankedAt(c) { const ev = events().filter(e => e.at === c.closed.at && e.points > 0); return ev.length ? ev.reduce((a, e) => a + e.points, 0) : c.closed.points; }
+// part 2: the items of the plan, plus the answered ones the plan no longer lists
+function planList() {
+  const a = cur.answers, list = cur.all.slice();
+  Object.keys(a).forEach(k => { if (a[k] && a[k].row && !/^(e|g|p|j|b|o):/.test(k) && a[k].row.sig && a[k].row.sig.split('|')[1] === cur.p.planDay && !list.some(i => i.id === k)) list.push(a[k].row); });
+  const rank = i => ({ wake: 0, bed: 1, free: 2 })[i.id] ?? 3;
+  return list.sort((x, y) => rank(x) - rank(y) || (x.start || 0) - (y.start || 0));
+}
+function timebox(id) {
+  return `<div class="tbox"><button type="button" data-step="-15" aria-label="15 minutes less">−</button><input id="tin" type="text" inputmode="numeric" maxlength="5" data-t24 aria-label="Time" value="${esc(box.value)}"><button type="button" data-step="15" aria-label="15 minutes more">+</button><button type="button" data-save="${esc(id)}">OK</button></div>`;
+}
+function planRow(i) {
+  // an answered row the plan no longer lists stays answered; the unplanned row shows the gaps as they are now
+  const a = cur.answers[i.id], listed = cur.items.some(y => y.id === i.id);
+  const done = C.isAnswered(i, cur.answers) || (!!a && !listed), x = done && a.row && !(i.id === 'free' && listed) ? a.row : i;
+  const sleep = x.id === 'wake' || x.id === 'bed', free = x.id === 'free';
+  let title, time;
+  if (sleep) { title = (x.id === 'wake' ? 'Wake-up ' : 'Bedtime ') + x.real; time = 'plan ' + x.plan; }
+  else if (free) {
+    const left = !done || listed;
+    const stale = !done && !listed;   // taken back, but nothing is unplanned now: no old numbers
+    title = 'Unplanned time' + (left && !stale ? ' · ' + C.fmtMin(x.dur) : '');
+    time = stale ? '' : (x.gaps || []).map(g => hm(g.start) + '–' + hm(g.start + g.dur)).join(', ');
+  } else {
+    title = 'New date · ' + x.name + (x.over ? ' · overlaps ' + x.over : '');
+    time = hm(x.start) + '–' + hm(x.start + x.dur) + (x.google ? ' · Google' : '');
+  }
+  const top = rowTop(title, time), id = esc(i.id);
+  if (done) return doneRow(i.id, top, a.label, a.added ? `<div class="added">${esc(a.added)}</div>` : '');
+  const boxed = !!box && box.id === i.id;
+  let chips;
+  if (sleep) chips = chip(`data-ans="${id}" data-v="OK"`, 'OK') + chip(`data-box="${id}" data-from="${esc(x.real)}" aria-pressed="${boxed}"`, 'Change');
+  else if (free) chips = chip(`data-ans="${id}" data-v="Keep"`, 'Keep') + chip(`data-suggest="1"${suggestPlan() ? '' : ' disabled'}`, 'Suggest');
+  else chips = chip(`data-ans="${id}" data-v="Confirm"`, 'Confirm') + (x.google ? chip('data-plan="1"', 'Open day') : chip(`data-box="${id}" data-from="${hm(x.start)}" aria-pressed="${boxed}"`, 'Change'));
+  return `<div class="entry" data-row="${id}">${top}<div class="chips">${chips}</div>${boxed ? timebox(i.id) : ''}</div>`;
+}
+// a finished part folds to one line with ✓; a tap opens it again
+function part(k, n, name, done, rows, foot) {
+  const show = !done || !!open[k], fold = done && !!rows;
+  const inner = `<span class="num">${n}</span><span class="nm">${name}</span>${done ? '<span class="tick">✓</span>' : ''}`;
+  const head = fold ? `<button type="button" class="ph" data-fold="${k}" aria-expanded="${show}">${inner}</button>` : `<div class="ph">${inner}</div>`;
+  return `<section class="part" data-part="${k}">${head}${!show && foot ? `<div class="added">${esc(foot)}</div>` : ''}${show ? rows : ''}</section>`;
+}
+function parts() {
+  if (oldClosed(cur)) {
+    const rows = (cur.own.rows || []).map(x => `<div class="entry done">${rowTop(x.title, span(x.from, x.to))}<div class="q"><b>${esc(x.choice || '')}</b>${x.points ? ` <span class="st">+${x.points} ${ico()}</span>` : ''}</div></div>`).join('');
+    return `<section class="part" data-part="p1"><div class="ph"><span class="num">1</span><span class="nm">Open times</span><span class="tick">✓</span></div>${rows}</section>`;
+  }
+  const shown = shownRows(), list = planList(), a = cur.answers;
+  const done1 = shown.every(r => a[r.key]), done2 = cur.all.every(i => C.isAnswered(i, a));
+  return part('p1', 1, 'Open times', done1, shown.map(openRow).join(''))
+    + part('p2', 2, planLabel(), done2, list.map(planRow).join(''), a.free && a.free.added);
+}
+function render() {
+  if (busy) return;
+  const sk = FX.pickSkin(TBData); FX.setSkin(sk); phone.dataset.skin = sk;
+  const keep = page.scrollTop, score = dayScore();
+  page.innerHTML = `<h2>Daily check</h2>
+    <div class="wallet">${FX.ico()}<span class="n">${walletNow() - held}</span><span class="lbl">${FX.S().pts}</span></div>
+    <div class="score"><div class="row"><span>Day score · ${cur.p.kind === 'morning' ? 'Yesterday' : 'Today'}</span><span>${score} %</span></div><div class="track"><div class="fill" style="width:${score}%"></div></div></div>
+    ${parts()}
+    <div class="go"><button type="button" class="btn main" data-plan="1">${planLabel()}</button></div>`;
+  page.scrollTop = keep;
+}
+// both parts done: confetti, the closing points fly into the wallet, sound. Once per day (settle says when).
+async function ending(res) {
+  held = res.puts.filter(e => !e.off && (e.why === 'closed' || e.why === 'week')).reduce((n, e) => n + e.points, 0);
+  render();
+  busy = true;
+  const from = document.createElement('div'); from.className = 'fxfrom'; phone.appendChild(from);
+  doneSound();
+  const p = FX.posIn(from); FX.confettiAt(p.x, p.y, 40);
+  try { await FX.runFX(() => FX.fxFly(from, walletNow() - held, held)); }
+  finally { from.remove(); held = 0; busy = false; render(); }
+}
 
 // ---------- actions ----------
-function answer(c, r, a, btn) {
-  c.answers[r.key] = a; saveDraft(c);
-  if (set('sounds', false)) { const kind = a.val > 0 ? 'good' : a.val < 0 ? 'bad' : 'neutral'; if (set('snd_' + kind, kind !== 'bad')) FX.beep(kind); }
-  picker = null; render();
-  if (btn && set('comments', true)) { const b = page.querySelector(`[data-undo="${CSS.escape(r.key)}"]`) || page.querySelector('.wallet'); FX.pop(b, esc(C.sayFor(a.label, a.val)) + ' +1 ' + mini()); }
+// "+1" where the answered row now is
+function pop(id, say) {
+  const el = page.querySelector(`[data-undo="${CSS.escape(id)}"]`) || page.querySelector('.wallet');
+  if (el) FX.pop(el, (say ? esc(say) + ' ' : '') + '+1 ' + ico());
 }
-async function closeDay() {
-  const c = ctx(mode);
-  if (c.closed) { render(); return; }
-  const st = C.state(c.rows, c.answers, c.reopen), at = Date.now(), before = walletNow();
-  // stamp the taps (not a tap that is still running: it goes to the next check-in)
-  c.rows.filter(r => r.entry && (r.type === 'tap' || r.type === 'stuck' || r.type === 'unplanned')).forEach(r => {
-    const e = TBData.entries().find(x => x.id === r.entry); if (!e || e.end == null) return;
-    const a = C.isOpen(r, c.reopen) ? c.answers[r.key] : null;
-    try { TBData.updateEntry(r.entry, C.entryChanges(r, a, c.id)); } catch (err) { /* tap deleted meanwhile */ }
-  });
-  TBData.put('checkin', { id: c.id, date: c.date, kind: c.kind, at, score: st.score, points: st.pts, from: c.from, to: Math.min(c.to, at),
-    rows: C.recordRows(c.rows, c.answers, c.reopen), answers: c.answers, reopen: c.reopen });
-  const closedAll = TBRewardStore.counted(TBData.list('checkin').filter(x => !x.open));   // week bonus
-  const ev = C.closeEvents({ date: c.date, kind: c.kind, rowPts: st.pts, checkins: closedAll, events: events(), tomorrowPlanned: c.kind === 'evening' && shownSaved, at });
-  busy = true;
-  ev.forEach(e => TBRewardStore.put('reward_event', e));
-  busy = false; picker = null;
-  page.innerHTML = closedView(ctx(mode));
-  const after = walletNow();
-  page.querySelector('.wallet .n').textContent = before;
-  page.querySelector('.wallet .pend').textContent = 'banking…';
-  requestAnimationFrame(() => requestAnimationFrame(() => { const f = $('fill'); if (f) f.style.width = st.score + '%'; }));
-  const stEl = page.querySelector('.stamp');
-  page.scrollTop = Math.max(0, stEl.offsetTop - 160);
-  stEl.classList.add('land');
-  const p = FX.posIn(stEl); FX.confettiAt(p.x, p.y);
-  busy = true;
-  await FX.runFX(() => FX.fxFly(stEl, before, after - before));
-  busy = false;
-  const wl = page.querySelector('.wallet'); if (wl) { wl.querySelector('.n').textContent = after; wl.querySelector('.pend').textContent = 'banked ✓'; }
+function answer(id, a, val, say) {
+  picker = null; box = null;
+  answerSound(val);
+  const res = update({ answers: { [id]: a } });
+  if (res) pop(id, say);
+}
+// part 1
+function answerOpen(r, a) { answer(r.key, a, a.val, set('comments', true) ? C.sayFor(a.label, a.val) : ''); }
+// part 2
+function answerPlan(id, label, more) {
+  const i = cur.all.find(x => x.id === id); if (!i) return;
+  answer(id, Object.assign({ label, val: 0, sig: i.sig, row: i }, more), 0);
+}
+function saveTime(id) {
+  const input = $('tin'), i = cur.all.find(x => x.id === id); if (!input || !i) return;
+  const sleep = id === 'wake' || id === 'bed';
+  let min = PL.parseClock(input.value, id === 'bed' ? PE.frameDay(cur.p.date, { types: tpls(), dayRecords: TBData.list('day') }).wake : undefined);
+  if (min == null || (id !== 'bed' && min >= 1440)) { input.classList.add('bad'); input.focus(); return; }
+  let undo;
+  writing = true;
+  try { undo = sleep ? changeSleep(id, min) : moveDate(i.dateId, min); } finally { writing = false; }
+  // the plan has other facts now: the answer belongs to the row as it is after the change
+  const now = gather().items.find(x => x.id === id);
+  const label = 'Changed to ' + (sleep ? hm(min) : hm(min) + '–' + hm(min + i.dur));
+  answerPlan(id, label, { sig: now ? now.sig : i.sig, undo });
+}
+// "change" takes an answer back, and what it wrote into the plan
+function takeBack(id) {
+  const a = cur.answers[id];
+  writing = true;
+  try {
+    if (a && a.undo) {
+      if (a.label === 'Suggest') revertFill(a.undo);
+      else if (a.undo.field) revertDay(a.undo);
+      else if (a.undo.date) revertDate(a.undo);
+    }
+  } finally { writing = false; }
+  open = {}; picker = null; box = null;
+  update({ answers: { [id]: null } });
+}
+function doSuggest() {
+  const got = suggest();
+  if (!got) { render(); return; }
+  const i = cur.all.find(x => x.id === 'free'); if (!i) return;
+  const left = gather().items.find(x => x.id === 'free');
+  answerPlan('free', 'Suggest', { sig: left ? left.sig : i.sig, added: got.added, undo: got.undo });
+}
+// Plans > Days on the planned day; its "← Daily check" and the phone's back button come back here
+function openPlans() {
+  if (!oldClosed(cur)) update({ opened: cur.items.some(i => i.id === 'free') && !cur.answers.free ? 'free' : null });
+  try { sessionStorage.setItem('tb.checkscroll', String(page.scrollTop)); } catch (e) { /* no storage */ }
+  location.href = 'plans.html?check=' + cur.p.kind + '#' + C.plansHash(cur.p.planDay, TBDefaults.dayKey());
 }
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled || busy) return;
   const d = b.dataset;
   if (d.tab) { if (d.tab !== 'checkin') FX.goTo('rewards', d.tab); return; }
-  if (d.mode) { mode = d.mode; picker = null; page.scrollTop = 0; render(); return; }
-  if (d.progress) { FX.goTo('rewards', 'progress-new'); return; }
-  if (d.tap) { FX.goTo('tap'); return; }
-  if (d.later) { FX.goTo('tap'); return; }
-  const c = ctx(mode);
-  const rowOf = k => c.rows.find(r => r.key === k);
-  if (d.item !== undefined) { openPlans(c, d.item); return; }
-  if (d.k !== undefined) {
+  const rowOf = k => cur.rows.find(r => r.key === k);
+  if (d.plan) openPlans();
+  else if (d.fold) { open[d.fold] = !open[d.fold]; render(); }
+  else if (d.k !== undefined) {
     const r = rowOf(d.k); if (!r) { render(); return; }
-    const a = d.j === 'n' ? { label: C.NOIDEA, val: 0 } : Object.assign({}, r.opts[+d.j]);
-    answer(c, r, a, b);
+    answerOpen(r, d.j === 'n' ? { label: C.NOIDEA, val: 0 } : Object.assign({}, r.opts[+d.j]));
   }
-  else if (d.pick !== undefined) { picker = picker && picker.key === d.pick ? null : { key: d.pick, cat: null }; render(); }
+  else if (d.pick !== undefined) { picker = picker && picker.key === d.pick ? null : { key: d.pick, cat: null }; box = null; render(); }
   else if (d.pcat) {
     const r = rowOf(picker.key);
     if (r && r.auto) {
       const same = d.pcat === r.cat;
-      answer(c, r, { label: c.names[d.pcat] || d.pcat, val: same ? r.val : 0, fix: { cat: d.pcat, sub: same ? r.sub : null, subId: same ? r.subId : null } }, b);
+      answerOpen(r, { label: cur.names[d.pcat] || d.pcat, val: same ? r.val : 0, fix: { cat: d.pcat, sub: same ? r.sub : null, subId: same ? r.subId : null } });
     } else { picker.cat = d.pcat; render(); }
   }
-  else if (d.confirmun) { const r = rowOf(d.confirmun); if (r) TBData.updateEntry(r.entry, { approved: true }); render(); }
-  else if (d.change) { const r = rowOf(d.change); change = !r || (change && change.key === r.key) ? null : { key: r.key, entry: r.entry, slider: null }; render(); }
-  else if (d.times) {
-    const r = rowOf(d.times), a = r && around(r.entry);
-    change = !a || (change && change.key === r.key) ? null : { key: r.key, entry: r.entry, slider: sliderFor(a) };
-    render(); const el = $('ed'); if (el) el.scrollIntoView({ block: 'nearest' });
-  }
-  else if (d.as) { if (change) choosePast(d.as); }
-  else if (d.chclose) { change = null; render(); }
   else if (d.psub !== undefined) {
     const r = rowOf(picker.key); if (!r) { picker = null; render(); return; }
-    const s = c.subs.find(x => x.id === d.psub), cat = picker.cat;
-    const label = (c.names[cat] || cat) + (s ? ' · ' + s.name : '');
-    answer(c, r, { label, val: r.type === 'tap' && cat === r.cat ? r.val : 0, fix: { cat, sub: s ? s.name : null, subId: s ? s.id : null } }, b);
+    const s = cur.subs.find(x => x.id === d.psub), cat = picker.cat;
+    const label = (cur.names[cat] || cat) + (s ? ' · ' + s.name : '');
+    answerOpen(r, { label, val: r.type === 'tap' && cat === r.cat ? r.val : 0, fix: { cat, sub: s ? s.name : null, subId: s ? s.id : null } });
   }
-  else if (d.reopen) { c.reopen[d.reopen] = true; saveDraft(c); picker = { key: d.reopen, cat: null }; render(); }
-  else if (d.keep) { delete c.reopen[d.keep]; delete c.answers[d.keep]; saveDraft(c); picker = null; render(); }
-  else if (d.undo) { delete c.answers[d.undo]; saveDraft(c); render(); }
-  else if (d.clearall) { c.rows.filter(r => C.isOpen(r, c.reopen) && !c.answers[r.key]).forEach(r => { c.answers[r.key] = { label: 'logged as is', val: 0 }; }); saveDraft(c); closeDay(); }
-  else if (d.close) closeDay();
+  else if (d.ans) answerPlan(d.ans, d.v);
+  else if (d.box) { box = box && box.id === d.box ? null : { id: d.box, value: d.from }; picker = null; render(); }
+  else if (d.step) {
+    const input = $('tin'), v = PL.parseClock(input.value);
+    box.value = hm((v == null ? PL.parseClock(box.value) : v) + +d.step); input.value = box.value; input.classList.remove('bad');
+  }
+  else if (d.save) saveTime(d.save);
+  else if (d.suggest) doSuggest();
+  else if (d.undo) takeBack(d.undo);
 });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'tin' && box) saveTime(box.id); });
 settle();
-TBData.onChange(() => render());
-TBRewardStore.onChange(() => render());
-addEventListener('hashchange', () => { mode = null; render(); });
-addEventListener('pageshow', e => { if (e.persisted) { settle(); render(); } });   // back button, page kept in memory
-render();
+TBData.onChange(() => { if (!writing && !busy) update(); });
+TBRewardStore.onChange(() => { if (!writing && !busy) render(); });
+addEventListener('pageshow', e => { if (e.persisted) settle(); });   // back button, page kept in memory
+// the clock moves on (chk_pm, a new day, gaps that pass): read again every minute, not while a box is open
+setInterval(() => { if (!box && !picker && !busy && !document.hidden) update(); }, 60000);
 try { const y = sessionStorage.getItem('tb.checkscroll'); if (y != null) { page.scrollTop = +y; sessionStorage.removeItem('tb.checkscroll'); } } catch (e) { /* no storage */ }
 </script>
 </body>

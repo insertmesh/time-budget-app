@@ -422,6 +422,7 @@ document.addEventListener('click', e => {
       await fxReveal(st);
       const stEl = $('gtotal');
       if (!stEl || g0 !== gen) return;
+      if (window.TBSounds && tot > 0) TBSounds.reward();
       await FX.fxFly(stEl, before, tot);
     });
   }

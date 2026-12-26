@@ -3,20 +3,28 @@ All notable changes to this project. Newest first.
 Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 
 ## [Unreleased]
+
+## [v0.14] - 2026-12-26
 ### Added
 - Settings → "⋯ More" has a page "Games": ten mini games can be played there as a test version with example data.
-- Tap screen: sounds that match your tile theme, for tapping a tile, Undo, a wait that runs out, a missed tap and the tap after it.
-- Settings: switches "Tap sounds" and "Alert sounds", each with a ▶ test.
-- Settings: switch "Undo sound" (off at first) with a ▶ test; it plays on every page when an Undo worked.
+- Tap screen: sounds that match your tile theme, for tapping a tile, a wait that runs out, a missed tap and the tap after it.
+- Settings: the "Undo" sound (off at first). Switched on, it plays on every page when an Undo worked, and for "Change" on the tap screen.
 - Testing: points, unlocks, treats and guesses start fresh at every app restart (1000 points). The real records are kept.
 - Games: a tap opens the game's options with "Start"; the game then fills the whole screen, with ✕ above the playing area.
-- Tap screen: "Change" plays the undo sound when "Undo sound" is on.
+- Settings, "Alarms & notifications": main switches "All UI sounds" and "All notification sounds", a switch for each sound and a ▶ test for every sound.
+- Banners for Start the day, Next planned activity, Daily check and Bedtime while the app is open.
+- Settings: morning and evening time for the Daily check (08:00 and 20:00 at first).
 
 ### Changed
+- Daily check: new page with two parts, "Open times" and "Plan today" or "Plan tomorrow". Every answer pays its points at once; the day closes when both parts are done.
 - Tap screen: tapping the running tile again plays the whole tap sound. Tiles under "Pick" are silent.
 - Daily check: "Plan ready" leads straight back to the check, and only shows when the day was opened from there.
+- Daily check: "Suggest" is greyed out when it would add nothing, and can bring back goal time you removed from the day.
+- Settings, "Notifications": the hint now says push notifications are not built yet.
 
 ### Removed
+- Settings: "When to plan ahead". Before 20:00 the Daily check plans today, after that tomorrow.
+- The extra points for planning ahead.
 - Test notes under the games, on Rewards and on the bedtime screen.
 - Separate sound packs in Rewards and Settings: sounds come with the tile theme.
 

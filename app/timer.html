@@ -36,7 +36,7 @@
   v0.11.013 F-110: no Undo on the tap screen and no countdown bars (replaces the Undo and bar notes above). Every wait before a
   default happens is 10 minutes (the plan's next tile: "When I forget to tap"). The Sleep screen keeps one Undo until wake-up.
   v0.13.002: sounds (sounds.js, assets/sounds/, they follow the tile theme). A tile: press + release when the tap counts;
-  Sleep Undo; a wait that runs out while you look; missed tap; the reply to it. Settings snd_tap / snd_alert.
+  Sleep Undo; a wait that runs out while you look; missed tap; the reply to it. Switches: Settings › Alarms & notifications (v0.13.005).
   v0.13.003: the running tile tapped again sounds like any tap; Undo has its own setting snd_undo (default off).
 -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600&display=swap">
@@ -269,6 +269,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 <script src="screens/checkin.logic.js"></script>   <!-- v0.11.013 F-108: when Check-in / Check-out is offered -->
 <script src="haptics.js"></script>
 <script src="sounds.js"></script>      <!-- v0.13.002: tap and alert sounds (Web Audio) -->
+<script src="notify.js"></script>      <!-- v0.13.005: banners "Missed tap" / "Wait ran out" (the app frame shows them) -->
 <script src="data/selfcare.js"></script>   <!-- 04l/04q5: "Don't care" → short gaps = Chores · Body care -->         <!-- 04l: vibration (Android; skipped where unsupported) -->
 <script>
 (function () {
@@ -545,6 +546,7 @@ function load() {
   if (!snap) snapshot();
 }
 function save() {
+  checkVer++;
   stampChanges(Date.now());                          // real clock (not ?shift), so devices compare fairly
   S.entries.forEach(e => { if (autoStamps[e.id] != null && e.u != null) e.u = Math.min(e.u, autoStamps[e.id]); });   // 04k: your later taps win a merge
   autoStamps = {};
@@ -1544,16 +1546,31 @@ const ALERT_MODES = { tired: 1, 'bed-ask': 1, sleepq: 1, asleep: 1, missed: 1 };
 function alertCheck() {
   const m = mode();
   const fresh = m !== lastAlertMode && ALERT_MODES[m] && lastAlertMode !== null && Date.now() - lastUserAct > 3000;
-  if (fresh && window.TBHaptics) TBHaptics.alert();
+  if (fresh && window.TBHaptics) TBHaptics.alertFor(!!(window.TBSounds && TBSounds.on({ missed: 'missed', 'bed-ask': 'bed', tired: 'bed', sleepq: 'day', asleep: 'day' }[m])));   // vibrates when that sound is off (or always)
   if (window.TBSounds) {   // v0.13.002: a new missed tap wins over a wait that ran out at the same moment
-    if (m === 'missed' && m !== lastAlertMode) { if (fresh && !document.hidden) TBSounds.missed(); }
-    else if (waitRanOut) TBSounds.barout();
+    if (m === 'missed' && m !== lastAlertMode) {
+      if (fresh && !document.hidden) { if (window.TBNotify) TBNotify.alert('missed', missedText, () => TBSounds.missed()); else TBSounds.missed(); }
+    } else if (waitRanOut) {
+      if (window.TBHaptics) TBHaptics.alertFor(TBSounds.on('barout'));
+      if (window.TBNotify) TBNotify.alert('wait', waitText, () => TBSounds.barout()); else TBSounds.barout();
+    }
   }
   waitRanOut = false;
   const missedAt = M.missedMoment(S.entries); if (missedAt) S.flow.missedAt = missedAt;   // kept for the reply sound
   lastAlertMode = m;
 }
 document.addEventListener('pointerdown', () => { lastUserAct = Date.now(); }, true);
+// ---- v0.13.005 banner texts: what the card says, shortened ----
+function missedText() {
+  const span = M.missedSpan(S.entries); if (!span) return UNPLANNED;
+  const why = endedWhy(span).split(',')[0];
+  return UNPLANNED + ' · ' + (why || 'since ' + when(span.since));
+}
+// a wait ran out: the line the card gets now, else the card that was waiting (still on screen at this moment)
+function waitText() {
+  if (rewardMsg) return rewardMsg;
+  return ['.label', '.name'].map(q => { const n = $('hero').querySelector(q); return n ? n.textContent.trim() : ''; }).filter(Boolean).join(' · ') || UNPLANNED;
+}
 // ---- v0.13.002 sounds: the big tile only (F-136: the tiles under Pick are silent). A scroll ends in no click, so no release. ----
 let keyTap = false;                 // this click came from the keyboard: it has no finger-down before it
 const tileUnder = el => el && el.closest ? el.closest('[data-hero]') : null;
@@ -1572,11 +1589,21 @@ function tileAgain() { const snd = window.TBSounds; if (snd) releaseSoon(() => s
 let waitRanOut = false, loading = false;
 function ranOut(due, t) { if (M.waitHeard(due, t, loading || document.hidden)) waitRanOut = true; }
 // ---- v0.11.013 F-108: the one check button ----
+// F-139: worked out at most once a minute, and again after a change (checkVer: own taps, or data from another screen)
+let checkVer = 0, checkSeen = '', checkHit = null;
 function checkDue(t) {
   const C = window.TBCheckin, T = window.TBData; if (!C || !T) return null;
-  const daystart = T.setting('daystart', '04:00'), date = C.dayKey(t, C.hmMin(daystart));
-  const bed = Math.round((ENV.day(date).bed - C.midnight(date)) / 60000);
-  return C.due({ now: t, planahead: T.setting('planahead', 'before'), daystart, bed, entries: S.entries, checkins: T.list('checkin') });
+  const key = Math.floor(t / 60000) + '|' + checkVer;
+  if (key === checkSeen) return checkHit;
+  checkSeen = key; checkHit = null;
+  try {
+    const o = { now: t, daystart: T.setting('daystart', '04:00'), chk_am: T.setting('chk_am', '08:00'), chk_pm: T.setting('chk_pm', '20:00'), entries: S.entries, checkins: T.list('checkin') };
+    if (!C.due(Object.assign({ open: 1 }, o))) return null;   // the cheap reasons first: asleep, done, too early
+    const g = C.gather({ data: T, PL: window.TBPlansLogic, PE: window.TBPlanEngine, SL: window.TBSleep, now: t, entries: S.entries });
+    const left = C.toDo({ rows: g.rows, reopen: g.reopen, items: g.all, answers: g.answers });
+    checkHit = C.due(Object.assign(o, left, { gapsToday: g.gapsToday }));
+  } catch (e) { console.warn('daily check button:', e); }
+  return checkHit;
 }
 function renderCheck() {
   const b = $('check'), d = checkDue(now());
@@ -1883,14 +1910,14 @@ function applyLook(T) {
   const idle = String(g('idle', '2')), shadow = String(g('shadow', 'drop')), b = document.body;
   b.classList.remove('idle-0', 'idle-1', 'idle-2', 'idle-3', 'shadow-none', 'shadow-soft', 'shadow-drop');
   b.classList.add('idle-' + (/^[0-3]$/.test(idle) ? idle : '2'), 'shadow-' + (['none', 'soft', 'drop'].includes(shadow) ? shadow : 'drop'));
-  if (window.TBHaptics) TBHaptics.configure({ vibrate: g('vibrate', true), pattern: g('vibpat', 'short') });
-  const on = v => v !== false && v !== 'false';
   const yes = v => v === true || v === 'true';
-  if (window.TBSounds) TBSounds.configure({ theme: THEME, tap: on(g('snd_tap', true)), alert: on(g('snd_alert', true)), undo: yes(g('snd_undo', false)) });
+  if (window.TBHaptics) TBHaptics.configure({ vibrate: g('vibrate', true), pattern: g('vibpat', 'short'), always: yes(g('vibalways', false)) });
+  if (window.TBSounds) TBSounds.use(g, 'assets/sounds/');   // v0.13.005: one place reads the sound switches
   if (window.TBThemes && !$('themeCss')) { const s = document.createElement('style'); s.id = 'themeCss'; s.textContent = TBThemes.CSS; document.head.appendChild(s); }
 }
 function links() {
   dayCache = {};
+  checkVer++;
   const T = window.TBData; if (!T) return;
   try {
     if (window.TBDefaults) TBDefaults.ensure(T);
