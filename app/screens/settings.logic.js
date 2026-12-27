@@ -24,11 +24,11 @@
 
   /* 04q6 (2026-12-03): plan settings the engine reads (app/data/plan_engine.js → TBPlanEngine.SETTINGS).
      PLAN_DEF is a copy for when the engine file is not loaded (tests check it still matches the engine).
-     Stored types match the engine: numbers in minutes (workmin, workfrom, workto), planday 0 = Mon … 6 = Sun, booleans. */
+     Stored types match the engine: numbers in minutes (workmin, workfrom, workto), booleans. */
   // v0.11.007 F-095: workfixed (false = "No fixed hours") and workdays (weekday digits, Mon = 0 … Sun = 6; '01234' = Mon–Fri)
-  const PLAN_KEYS = ['slider', 'autofill', 'planday', 'workmin', 'workfrom', 'workto', 'workfixed', 'workdays'];
-  const PLAN_DEF = { slider: 'low', autofill: true, planday: 6, workmin: 480, workfrom: 540, workto: 1080, workfixed: true, workdays: '01234' };
-  const NUM_KEYS = ['planday', 'workmin', 'workfrom', 'workto'], BOOL_KEYS = ['autofill', 'workfixed'];
+  const PLAN_KEYS = ['slider', 'autofill', 'workmin', 'workfrom', 'workto', 'workfixed', 'workdays'];
+  const PLAN_DEF = { slider: 'low', autofill: true, workmin: 480, workfrom: 540, workto: 1080, workfixed: true, workdays: '01234' };
+  const NUM_KEYS = ['workmin', 'workfrom', 'workto'], BOOL_KEYS = ['autofill', 'workfixed'];
   // workdays → the stored form: unique digits 0–6, sorted ('4310' → '0134'); nothing readable → Mon–Fri. Old settings without it → Mon–Fri.
   function workdaysStr(v) {
     const s = Array.isArray(v) ? v.join('') : String(v == null ? '' : v);
@@ -90,7 +90,9 @@
     return { def: [...all].filter(r => !changed.has(r)), changed: [...changed] };
   }
 
-  const api = { rowStates, workdaysStr, toggleWorkday, pending, resetCount, resetText, resetAll, makeBackup, readBackup, applyBackup, PLAN_KEYS, PLAN_DEF, planDefaults, coerce, clock, minutes, lenParts, lenFrom, workCheck };
+  // F-156: the version and build shown in Settings. Raise it together with VERSION in sw.js (tests fail if they differ).
+  const APP_VERSION = 'v0.14.001';
+  const api = { APP_VERSION, rowStates, workdaysStr, toggleWorkday, pending, resetCount, resetText, resetAll, makeBackup, readBackup, applyBackup, PLAN_KEYS, PLAN_DEF, planDefaults, coerce, clock, minutes, lenParts, lenFrom, workCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBSettingsLogic = api;
 })(typeof self !== 'undefined' ? self : this);

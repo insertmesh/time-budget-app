@@ -56,13 +56,13 @@ TBG.GAMES.road = (st, S) => {
     w.pcs.forEach(p => { const s = spot(p), c = w.c * s.z; p.cells.forEach(([a, b]) => { const d = Math.max(Math.abs(x - s.x - (a + .5) * c), Math.abs(y - s.y - (b + .5) * c)) - c / 2; if (d < Math.min(bd, p.at ? 0 : 14)) { bd = d; best = p; } }); });
     if (best) { const s = spot(best); hold = { p: best, x, y, x0: x, y0: y, dx: (x - s.x) / s.z, dy: (y - s.y) / s.z + (best.at ? 0 : 26), from: best.at, moved: false }; }
   }
-  function move(x, y) { if (!hold) return; hold.x = x; hold.y = y; if (!hold.moved && Math.hypot(x - hold.x0, y - hold.y0) > 8) { hold.moved = true; hold.p.at = null; } }
+  function move(x, y) { if (!hold) return; hold.x = x; hold.y = y; if (!hold.moved && Math.hypot(x - hold.x0, y - hold.y0) > 8) { hold.moved = true; hold.p.at = null; TBG.sfx('grab'); } }
   function up() {
     if (!hold) return; const { p, moved } = hold, t = target(); hold = null;
-    if (!moved) { if (p.at) p.at = null; else p.cells = turn(p.cells); return; }
-    p.at = t; if (w.pcs.every(q => q.at)) { w.phase = 'go'; w.t = 0; w.packed++; w.pay = TBG.cleared(w.level); w.won += w.pay; S.road = w.level + 1; hud(); }
+    if (!moved) { TBG.sfx(p.at ? 'back' : 'turn'); if (p.at) p.at = null; else p.cells = turn(p.cells); return; }
+    p.at = t; TBG.sfx(t ? 'put' : 'back'); if (w.pcs.every(q => q.at)) { w.phase = 'go'; w.t = 0; TBG.sfx('shut'); w.packed++; w.pay = TBG.cleared(w.level); w.won += w.pay; S.road = w.level + 1; hud(); }
   }
-  function tick(dt) { T += dt; if (w && w.phase !== 'over') { w.t += dt; if (w.phase === 'pack' && CLOCK(w.level)) { w.left -= dt; hud(); if (w.left <= 0) { hold = null; w.phase = 'go'; w.t = 0; w.late = true; hud(); } } if (w.phase === 'go') { if (w.t > .9 && !w.said) { w.said = true; TBG.banner(st, w.late ? 'Too late!' : 'Off we go!', w.pay ? '+' + w.pay : ''); } if (w.t > 3.2) { w.said = false; if (w.boot >= BOOTS) return result(); w.boot++; const next = w.level + (w.late ? 0 : 1); w.left = CLOCK(next); load(next); TBG.banner(st, 'Level ' + w.level); } } } draw(); }
+  function tick(dt) { T += dt; if (w && w.phase !== 'over') { w.t += dt; if (w.phase === 'pack' && CLOCK(w.level)) { w.left -= dt; hud(); if (w.left <= 0) { hold = null; w.phase = 'go'; w.t = 0; TBG.sfx('late'); w.late = true; hud(); } } if (w.phase === 'go') { if (w.t > .9 && !w.said) { w.said = true; if (!w.late) TBG.sfx('off'); TBG.banner(st, w.late ? 'Too late!' : 'Off we go!', w.pay ? '+' + w.pay : ''); } if (w.t > 3.2) { w.said = false; if (w.boot >= BOOTS) return result(); w.boot++; const next = w.level + (w.late ? 0 : 1); w.left = CLOCK(next); load(next); TBG.banner(st, 'Level ' + w.level); } } } draw(); }
   function draw() {
     g.setTransform(k, 0, 0, k, 0, 0); const L = w ? w.level : S.road || 1; art.back({ H, T, level: L, belt: w ? w.y + w.rows * w.c + 44 : 330 });
     const v = w || { x: 80, y: TOP, cols: 4, rows: 3, c: 50, wall: new Set(), pcs: [], phase: '' }, drive = v.phase === 'go' ? Math.max(0, v.t - 1) / 2 : v.phase === 'over' ? 1 : 0, box = { x: v.x, y: v.y, w: v.cols * v.c, h: v.rows * v.c, c: v.c, cols: v.cols, rows: v.rows, wall: v.wall };

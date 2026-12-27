@@ -20,12 +20,12 @@ TBG.GAMES.paint = (st, S) => {
   const ro = new ResizeObserver(() => { size(); draw(); }); ro.observe(cv);
   const spot = () => { const s = Math.min(320, H - 76 - 142); return { x: 180 - s / 2, y: 76, s }; };
   function start(limit) {
-    let a; do a = ACTS[Math.random() * ACTS.length | 0]; while (a[0] === last); last = a[0]; pad.clear(); w = { a: a[0], c: a[1], limit, t: limit, phase: 'draw' }; tools.hidden = false; pick(); hud();
+    let a; do a = ACTS[Math.random() * ACTS.length | 0]; while (a[0] === last); last = a[0]; pad.clear(); w = { a: a[0], c: a[1], limit, t: limit, phase: 'draw' }; TBG.sfx('start'); tools.hidden = false; pick(); hud();
   }
   function hud() { $('#cnt').innerHTML = w ? `<img src="tiles/${S.tiles}_${w.c}.webp" alt="">${w.a}` : ''; $('#spare').textContent = w && w.limit ? Math.ceil(w.t) : ''; }
   function pick() { tools.querySelectorAll('[data-c]').forEach((b, i) => b.setAttribute('aria-pressed', i === col)); tools.querySelectorAll('[data-w]').forEach((b, i) => b.setAttribute('aria-pressed', i === wid)); }
   function finish() {
-    if (!w || w.phase !== 'draw') return; w.phase = 'done'; pad.up(); tools.hidden = true; const empty = !pad.list.length; $('#spare').textContent = '';
+    if (!w || w.phase !== 'draw') return; w.phase = 'done'; pad.up(); tools.hidden = true; const empty = !pad.list.length; TBG.sfx(empty ? 'undo' : 'done'); $('#spare').textContent = '';
     if (empty) S.rounds++; else { read().unshift({ a: w.a, c: w.c, l: LOOK, s: pad.list.map(s => ({ c: s.c, w: s.w, p: s.p })) }); S.gallery.length = Math.min(120, S.gallery.length); write(); }
     TBG.panel(st, `<h1>${empty ? 'Blank page' : 'In the gallery!'}</h1><p class="pay">${TBG.left()}</p>`, [['Gallery', () => open()], ...again().map(b => b.concat(true)), ['Done', () => { w = null; hud(); intro(); }, true]]);
   }
@@ -54,7 +54,7 @@ TBG.GAMES.paint = (st, S) => {
   cv.addEventListener('pointerdown', e => { if (!w || w.phase !== 'draw' || id !== null) return; const [x, y] = at(e); if (x < -6 || y < -6 || x > 326 || y > 326) return; id = e.pointerId; try { cv.setPointerCapture(id); } catch (q) { } pad.down(Math.max(0, Math.min(320, x)), Math.max(0, Math.min(320, y)), art.colours[col], SIZES[wid]); });
   cv.addEventListener('pointermove', e => { if (e.pointerId !== id) return; (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]).forEach(q => pad.move(...at(q))); });
   const lift = e => { if (e.pointerId === id) { id = null; pad.up(); } }; cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
-  tools.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) col = +b.dataset.c; if (b.dataset.w) wid = +b.dataset.w; if (b.id === 'undo') pad.undo(); if (b.id === 'ready') finish(); pick(); });
+  tools.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) col = +b.dataset.c; if (b.dataset.w) wid = +b.dataset.w; if (b.dataset.c || b.dataset.w) TBG.sfx('pick'); if (b.id === 'undo') { TBG.sfx('undo'); pad.undo(); } if (b.id === 'ready') finish(); pick(); });
   size(); hud(); const halt = TBG.loop(tick); if (S.time !== 'night') intro();
   TBG.debug = () => ({ w, pad, open, gallery: read(), finish });
   return () => { halt(); close1(); ro.disconnect(); };

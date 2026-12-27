@@ -11,6 +11,7 @@
 <script src="../data/reward_store.js"></script>   <!-- v0.13.003 F-132: unlocks of this session -->
 <script src="../data/holidays.js"></script><script src="../data/plan_engine.js"></script>   <!-- 04q6: plan setting defaults (TBPlanEngine.SETTINGS); precached by sw.js -->
 <script src="settings.logic.js"></script>
+<script src="games.list.js"></script>   <!-- F-146: the game keys and their sound setting (TBGameSounds) -->
 <script src="abar.js"></script>   <!-- F-083: same bar look as Plans (TBBar.css) -->
 <script src="../haptics.js"></script>   <!-- 04l: vibration test -->
 <script src="../sounds.js"></script>    <!-- v0.13.002: sound tests -->
@@ -271,7 +272,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     <div class="sec" id="s-day"><h2>Day &amp; sleep</h2></div>
     <div class="card">
       <div class="row" data-key="daystart">
-        <div class="top"><span class="name">New day starts at<span class="deflbl">default</span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="daystart"></div>
+        <div class="top"><span class="name">New day starts at<span class="deflbl">default</span></span><input type="text" inputmode="numeric" maxlength="5" enterkeyhint="done" data-t24 data-time="daystart"></div>
         <div class="hint">Staying up past midnight still counts as the evening before. Morning steps start at the first open after this time.</div>
       </div>
     </div>
@@ -293,11 +294,11 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         <div class="top"><span class="name">Suggest may use sleep time<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="sleep_suggest" aria-label="Suggest may use sleep time"></button></div>
       </div>
       <div class="row" data-key="bed">
-        <div class="top"><span class="name">Usual bedtime<span class="deflbl">default</span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="bed"></div>
+        <div class="top"><span class="name">Usual bedtime<span class="deflbl">default</span></span><input type="text" inputmode="numeric" maxlength="5" enterkeyhint="done" data-t24 data-time="bed"></div>
         <div class="hint">Fills new plans and days without a plan. On a planned day the Sleep tile comes up at the plan's bedtime.</div>
       </div>
       <div class="row" data-key="wake">
-        <div class="top"><span class="name">Usual wake-up<span class="deflbl">default</span></span><input type="text" inputmode="numeric" maxlength="5" data-t24 data-time="wake"></div>
+        <div class="top"><span class="name">Usual wake-up<span class="deflbl">default</span></span><input type="text" inputmode="numeric" maxlength="5" enterkeyhint="done" data-t24 data-time="wake"></div>
         <div class="hint">Not linked to bedtime. <span id="usualSleep"></span></div>
       </div>
       <div class="row" data-key="sleep_after">
@@ -367,6 +368,11 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         <div class="hint">Push: Not built yet (planned).</div>
       </div>
     </div>
+    <div class="card gap" id="gameCard">
+      <div class="row main" data-key="snd_games">
+        <div class="top"><span class="name">All game sounds<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="snd_games" aria-label="All game sounds"></button></div>
+      </div>
+    </div>
     <div class="card gap">
       <div class="row main off">
         <div class="top"><span class="name">All alarm sounds</span><button class="sw" type="button" role="switch" aria-checked="false" aria-label="All alarm sounds" disabled></button></div>
@@ -402,13 +408,13 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         <div class="hint" id="workHint"></div>
         <div class="ctl wk">
           <span class="small"><b>At least</b></span>
-          <span class="len"><input type="text" inputmode="numeric" maxlength="2" data-len="workmin" data-part="h" aria-label="Work minimum, hours"> h <input type="text" inputmode="numeric" maxlength="2" data-len="workmin" data-part="m" aria-label="Work minimum, minutes"> min</span>
+          <span class="len"><input type="text" inputmode="numeric" maxlength="2" enterkeyhint="done" data-len="workmin" data-part="h" aria-label="Work minimum, hours"> h <input type="text" inputmode="numeric" maxlength="2" enterkeyhint="done" data-len="workmin" data-part="m" aria-label="Work minimum, minutes"> min</span>
           <span class="small">a workday</span>
         </div>
         <div class="ctl wk">
           <span class="small"><b>Usually between</b></span>
-          <input type="text" inputmode="numeric" maxlength="5" data-t24 data-mtime="workfrom" aria-label="Usual work start"> and
-          <input type="text" inputmode="numeric" maxlength="5" data-t24 data-mtime="workto" aria-label="Usual work end">
+          <input type="text" inputmode="numeric" maxlength="5" enterkeyhint="done" data-t24 data-mtime="workfrom" aria-label="Usual work start"> and
+          <input type="text" inputmode="numeric" maxlength="5" enterkeyhint="done" data-t24 data-mtime="workto" aria-label="Usual work end">
         </div>
         <div class="hint warn" id="workWarn" hidden></div>
       </div>
@@ -424,11 +430,6 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
       <div class="row" data-key="autofill">
         <div class="top"><span class="name">Autofill days<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="autofill" aria-label="Autofill days"></button></div>
         <div class="hint" id="autofillHint"></div>
-      </div>
-      <div class="row" data-key="planday">
-        <div class="top"><span class="name">Plan-week day<span class="deflbl">default</span></span></div>
-        <div class="hint">On this day Plans → Goals asks you to plan the week ("Something came up" → Unplanned time: Suggest). You can do it any other day too.</div>
-        <div class="ctl"><span class="seg" data-seg="planday"><button type="button" data-v="0">Mon</button><button type="button" data-v="1">Tue</button><button type="button" data-v="2">Wed</button><button type="button" data-v="3">Thu</button><button type="button" data-v="4">Fri</button><button type="button" data-v="5">Sat</button><button type="button" data-v="6">Sun</button></span></div>
       </div>
       <div class="row" data-key="chains">
         <div class="top"><span class="name">Suggestion chains<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="chains" aria-label="Suggestion chains"></button></div>
@@ -518,6 +519,9 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
         <div class="top"><span class="name">About</span></div>
         <div class="datarow"><button class="btn sm" type="button" data-act="rules">Rules</button></div>
       </div>
+      <div class="row">
+        <div class="top"><span class="name">Version</span><span class="small" id="appVer"></span></div>
+      </div>
     </div>
 
     <p class="small muted" style="text-align:center">Settings are saved on this device and synced with Google Drive when Sync is on.</p>
@@ -539,7 +543,7 @@ const DEF = {
   sleep_suggest: false,               // v0.11.011 F-097
   untap: 'C', gap: '10', gapto: 'next',
   forget: 'BC', forget_min: '10',     // 04k: when I forget to tap (BC = Ask me, A = Autopilot)
-  ...TBSettingsLogic.planDefaults(window.TBPlanEngine && TBPlanEngine.SETTINGS),   // 04q6: slider, autofill, planday, workmin, workfrom, workto (engine types)
+  ...TBSettingsLogic.planDefaults(window.TBPlanEngine && TBPlanEngine.SETTINGS),   // 04q6: slider, autofill, workmin, workfrom, workto (engine types)
   chains: true, chainwhen: 'unplanned',
   selfcare: 'log', toilet: false, bath: 'chill',
   comments: true, theme: 'felt', plain: false,
@@ -548,6 +552,7 @@ const DEF = {
   // v0.13.005 F-135: alarms & notifications (the sound and banner switches = TBSounds.DEF)
   notif: true,
   ...(window.TBSounds && TBSounds.DEF),
+  snd_games: TBGameSounds.all(false),   // F-146: one '1' / '0' per game; kept in 'tbg.sound', not in the settings records
   al_next_lead: '0', al_next_which: 'all', chk_am: '08:00', chk_pm: '20:00',
   vibrate: true, vibpat: 'short', vibalways: false
 };
@@ -565,7 +570,7 @@ const NOTEROWS = [
 $('uiCard').insertAdjacentHTML('beforeend', UIROWS.map(([k, n]) =>
   `<div class="row" data-key="${k}" data-ui="${k}"><div class="top"><span class="name">${n}<span class="deflbl">default</span></span><span class="tools"><button class="textlink" type="button" data-test="${k}" aria-label="Test ${n}">▶ test</button><button class="sw" type="button" role="switch" data-sw="${k}" aria-label="${n}"></button></span></div></div>`).join(''));
 const segLine = (label, key, opts) => `<div class="line"><span class="small"><b>${label}</b></span><span class="seg" data-seg="${key}">${opts.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</span></div>`;
-const timeBox = (label, key) => `<label>${label} <input type="text" inputmode="numeric" maxlength="5" autocomplete="off" data-chk="${key}" aria-label="Daily check, ${label.toLowerCase()}"></label>`;
+const timeBox = (label, key) => `<label>${label} <input type="text" inputmode="numeric" maxlength="5" autocomplete="off" enterkeyhint="done" data-chk="${key}" aria-label="Daily check, ${label.toLowerCase()}"></label>`;
 $('noteCard').insertAdjacentHTML('beforeend', NOTEROWS.map(([k, n]) => {
   const extra = k === 'next' ? `<div class="sub">${segLine('When', 'al_next_lead', [['0', 'at the change'], ['5', '5 min before'], ['10', '10 min before']])}${segLine('For', 'al_next_which', [['all', 'all planned blocks'], ['fixed', 'only fixed times']])}</div>`
     : k === 'check' ? `<div class="times">${timeBox('Morning', 'chk_am')}${timeBox('Evening', 'chk_pm')}</div>` : '';
@@ -589,18 +594,19 @@ let S = { ...DEF };
 TBDefaults.ensure(TBData);
 let saved = {};
 const SL = TBSettingsLogic;
+$('appVer').textContent = SL.APP_VERSION;
 function loadSettings() { const snd = window.TBSounds ? TBSounds.read((k, d) => TBData.setting(k, d)) : {};   // v0.13.005: never-saved switches take over the old choices
-  Object.keys(DEF).forEach(k => { S[k] = k in snd ? snd[k] : TBData.setting(k, DEF[k]); if (SL.PLAN_KEYS.includes(k)) S[k] = SL.coerce(k, S[k]); if (k === 'forget' && S[k] !== 'A') S[k] = 'BC'; if (k === 'sleep_suggest') S[k] = TBSleep.mayUse(S[k]); saved[k] = S[k]; }); keepIdeal(); saved.sleep_ideal = S.sleep_ideal; }
+  Object.keys(DEF).forEach(k => { S[k] = k in snd ? snd[k] : TBData.setting(k, DEF[k]); if (SL.PLAN_KEYS.includes(k)) S[k] = SL.coerce(k, S[k]); if (k === 'forget' && S[k] !== 'A') S[k] = 'BC'; if (k === 'sleep_suggest') S[k] = TBSleep.mayUse(S[k]); saved[k] = S[k]; }); S.snd_games = saved.snd_games = TBGameSounds.read(); keepIdeal(); saved.sleep_ideal = S.sleep_ideal; }
 // 04o fix: write a snapshot. Each setSetting can fire onChange → loadSettings(), which used to reset the other unsaved keys (two keys changed at once lost the second).
 let selfSave = false;   // F-090: our own save fires onChange too; it must not reset the bar snapshot
-function saveSettings() { const ch = Object.keys(DEF).filter(k => !eq(S[k], saved[k])).map(k => [k, S[k]]); ch.forEach(([k, v]) => { saved[k] = v; }); selfSave = true; try { ch.forEach(([k, v]) => TBData.setSetting(k, v)); } finally { selfSave = false; } }
+function saveSettings() { const ch = Object.keys(DEF).filter(k => !eq(S[k], saved[k])).map(k => [k, S[k]]); ch.forEach(([k, v]) => { saved[k] = v; }); selfSave = true; try { ch.forEach(([k, v]) => (k === 'snd_games' ? TBGameSounds.write(v) : TBData.setSetting(k, v))); } finally { selfSave = false; } }
 function owned() { const o = new Set(['felt'].concat(TBDefaults.freeThemes ? TBDefaults.freeThemes() : []));   /* 04m row 14: free themes */ (window.TBRewardStore || TBData).list('reward_unlock').forEach(r => { if (r.kind === 'theme') o.add(r.id.replace(/^theme_/, '')); }); return o; }
 loadSettings();
 if (window.TBBar) TBBar.css(document);
 let last = { ...S };   // F-090: values after the last change; render() turns every difference into one bar step
 // v0.11.012 F-103: saved at once; Done / Undo / Reset all on the bar
 const BAR = TBBar.create({ page: 'settings', always: true, render: () => render(), paint: () => paintBar(), reset: () => resetEverything(),
-  apply: d => { clearMarks(); Object.keys(d).forEach(k => { S[k] = d[k]; }); last = { ...S }; } });
+  apply: d => { if (d.sent) { restoreSent(d); return; } clearMarks(); Object.keys(d).forEach(k => { S[k] = d[k]; }); last = { ...S }; } });
 // v0.13.005: a wrong time stays in its box, marked, until a good one is typed (or Undo / Reset all)
 function clearMarks() { document.querySelectorAll('[data-chk]').forEach(i => { i.classList.remove('bad'); i.removeAttribute('aria-invalid'); }); }
 function resetEverything() {   // "Reset all": every setting to its default, one step on the bar
@@ -615,6 +621,7 @@ function resetEverything() {   // "Reset all": every setting to its default, one
 function valueText(k, v) {   // how the page shows a value ('' = not at hand)
   if (k === 'holiday_country') return v ? ((holCountries().find(c => c.code === v) || {}).name || v) : 'Off';
   if (k === 'holiday_region') return '';
+  if (k === 'snd_games') return TBGameSounds.anyOn(v) ? 'on' : 'off';
   if (typeof v === 'boolean') return v ? 'on' : 'off';
   const b = document.querySelector(`[data-seg="${k}"] [data-v="${v}"], [data-opts="${k}"] [data-v="${v}"]`);
   if (b) { const t = b.querySelector('.t') || b; return [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(); }
@@ -693,7 +700,7 @@ function render() {
   const le = localStorage.getItem('sam10.timeBudget.local.lastExport'); if ($('lastExport')) $('lastExport').textContent = le || 'never';
   document.querySelectorAll('[data-seg]').forEach(g => g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', eq(S[g.dataset.seg], b.dataset.v))));
   document.querySelectorAll('[data-opts]').forEach(g => g.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', eq(S[g.dataset.opts], b.dataset.v))));
-  document.querySelectorAll('[data-sw]').forEach(b => b.setAttribute('aria-checked', !!S[b.dataset.sw]));
+  document.querySelectorAll('[data-sw]').forEach(b => b.setAttribute('aria-checked', b.dataset.sw === 'snd_games' ? TBGameSounds.anyOn(S.snd_games) : !!S[b.dataset.sw]));
   // v0.13.005 F-135: "Notifications" off greys the Banner buttons, a main switch off greys what it covers (choices are kept)
   document.querySelectorAll('[data-chip]').forEach(b => { b.setAttribute('aria-pressed', !!S[b.dataset.chip]); b.disabled = b.dataset.chip.endsWith('_banner') ? !S.notif : !S.snd_note_all; });
   document.querySelectorAll('[data-ui]').forEach(r => { r.classList.toggle('off', !S.snd_ui_all); r.querySelector('.sw').disabled = !S.snd_ui_all; });
@@ -787,9 +794,10 @@ document.addEventListener('click', e => {
     keepIdeal();   // v0.11.011 F-097
     render(); return;
   }
-  if (g && b.dataset.v !== undefined) { S[g.dataset.seg] = SL.coerce(g.dataset.seg, b.dataset.v); render(); return; }   // 04q6: planday stays a number
+  if (g && b.dataset.v !== undefined) { S[g.dataset.seg] = SL.coerce(g.dataset.seg, b.dataset.v); render(); return; }   // 04q6: number settings stay numbers
   if (o && o.dataset.opts === 'theme' && window.TBRewardStore) TBRewardStore.themePicked(b.dataset.v);   // v0.13.003: your own pick survives a restart
   if (o && b.dataset.v !== undefined) { S[o.dataset.opts] = SL.coerce(o.dataset.opts, b.dataset.v); render(); return; }
+  if (b.dataset.sw === 'snd_games') { S.snd_games = TBGameSounds.all(!TBGameSounds.anyOn(S.snd_games)); render(); return; }   // F-146: all games on / off
   if (b.dataset.sw) { S[b.dataset.sw] = !S[b.dataset.sw]; render(); return; }
   if (b.dataset.wd !== undefined) {   // v0.11.007 F-095: tick / untick a workday (at least one stays)
     const next = SL.toggleWorkday(S.workdays, b.dataset.wd);
@@ -802,7 +810,8 @@ document.addEventListener('click', e => {
   if (b.dataset.to) { $(b.dataset.to).scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
 });
 document.addEventListener('focusin', e => { if (e.target.dataset && e.target.dataset.chk) e.target.select(); });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.chk) e.target.blur(); });
+// the keyboard's end key on a time or length box = leave it = save (data-t24 boxes: time24.js)
+['keydown', 'keyup'].forEach(t => document.addEventListener(t, e => { const d = e.target.dataset; if (e.key === 'Enter' && d && (d.chk || d.len)) e.target.blur(); }));
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.time) { S[t.dataset.time] = t.value; render(); }
@@ -952,10 +961,23 @@ $('sentBtn').addEventListener('click', async () => {
   const b = $('sentBtn');
   if (sentArm === null) { sentArm = setTimeout(sentDisarm, 5000); b.textContent = 'Tap again to remove'; b.classList.add('armed'); return; }
   sentDisarm(); b.disabled = true;
-  try { const n = (await TBCal.removeSent()).deleted; toast(n + (n === 1 ? ' sent plan removed.' : ' sent plans removed.')); }
-  catch (e) { toast('Not removed from Google Calendar: ' + (e.type === 'expired' ? 'Sign-in ran out. Tap again.' : TBCalLogic.errorText(e))); }
+  const undo = {};
+  let n = null;
+  try { n = (await TBCal.removeSent(undo)).deleted; }
+  catch (e) { toast('Not removed from Google Calendar: ' + sentError(e)); n = (undo.events && undo.events.length) || null; }   // stopped halfway: what is gone can be undone
   finally { b.disabled = false; sentShow(); }
+  if (n === null) return;
+  const what = n + (n === 1 ? ' sent plan removed.' : ' sent plans removed.');   // F-151: on the bar, no pop-up
+  BAR.add({ what, data: { what, sent: undo } }); paintBar();
 });
+const sentError = e => (e.type === 'expired' ? 'Sign-in ran out. Tap again.' : TBCalLogic.errorText(e));
+// F-152: Undo of that step. A tap, so Google may ask to sign in; what could not be made again stays on the bar.
+async function restoreSent(d) {
+  $('sentBtn').disabled = true;
+  try { await TBCal.restoreSent(d.sent); }
+  catch (e) { toast(sentError(e)); BAR.putBack({ what: d.what, data: d }); }
+  finally { $('sentBtn').disabled = false; sentShow(); paintBar(); }
+}
 $('calNow').addEventListener('click', async () => {
   const b = $('calNow'); b.disabled = true; calShow('Syncing…');
   try { calShow('Done: ' + TBCalLogic.resultText(await TBCal.syncNow())); }
@@ -964,6 +986,15 @@ $('calNow').addEventListener('click', async () => {
 });
 
 render();
+// F-146: a game changed its own sound → show it, without a step on the bar
+function gameSoundsShow() {
+  const v = TBGameSounds.read();
+  if (v === S.snd_games) return;
+  S.snd_games = saved.snd_games = last.snd_games = v; render();
+}
+window.addEventListener('storage', e => { if (e.key === TBGameSounds.KEY || e.key === null) gameSoundsShow(); });
+window.addEventListener('pageshow', gameSoundsShow);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) gameSoundsShow(); });
 TBData.onChange(w => { if (w === 'records' && !selfSave) { loadSettings(); last = { ...S }; render(); } });
 })();
 </script>

@@ -130,7 +130,7 @@ body.play #stage { flex: 1; min-height: 0; width: 100%; }
 .nn .core b { position: absolute; top: 172px; left: 50%; translate: -50%; width: max-content; padding: 3px 14px; font-size: 19px; line-height: 1.25; background: var(--gp); z-index: 3; }
 .pest { position: absolute; left: 0; top: 0; width: 112px; height: 112px; margin: -56px 0 0 -56px; padding: 0; will-change: transform; z-index: 2; }
 .pest .bug { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.pest i { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; display: grid; place-items: center; } .pest i svg { width: 27px; height: 27px; }
+.pest i { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; display: grid; place-items: center; } .pest i svg { width: 42px; height: 42px; }
 .pest span { position: absolute; left: 50%; bottom: -8px; translate: -50%; width: max-content; padding: 2px 9px; font-size: 15px; line-height: 1.25; }
 .pest.stuck::after { content: attr(data-left) "\00d7"; position: absolute; right: 2px; top: -4px; min-width: 38px; padding: 3px 6px; border-radius: 20px; background: var(--go); color: var(--gt); font: 900 19px/1.3 Figtree, sans-serif; }
 .leg { animation: leg .22s infinite alternate; } .l2 { animation-delay: -.22s; } .stuck .leg { animation-duration: .5s; } @keyframes leg { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
@@ -142,7 +142,7 @@ body.play #stage { flex: 1; min-height: 0; width: 100%; }
 #stage[data-g=notnow][data-design=b] { --gi: #fdeebd; --go: #ffd23f; --gt: #0a0b10; --gp: #0a0b10; --gpay: #ffb84d; background: #0a0b10; }
 #stage[data-g=notnow][data-design=b] :is(h1, .hud, .core b, .go, .say) { font-family: "Uncial Antiqua", serif; font-weight: 400; letter-spacing: 0; }
 #stage[data-g=notnow][data-design=b] .panel { border: 3px solid #e9c75a; border-radius: 120px 120px 6px 6px / 46px 46px 6px 6px; padding: 28px 24px 18px; text-align: center; } #stage[data-g=notnow][data-design=b] .hud > * { border-radius: 4px; }
-[data-design=b] .pest span { background: #0a0b10; color: #fdeebd; border-radius: 4px; font-weight: 800; } [data-design=b] .pest i { background: #fdf3d0; color: #0a0b10; border: 2.5px solid #0a0b10; margin-left: -16px; }
+[data-design=b] .pest span { background: #0a0b10; color: #fdeebd; border-radius: 4px; font-weight: 800; } [data-design=b] .pest i { background: #fdf3d0; color: #0a0b10; border: 2.5px solid #0a0b10; }
 [data-design=b] .nn .core img { border-radius: 26px; }
 
 /* ---------- Jam session ---------- */
@@ -204,3 +204,21 @@ body.play #stage { flex: 1; min-height: 0; width: 100%; }
 
 /* ?game=...: one game only, no list on top */
 .solo #games { display: none; }
+
+/* time bar: What took longer? level 3, Copy it while drawing */
+.tbar { position: absolute; z-index: 5; top: 58px; left: 16px; right: 16px; height: 10px; border-radius: 6px; background: var(--gp); overflow: hidden; pointer-events: none; } .tbar[hidden] { display: none; }
+.tbar i { display: block; height: 100%; border-radius: inherit; background: var(--go); transform-origin: 0 0; } .tbar.hot i { background: #d3202e; }
+#stage[data-g=longer][data-design=b] .tbar { background: #161412; border-radius: 0; }
+.go:disabled { opacity: .4; }
+/* Not now!: the 5 pictures before the round */
+.nnlook { position: absolute; z-index: 8; left: 16px; right: 16px; bottom: 16px; padding: 16px 16px 20px; border-radius: 22px; background: var(--gp); color: var(--gi); display: grid; gap: 8px; justify-items: center; overflow: hidden; font: inherit; }
+.nnlook b { font-size: 22px; } .nnlook div { display: flex; gap: 14px; margin-bottom: 4px; } .nnlook i { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; background: #fdf3d0; border: 2px solid #22190f; } .nnlook i svg { width: 50px; height: 50px; }
+.nnlook u { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: var(--go); transform-origin: 0 0; animation: nnl 4s linear forwards; } @keyframes nnl { to { transform: scaleX(0); } }
+#stage[data-g=notnow][data-design=a] .nnlook { border: 1.5px solid #2a2118; border-radius: 2px; background: #fbf3dc; } #stage[data-g=notnow][data-design=a] .nnlook b { font-family: "Libre Caslon Text", serif; font-style: italic; font-weight: 400; }
+#stage[data-g=notnow][data-design=b] .nnlook { border: 3px solid #e9c75a; border-radius: 6px; } #stage[data-g=notnow][data-design=b] .nnlook b { font-family: "Uncial Antiqua", serif; font-weight: 400; }
+/* sound icon, top right (games that have sound) */
+.sndbtn { position: absolute; z-index: 10; right: 14px; top: 9px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 14px; background: var(--gp); color: var(--gi); cursor: pointer; }
+.sndbtn[aria-pressed=false] svg { opacity: .7; }
+#stage.snd[data-g][data-design] .hud { padding-right: 68px; } #stage:has(.gal:not([hidden])) .sndbtn { display: none; } #stage.snd #stopjam { right: 68px; }
+#stage[data-g=jam][data-design=a] .sndbtn { background: #0b0c0d; color: #ffb02e; border-radius: 4px; }
+#stage[data-g=party][data-design=b] .sndbtn { border: 2.5px solid #1f3a93; border-radius: 22px 14px 26px 12px / 14px 24px 12px 26px; }

@@ -201,7 +201,7 @@ const REAL = { tap: 1, plans: 1, overviews: 1, rewards: 1, checkin: 1, more: 1, 
 const TITLE = { tap: 'Tap', plans: 'Plans', overviews: 'Overviews', rewards: 'Rewards', more: 'More', categories: 'Categories', goals: 'Goals',
   settings: 'Settings', rules: 'Rules', tour: 'Tour', checkin: 'Daily check', journey: 'Journey', yes: 'Yes-check', sync: 'Sync', feedback: 'Feedback', games: 'Games', game: 'Games', play: 'Games' };
 // v0.11.012 F-102: the pages that have no other fixed place, sorted by name. Goals is in Plans, Sync and Settings are on the Settings tab.
-const MORE = [['categories','▤','Categories'],['checkin','☾','Daily check'],['feedback','✎','Feedback & bugs'],['games','⚄','Games'],['journey','➶','Journey'],['rules','?','Rules'],['tour','▶','Tour']];
+const MORE = [['categories','▤','Categories'],['checkin','☾','Daily check'],['feedback','✎','Feedback & bugs'],['games','⚄','Games'],['journey','➶','Journey'],['plannext','▦','Plan next week'],['rules','?','Rules'],['tour','▶','Tour']];
 const MOCK = { plans: '/02a_plans/plans.html', overviews: '/02c_overviews/overviews.html', rewards: '/02d_rewards/rewards.html',
   settings: '/02e_settings/settings.html', checkin: '/06_checkin/checkin.html', journey: '/07_journey/journey.html' };
 const pathOf = u => decodeURIComponent(new URL(u, location.href).pathname);
@@ -262,6 +262,7 @@ window.addEventListener('message', e => {
   if (m.tbPush === 'feedback') return push('feedback', PAGE.feedback + '?from=app&screen=' + (S.last || 'settings'));   // 04i: preselect the last screen seen (none = Settings all the time)
   if (m.tbPush === 'settings') return openSettings(m.hash);   // v0.11.012 F-101: every way to Settings goes to its tab
   if (m.tbPush === 'more') return openMore();                 // v0.11.012 F-102
+  if (m.tbPush === 'plannext') return openPlanNext();         // F-150
   if (m.tbPush === 'game') {                                  // F-128: only keys from the list reach the address
     const g = GAMES.find(x => x.key === m.game);
     if (g) push(g.optionsPage === false ? 'play' : 'game', PAGE.game + '?game=' + g.key, g.name);
@@ -272,9 +273,9 @@ window.addEventListener('message', e => {
     if (g && cur().id !== 'play') push('play', PAGE.play + '?' + new URLSearchParams({ game: g.key, play: '1', design: m.design === 'b' ? 'b' : 'a', lvl: /^\d{1,2}$/.test(m.lvl) ? m.lvl : '1' }), g.name);
     return;
   }
-  if (m.tbClose) {                                            // F-134: the close button of the running game
+  if (m.tbClose) {                                            // F-134: the close button of the running game · F-149: "Close Daily check"
     const top = cur();
-    if (top.id === 'play' && top.frame && e.source === top.frame.contentWindow) back();
+    if ((top.id === 'play' || top.id === 'checkin') && top.frame && e.source === top.frame.contentWindow) back();
     return;
   }
   if (m.tbPush === 'tap' && !m.hash) return toTap();          // v0.11.013 F-108
@@ -331,6 +332,14 @@ function openSettings(hash) {
   if (key && !loaded) top.url = PAGE.settings + '#' + key;
   S.tab = 'settings'; show();
   if (key && loaded) top.frame.contentWindow.postMessage({ tbGoto: key }, '*');
+}
+// F-150: the Plans tab, Goals on next week
+function openPlanNext() {
+  const st = S.stacks.plans, top = st[0], loaded = !!top.frame;
+  st.splice(1).forEach(e => e.frame && e.frame.remove());
+  if (!loaded) top.url = PAGE.plans + '#goals=next';
+  S.tab = 'plans'; show();
+  if (loaded) top.frame.contentWindow.postMessage({ tbPlanNext: 1 }, '*');
 }
 // v0.11.012 F-102: More = a page on top of the Settings tab
 function openMore() {

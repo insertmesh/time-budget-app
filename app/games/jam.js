@@ -1,6 +1,7 @@
 /* Jam session (reward game): a loop station. Hear a short pattern, play it back in time, and it is recorded and keeps looping under the next one.
    Beat + bass + chords + melody = a finished track = one level. Then the band changes key and gets faster.
-   Harder per level: tempo, more notes, more pads · 3: two bars · 4: on your turn the display shows when, but not which pad.
+   Harder per level: longer patterns with more notes (1 bar, from level 3 two, 4 three, 5 four bars), tempo, more pads.
+   The display always shows every pad to play, so it also works without sound. It has two rows: the bar you are in, and the next one in the other row.
    Sound: Web Audio, made here, no files. Units: 360 wide. Looks: jam.rack.js (A), jam.monsters.js (B). */
 TBG.GAMES.jam = (st, S) => {
   'use strict';
@@ -13,6 +14,7 @@ TBG.GAMES.jam = (st, S) => {
   const PAD = i => { const h = (H - 186) / 2; return { x: 8 + i % 3 * 116, y: 180 + (i / 3 | 0) * h, w: 112, h: h - 6 }; };
 
   // ---- sound; at = seconds from now
+  TBG.onSound = () => audio();
   function audio() {
     if (S.sound === 'off') return; if (ac) { if (ac.resume) ac.resume(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createDynamicsCompressor(); const v = ac.createGain(); v.gain.value = .6; out.connect(v).connect(ac.destination);
@@ -20,12 +22,12 @@ TBG.GAMES.jam = (st, S) => {
   }
   function env(a, t, v, len, up = .006) { a.gain.setValueAtTime(.0001, t); a.gain.exponentialRampToValueAtTime(v, t + up); a.gain.exponentialRampToValueAtTime(.0001, t + len); }
   function tone(at, f, len, type, vol, cut, end, wah) {
-    if (!ac) return; const t = ac.currentTime + at, o = ac.createOscillator(), a = ac.createGain(), l = ac.createBiquadFilter(); o.type = type; o.frequency.setValueAtTime(f, t); if (end) o.frequency.exponentialRampToValueAtTime(end, t + len);
+    if (!ac || S.sound === 'off') return; const t = ac.currentTime + at, o = ac.createOscillator(), a = ac.createGain(), l = ac.createBiquadFilter(); o.type = type; o.frequency.setValueAtTime(f, t); if (end) o.frequency.exponentialRampToValueAtTime(end, t + len);
     if (wah) { l.type = 'bandpass'; l.Q.value = 3; l.frequency.setValueAtTime(420, t); l.frequency.exponentialRampToValueAtTime(cut, t + len * .35); l.frequency.exponentialRampToValueAtTime(500, t + len); vol *= 2.4; o.frequency.setValueAtTime(f * .94, t); o.frequency.exponentialRampToValueAtTime(f, t + .06); }
     else { l.type = 'lowpass'; l.Q.value = 4; l.frequency.setValueAtTime(cut, t); l.frequency.exponentialRampToValueAtTime(Math.max(90, cut * .3), t + len); }
     env(a, t, vol, len, wah ? .03 : .006); o.connect(l).connect(a).connect(out); o.start(t); o.stop(t + len + .02);
   }
-  function hiss(at, len, vol, type, f) { if (!ac) return; const t = ac.currentTime + at, s = ac.createBufferSource(), l = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = noise; l.type = type; l.frequency.value = f; env(a, t, vol, len, .002); s.connect(l).connect(a).connect(out); s.start(t); s.stop(t + len + .02); }
+  function hiss(at, len, vol, type, f) { if (!ac || S.sound === 'off') return; const t = ac.currentTime + at, s = ac.createBufferSource(), l = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = noise; l.type = type; l.frequency.value = f; env(a, t, vol, len, .002); s.connect(l).connect(a).connect(out); s.start(t); s.stop(t + len + .02); }
   const hz = (semi, base) => base * 2 ** ((semi + (w ? w.key : 0)) / 12), PENTA = [0, 3, 5, 7, 10, 12], CHORD = [[0, 3, 7], [3, 7, 10], [5, 8, 12], [7, 10, 14], [8, 12, 15], [10, 14, 17]];
   const kick = (at, v = .7) => tone(at, 150, .2, 'sine', v, 900, 42);
   function sound(L, i, at = 0, v = 1) {
@@ -38,11 +40,11 @@ TBG.GAMES.jam = (st, S) => {
   // ---- game: time runs in loops of `steps` eighth notes; every loop has one phase
   const pick = (a, n) => a.slice().sort(() => Math.random() - .5).slice(0, n);
   function pattern() {
-    const L = w.level, n = [3, 4, 6, 6, 8, 9][Math.min(5, L - 1)] - (w.layer === 2 && L > 2 ? 2 : 0), all = Array.from({ length: w.steps - 1 }, (_, i) => i + 1); let s;
+    const L = w.level, n = [3, 4, 6, 9, 12, 14, 16][Math.min(6, L - 1)] - (w.layer === 2 && L > 2 ? 2 : 0), all = Array.from({ length: w.steps - 1 }, (_, i) => i + 1); let s;
     do s = pick(all, n).sort((a, b) => a - b); while (L < 3 && s.some((x, i) => i && x - s[i - 1] < 2 && L === 1));                        // step 0 stays free: it is where the turn changes
     return s.map(step => ({ step, i: w.pads[Math.random() * w.pads.length | 0], ok: 0 }));
   }
-  function level(L) { w.level = L; w.key = KEYS[(L - 1) % 6]; w.sp = 30 / Math.min(150, (calm ? .75 : 1) * (88 + L * 8)); w.steps = L >= 3 ? 16 : 8; w.pads = pick([0, 1, 2, 3, 4, 5], Math.min(6, L + 2)); w.rec = []; w.layer = L === 1 ? 0 : 0; w.count = L === 1 ? 3 : 4; w.order = L === 1 ? [0, 1, 3] : [0, 1, 2, 3]; w.t = 0; w.n = 0; w.notes = pattern(); w.phase = 'listen'; hud(); }
+  function level(L) { w.level = L; w.key = KEYS[(L - 1) % 6]; w.sp = 30 / Math.min(150, (calm ? .75 : 1) * (88 + L * 8)); w.steps = [8, 8, 16, 24][L - 1] || 32; w.pads = pick([0, 1, 2, 3, 4, 5], Math.min(6, L + 2)); w.rec = []; w.layer = L === 1 ? 0 : 0; w.count = L === 1 ? 3 : 4; w.order = L === 1 ? [0, 1, 3] : [0, 1, 2, 3]; w.t = 0; w.n = 0; w.notes = pattern(); w.phase = 'listen'; hud(); }
   function start() { audio(); w = { slips: 3, won: 0, tracks: 0 }; track = null; level(+S.lvl); w.t = -.7; TBG.banner(st, 'Level ' + w.level); }
   const now = () => w.order[w.layer];
   function schedule(n, at) {
@@ -53,7 +55,7 @@ TBG.GAMES.jam = (st, S) => {
     if (w.phase === 'listen') { w.phase = 'play'; w.extra = 0; w.notes.forEach(q => { q.ok = 0; }); }
     else if (w.phase === 'play') {
       const miss = w.notes.filter(q => q.ok !== 1).length;
-      if (Math.max(miss, w.extra) <= 1) { w.rec.push({ L: now(), notes: w.notes }); w.layer++; if (w.layer === w.count) { track = { rec: w.rec, sp: w.sp, steps: w.steps, key: w.key }; w.phase = 'show'; w.left = w.steps === 8 ? 2 : 1; const p = TBG.cleared(w.level); w.won += p; w.tracks++; w.slips = Math.min(3, w.slips + 1); TBG.banner(st, 'Yeah!', p ? '+' + p : ''); } else { w.notes = pattern(); w.phase = 'listen'; } }
+      if (Math.max(miss, w.extra) <= Math.max(1, Math.floor(w.notes.length / 6))) { w.rec.push({ L: now(), notes: w.notes }); w.layer++; if (w.layer === w.count) { track = { rec: w.rec, sp: w.sp, steps: w.steps, key: w.key }; w.phase = 'show'; w.left = w.steps === 8 ? 2 : 1; const p = TBG.cleared(w.level); w.won += p; w.tracks++; w.slips = Math.min(3, w.slips + 1); TBG.banner(st, 'Yeah!', p ? '+' + p : ''); } else { w.notes = pattern(); w.phase = 'listen'; } }
       else { w.slips--; w.notes.forEach(q => { q.ok = 0; }); if (w.slips <= 0) return over(); w.phase = 'listen'; }
     } else if (w.phase === 'show' && --w.left <= 0) { level(w.level + 1); TBG.banner(st, 'Level ' + w.level); }
     hud();
@@ -77,10 +79,16 @@ TBG.GAMES.jam = (st, S) => {
     if (q) { q.ok = 1; sound(now(), i); } else { w.extra++; w.bad = .3; sound(now(), i, 0, .35); }
   }
   function hud() { st.querySelector('#cnt').textContent = w && w.phase !== 'jam' ? 'Level ' + w.level : ''; st.querySelector('#spare').textContent = w && w.phase !== 'jam' ? '♥'.repeat(Math.max(0, w.slips)) : ''; }
+  // rows on the display: bar r stays in row r % 2, the other row shows the bar after it (or, in the last bar, the one before)
+  function view() {
+    const at = w ? w.t / w.sp : -1, all = w && (w.phase === 'listen' || w.phase === 'play') ? w.notes : []; if (!w || w.steps <= 16) return { steps: w ? w.steps : 8, pos: at, notes: all };
+    const n = w.steps / 8, r = Math.max(0, Math.min(n - 1, Math.floor(at / 8))), o = r + 1 < n ? r + 1 : r - 1;
+    return { steps: 16, pos: at < 0 ? at : r % 2 * 8 + at - r * 8, notes: all.filter(q => { const b = q.step >> 3; return b === r || b === o; }).map(q => ({ ...q, step: (q.step >> 3) % 2 * 8 + q.step % 8 })) };
+  }
   function draw() {
     g.setTransform(k, 0, 0, k, 0, 0); const run = w && w.phase !== 'over', beat = run ? 1 - ((w.t / w.sp / 2) % 1 + 1) % 1 : Math.max(0, Math.sin(T * 4)) * .3;
-    art({ H, T, beat, level: w ? w.level : +S.lvl, phase: w ? w.phase : '', steps: w ? w.steps : 8, pos: run ? w.t / w.sp : -1, pads: lit.map((v, i) => ({ ...PAD(i), v, use: !w || w.phase !== 'listen' && w.phase !== 'play' || w.pads.includes(i) })),
-      notes: w && (w.phase === 'listen' || w.phase === 'play') ? w.notes.map(q => ({ ...q, hide: w.phase === 'play' && w.level >= 4 && q.ok !== 1 })) : [], layers: w ? w.order.map(L => LAYERS[L]) : [], done: w ? w.rec.length : 0,
+    art({ H, T, beat, level: w ? w.level : +S.lvl, phase: w ? w.phase : '', ...(run ? view() : { steps: w ? Math.min(16, w.steps) : 8, pos: -1, notes: [] }), pads: lit.map((v, i) => ({ ...PAD(i), v, use: !w || w.phase !== 'listen' && w.phase !== 'play' || w.pads.includes(i) })),
+      layers: w ? w.order.map(L => LAYERS[L]) : [], done: w ? w.rec.length : 0,
       msg: !w ? '' : w.phase === 'listen' ? 'Listen' : w.phase === 'play' ? 'Your turn' : '' });
   }
   function jamBtn() { return track ? [['Jam over my track', () => { audio(); w = { ...track, phase: 'jam', t: 0, n: 0, level: 1, order: [0, 1, 2, 3], layer: 0, pads: [0, 1, 2, 3, 4, 5], slips: 0 }; hud();
@@ -92,6 +100,6 @@ TBG.GAMES.jam = (st, S) => {
   function intro() { TBG.panel(st, `<h1>${mon ? 'Monster jam' : 'Jam session'}</h1><p class="pay">${TBG.left()}</p>`, TBG.playBtns('Play', start, intro).concat(jamBtn().map(b => b.concat(true)))); }
   cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.width * W; for (let i = 0; i < 6; i++) { const p = PAD(i); if (x >= p.x - 2 && x <= p.x + p.w + 2 && y >= p.y - 3 && y <= p.y + p.h + 3) return press(i); } });
   size(); hud(); halt = TBG.loop(tick); if (S.time !== 'night') intro();
-  TBG.debug = () => w && { t: w.t, sp: w.sp, steps: w.steps, notes: w.notes, phase: w.phase, level: w.level, layer: w.layer, slips: w.slips, tracks: w.tracks, won: w.won, audio: ac ? ac.state : 'none', press };
+  TBG.debug = () => w && { t: w.t, sp: w.sp, steps: w.steps, notes: w.notes, phase: w.phase, level: w.level, layer: w.layer, slips: w.slips, tracks: w.tracks, won: w.won, audio: ac ? ac.state : 'none', press, view: view() };
   return () => { halt(); ro.disconnect(); w = null; if (ac) ac.close(); };
 };

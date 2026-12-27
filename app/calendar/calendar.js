@@ -21,6 +21,9 @@
                                 the user created (calendar_date.gid) and any other event stay. Call from a tap. Resolves
                                 { deleted }. Stops halfway → rejects; tapping again continues. No calendar id, or Google doesn't know it → .type 'nocal'
                                 (the permission does not allow looking the calendar up by name).
+     TBCal.removeSent(undo)   → F-152: an object passed in is filled with what was taken out (also when it stops halfway).
+     TBCal.restoreSent(undo)  → F-152: its Undo: makes the deleted blocks again from that object (Google gives new event ids) and
+                                puts the records back. Stops halfway → rejects; the object keeps what is still missing.
      Every Google call waits and retries on a rate limit (403 rate limit reason / 429); still limited → .type 'ratelimit'.
      TBCal.connect(write)     → ask Google for the calendar permission now (from a tap).
      TBCal.addDates(recs)     → 04q4: app-made calendar_date records ("Sync" in Plans' add row) → events in "Time Budget plans";
@@ -40,6 +43,9 @@
   const CAL_NAME = 'Time Budget plans';
   const PLANNED = 'Planned in Time Budget.';        // description of a planned block (calendar.logic.js eventBody)
   const WAITS = [1000, 2000, 4000, 8000, 16000];    // ms between tries when Google says "rate limit"
+  // what restoreSent copies from a deleted event (no guests: nobody is ever invited)
+  const KEPT = ['summary', 'description', 'location', 'start', 'end', 'recurrence', 'transparency', 'visibility', 'colorId', 'reminders', 'extendedProperties'];
+  const copyOf = ev => ({ id: ev.id, body: KEPT.reduce((o, f) => { if (ev[f] !== undefined) o[f] = ev[f]; return o; }, {}) });
 
   function createCal(deps) {
     const L = deps.logic, data = deps.data, ls = deps.ls, now = deps.now || (() => Date.now());
@@ -189,7 +195,7 @@
         if (s && s.sentCleared) return false;
         return !!(s && s.pushCal) || data.list('cal_push', { withDeleted: true }).some(r => r.deleted);   // records gone, blocks maybe not
       },
-      async removeSent() {
+      async removeSent(undo) {
         if (!api.hasSent()) return { deleted: 0 };
         return guarded(async () => {
           const s = data.get('cal_state', 'main'), calId = s && s.pushCal;   // never ownCal: no new calendar just to empty it
@@ -200,9 +206,10 @@
           const keep = new Set(data.list('calendar_date').map(r => r.gid).filter(Boolean));   // the user's own dates stay
           const sentIds = new Set(data.list('cal_push').reduce((all, r) => all.concat(r.ids || []), []));
           let n = 0;
+          if (undo) Object.assign(undo, { calId, events: [], push: data.list('cal_push'), cleared: !!s.sentCleared });
           for (const ev of events) {
             if (keep.has(ev.id) || !(sentIds.has(ev.id) || String(ev.description || '').trim() === PLANNED)) continue;
-            if (await delEvent(tok, calId, ev.id)) n++;
+            if (await delEvent(tok, calId, ev.id)) { n++; if (undo) undo.events.push(copyOf(ev)); }
             data.list('cal_push').filter(r => (r.ids || []).includes(ev.id)).forEach(r => {
               const ids = r.ids.filter(id => id !== ev.id);
               if (ids.length) data.patch('cal_push', r.id, { ids }); else data.remove('cal_push', r.id);
@@ -211,6 +218,34 @@
           data.list('cal_push').forEach(r => data.remove('cal_push', r.id));   // ids that were no longer at Google
           data.put('cal_state', Object.assign({}, data.get('cal_state', 'main'), { id: 'main', pushCal: calId, sentCleared: true }));
           return { deleted: n };
+        });
+      },
+
+      async restoreSent(undo) {
+        if (!undo || !undo.calId) return { restored: 0 };
+        return guarded(async () => {
+          const reopen = () => {   // "Remove sent plans" shows again
+            if (!undo.cleared) data.put('cal_state', Object.assign({}, data.get('cal_state', 'main'), { id: 'main', pushCal: undo.calId, sentCleared: false }));
+          };
+          const record = (oldId, newId) => undo.push.filter(p => (p.ids || []).includes(oldId)).forEach(p => {
+            const now_ = data.get('cal_push', p.id) || Object.assign({}, p, { ids: [] });
+            const o = Object.assign({}, now_, { ids: (now_.ids || []).concat(newId) }); delete o.u;
+            data.put('cal_push', o);
+          });
+          let n = 0;
+          if (undo.events.length) {
+            const tok = await token(true, 'tap');
+            while (undo.events.length) {
+              const ev = undo.events[0];
+              let made;
+              try { made = await call(tok, API + '/calendars/' + encodeURIComponent(undo.calId) + '/events', { method: 'POST', body: JSON.stringify(ev.body) }); }
+              catch (e) { if (e.type === 'missing') throw err('nocal', 'Calendar "' + CAL_NAME + '" not found.'); throw e; }
+              undo.events.shift(); n++;
+              record(ev.id, made.id); reopen();
+            }
+          }
+          reopen();
+          return { restored: n };
         });
       },
 

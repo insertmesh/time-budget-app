@@ -44,7 +44,6 @@
     workfrom: 540,        // usual work range: earliest start 09:00
     workto: 1080,         // … latest end 18:00
     numbers: true,        // show numbers (off = bars and sliders only)
-    planday: 6,           // plan-week day, Mon = 0 … Sun = 6
     plannedmax: 480       // Rewards: a planned week has at most this much buffer (rule 8)
   };
 
@@ -789,6 +788,8 @@
     const target = week.target[e.id] || 0, tap = tapSum(tapped, e.id), psf = plannedSoFar(week, e.id, now);
     const pace = psf > 0 ? psf : target * (weekdayOf(now.iso) + now.min / 1440) / 7;
     const toGo = Math.max(0, target - tap);
+    // F-153: a week in which nothing can be tapped yet (a later week) is on its plan, never behind or ahead
+    if (target > 0 && !tap && (now.iso < week.days[0] || pace <= 0)) return { tl: 'green', tap, target, pace: 0, diff: 0, toGo };
     if (tap >= target && target > 0) return { tl: 'blue', tap, target, pace, diff: tap - pace, toGo, over: tap - target };
     const rate = tap / Math.max(pace, 1);
     const tl = rate >= 0.9 && rate <= 1.1 ? 'green' : rate < 0.75 ? 'red' : (tap > 1.25 * target ? 'red' : 'yellow');

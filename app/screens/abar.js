@@ -69,6 +69,9 @@
       asDone(e) {
         const s = get(); s.b = s.p.concat(entry(e)).slice(-MAX); s.p = []; s.used = true; disarm(); put(s);
       },
+      putBack(e) {   // an Undo that could not be finished stays in the bundle (F-152)
+        const s = get(); s.b.push(entry(e)); s.used = true; put(s);
+      },
       done() {
         const s = get(); if (!s.p.length) return false;
         s.b = s.p; s.p = []; put(s);

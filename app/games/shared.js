@@ -1,7 +1,7 @@
 /* Mini games (app copy of the 09c design, test version): what all games share. Example values only: points and rounds are not connected to the app. */
 window.TBG = (() => {
   'use strict';
-  const S = { game: 'switch', design: 'a', tiles: 'felt', from: 'any', speed: 'normal', time: 'day', sound: 'on', lvl: '1', best: {},
+  const S = { game: 'switch', design: 'a', tiles: 'felt', from: 'any', speed: 'normal', time: 'day', lvl: '1', best: {},
     free: true,                                  // test version: no limits, every round can be played; false = the planned rules (3 paid rounds a day, unlocked rounds)
     wallet: 42, earned: 0, rounds: 3 };          // earned = paid rounds today, all earn games together (max 3) · rounds = unlocked rounds, usable in any reward game
   const PAID_ROUNDS = 3, PACK = { rounds: 3, price: 10 };
@@ -12,7 +12,7 @@ window.TBG = (() => {
   const SETS = {
     design: { name: 'Design', opts: { switch: [['a', 'A: Post office'], ['b', 'B: Pocket game']], tower: [['a', 'A: Blue china'], ['b', 'B: Pop party']],
       quarters: [['a', 'A: Clocks'], ['b', 'B: Moons']], notnow: [['a', 'A: Beetle garden'], ['b', 'B: Stained glass']], jam: [['a', 'A: Modular rack'], ['b', 'B: Monster band']], party: [['a', 'A: Shadow theatre'], ['b', 'B: Notebook doodle']], longer: [['a', 'A: Papyrus'], ['b', 'B: Bauhaus']], road: [['a', 'A: Travel poster'], ['b', 'B: X-ray']], paint: [['a', 'A: Museum'], ['b', 'B: Street wall']], copy: [['a', 'A: Cave'], ['b', 'B: Beach']] } },
-    lvl: { name: 'Start level (for testing)', opts: Object.fromEntries(['tower', 'jam', 'party', 'road', 'copy'].map(k => [k, [1, 2, 3, 4, 5, 6].concat(k === 'party' || k === 'road' ? [8, 10] : []).map(n => [String(n), String(n)])])) }
+    lvl: { name: 'Start level (for testing)', opts: Object.fromEntries(['quarters', 'longer', 'tower', 'jam', 'party', 'road', 'copy'].map(k => [k, (k === 'quarters' || k === 'longer' ? [1, 2, 3] : [1, 2, 3, 4, 5, 6]).concat(k === 'party' || k === 'road' || k === 'copy' ? [8, 10] : []).map(n => [String(n), String(n)])])) }
   };
   function controls() {
     $('controls').innerHTML = Object.entries(SETS).filter(([, s]) => s.opts[S.game]).map(([k, s]) =>
@@ -26,16 +26,16 @@ window.TBG = (() => {
     const st = $('stage');
     st.dataset.g = S.game; st.dataset.design = S.design; st.innerHTML = '';
     if (!play) { $('name').textContent = info().name || ''; return controls(); }      // options page: no game is running
-    stop = GAMES[S.game](st, S);
+    api.onSound = null; stop = GAMES[S.game](st, S); api.soundIcon(st);
     if (S.time === 'night') panel(st, `<h1>Games are asleep</h1><p>They wake up with you at 07:00. The rest of the app still works.</p>
       ${REWARD.includes(S.game) ? `<p class="pay">${S.rounds} saved ${S.rounds === 1 ? 'round' : 'rounds'} will still be here.</p>` : ''}`, []);
   }
-  // a panel at the bottom of the stage; btns = [[label, fn, alt?]]
+  // a panel at the bottom of the stage; btns = [[label, fn, alt?, locked?]]
   function panel(st, html, btns) {
     st.querySelectorAll('.over').forEach(x => x.remove());
     const o = document.createElement('div'); o.className = 'over';
     o.innerHTML = `<div class="panel">${html}</div>`;
-    btns.forEach(([label, fn, alt]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'go' + (alt ? ' alt' : ''); b.textContent = label;
+    btns.forEach(([label, fn, alt, locked]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'go' + (alt ? ' alt' : ''); b.textContent = label; b.disabled = !!locked;
       b.onclick = () => { o.remove(); fn(); }; o.firstChild.appendChild(b); });
     st.appendChild(o);
   }
@@ -51,6 +51,9 @@ window.TBG = (() => {
   }
   // levels: reaching the end of level n pays +n points, once per game and level
   function cleared(n) { const b = S.best[S.game] || 0; if (n <= b) return 0; S.best[S.game] = n; S.wallet += n; return n; }
+  // games with a fixed list of levels: one button per level, the next one opens when the one before is won
+  function levelBtns(names, start) { const b = S.best[S.game] || 0, open = Math.max(b + 1, +S.lvl), n = names.length; return names.map((t, i) => [`Level ${i + 1}${t ? ' · ' + t : ''} · ${b > i ? '✓' : `+${i + 1} ${i ? 'points' : 'point'}`}`, () => start(i + 1), i + 1 !== Math.min(n, open), i + 1 > open]); }
+  const won = p => `${p ? `+${p} ${p === 1 ? 'point' : 'points'} · ` : ''}${left()}`;
   function banner(st, title, extra) { st.querySelectorAll('.banner').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'banner'; d.innerHTML = `<b>${title}</b>${extra ? `<span>${extra}</span>` : ''}`; st.appendChild(d); setTimeout(() => d.remove(), 1500); }
   // drawing helpers for a canvas context
   function kit(g) { const T = {
@@ -88,7 +91,7 @@ window.TBG = (() => {
     ['Bowlby One', 'Chango', 'DotGothic16', 'Gochi Hand', 'Rye', 'Caesar Dressing', 'Limelight', 'Pacifico', 'Permanent Marker'].forEach(f => document.fonts.load(`20px "${f}"`)); document.fonts.load('800 20px Jost'); document.fonts.load('700 20px "Amatic SC"'); document.fonts.load('700 20px Cinzel');      // the canvas games write with them
     document.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.game) { S.game = b.dataset.game; S.design = 'a'; S.from = 'any'; show(); }
+      if (b.dataset.game) { S.game = b.dataset.game; S.design = 'a'; S.lvl = '1'; S.from = 'any'; show(); }
       else if (b.dataset.set) { S[b.dataset.set] = b.dataset.v; show(); }
     });
     $('start').onclick = begin; $('close').onclick = close;
@@ -101,5 +104,6 @@ window.TBG = (() => {
     }
     show();
   }
-  return { S, GAMES, PAID_ROUNDS, PACK, panel, loop, say, boot, show, payText, pay, left, playBtns, cleared, banner, kit, sprite, rnd, ART };
+  const api = { S, GAMES, PAID_ROUNDS, PACK, panel, loop, say, boot, show, payText, pay, left, playBtns, cleared, levelBtns, won, banner, kit, sprite, rnd, ART };
+  return api;
 })();

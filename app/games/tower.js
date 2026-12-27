@@ -29,26 +29,26 @@ TBG.GAMES.tower = (st, S) => {
   function next() { w.t = (Math.random() < .5 ? 1 : -1) * Math.PI / 2; w.cur = piece(); w.cur.x = 180 + Math.sin(w.t) * 112; w.cur.y = swingY(); w.phase = 'swing';      // always from the edge: a quick second tap must not hit the middle
     if (w.level >= 4) w.wind = (Math.random() < .5 ? -1 : 1) * (22 + Math.random() * Math.min(38, 10 + w.level * 4)); hud(); }
   function hud() { st.querySelector('#cnt').textContent = w ? `Level ${w.level}` : ''; st.querySelector('#spare').textContent = w ? `${w.pile.length}/${PER} ` + '♥'.repeat(w.spare + 1) : ''; }
-  function drop() { if (!w || w.phase !== 'swing') return; w.phase = 'drop'; w.cur.v = 0; }
+  function drop() { if (!w || w.phase !== 'swing') return; w.phase = 'drop'; w.cur.v = 0; TBG.sfx('drop'); }
   function land(p) {
     const b = w.pile[w.pile.length - 1] || w.base, half = b.tw / 2;
-    if (Math.abs(p.x - b.x) < 7) { p.x = b.x; w.pow = .5; }
+    const neat = Math.abs(p.x - b.x) < 7; if (neat) { p.x = b.x; w.pow = .5; }
     p.l = Math.max(b.x - half, p.x - p.bw / 2); p.rr = Math.min(b.x + half, p.x + p.bw / 2); p.y = topY();
     if (p.rr - p.l < 5) return slip(p, p.x < b.x ? -1 : 1);
     w.pile.push(p); const bal = balance();
     if (bal.fail >= 0) {
       if (bal.fail === w.pile.length - 1) { w.pile.pop(); return slip(p, Math.sign(bal.worst)); }                      // only the new piece tips off
-      w.pile.splice(bal.fail).forEach((q, i) => fling(q, Math.sign(bal.worst), i)); w.phase = 'end'; w.wait = 1.3; return;
+      w.pile.splice(bal.fail).forEach((q, i) => fling(q, Math.sign(bal.worst), i)); w.phase = 'end'; w.wait = 1.3; TBG.sfx('crash'); return;
     }
-    w.n++; w.leanTo = bal.worst; w.squash = 1;
+    w.n++; TBG.sfx('land'); if (neat) TBG.sfx('neat', w.pile.length); w.leanTo = bal.worst; w.squash = 1;
     if (w.pile.length === PER) { w.tray = { tw: trayW(w.level + 1), y: swingY() + 60, v: 0 }; w.cur = null; w.phase = 'tray'; hud(); } else next();
   }
   function levelUp() {
-    const y = topY(), L = w.level, pay = TBG.cleared(L); w.won += pay; w.pile.forEach(p => { p.x += off(p); }); w.done = w.done.concat(w.pile, [{ tray: w.tray.tw, x: 180, y, h: 14 }]).slice(-14); w.pile = []; w.base = { x: 180, tw: w.tray.tw, y: y + 14 };
+    TBG.sfx('level'); const y = topY(), L = w.level, pay = TBG.cleared(L); w.won += pay; w.pile.forEach(p => { p.x += off(p); }); w.done = w.done.concat(w.pile, [{ tray: w.tray.tw, x: 180, y, h: 14 }]).slice(-14); w.pile = []; w.base = { x: 180, tw: w.tray.tw, y: y + 14 };
     w.tray = null; w.lean = w.leanTo = 0; w.level++; w.spare = Math.min(2, w.spare + 1); TBG.banner(st, 'Level ' + w.level, pay ? '+' + pay : ''); next();
   }
   function fling(p, dir, i) { p.vx = dir * (60 + i * 22); p.vy = 40; p.vr = dir * (1.6 + i * .3); w.fall.push(p); }
-  function slip(p, dir) { fling(p, dir, 0); if (w.spare > 0) { w.spare--; next(); } else { w.phase = 'end'; w.wait = 1.1; w.spare = -1; hud(); } }
+  function slip(p, dir) { TBG.sfx('slip'); fling(p, dir, 0); if (w.spare > 0) { w.spare--; next(); } else { w.phase = 'end'; w.wait = 1.1; w.spare = -1; hud(); } }
   function result() {
     w.phase = 'over';
     TBG.panel(st, `<h1>Level ${w.level}</h1><p>${w.n} ${art.word} high</p><p class="pay">${w.won ? `+${w.won} ${w.won === 1 ? 'point' : 'points'} · ` : ''}${TBG.left()}</p>`, TBG.playBtns('Play again', start, intro).concat([['Done', () => { w = null; hud(); intro(); }, true]]));

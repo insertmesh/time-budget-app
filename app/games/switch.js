@@ -42,7 +42,7 @@ TBG.GAMES.switch = (st, S) => {
     g.drops.sort((a, b) => b.y - a.y).forEach((d, i) => d.el.classList.toggle('first', i === 0));
     const d = g.drops[0];
     if (d && d.y + d.h > lane.clientHeight) {
-      g.drops.shift(); d.el.remove(); g.buf++;
+      g.drops.shift(); d.el.remove(); g.buf++; TBG.sfx('lost');
       if (g.buf >= BUFFER) { if (wait) { g.buf = 0; TBG.say(st, 'Buffer emptied, carry on', lane.clientHeight - 40); } else { hud(); return end('Buffer full'); } }
     }
     hud();
@@ -54,7 +54,7 @@ TBG.GAMES.switch = (st, S) => {
     g.lock = setTimeout(() => { g.phase = 'real'; grid.classList.remove('locked'); q(`[data-cat=${WAIT.cat}]`).classList.add('next'); }, 1200);
   }
   function end(why) {
-    g.phase = 'end'; halt(); lane.innerHTML = '';
+    g.phase = 'end'; TBG.sfx('end'); halt(); lane.innerHTML = '';
     const paid = g.n > 0 && S.earned < TBG.PAID_ROUNDS; if (paid) { S.earned++; S.wallet++; }
     TBG.panel(st, `<h1>${g.n} sorted</h1><p>${why}.</p><p class="pay">${paid ? '+1 point' : g.n ? 'Played for fun' : 'No point without a tap'} · you have ${S.wallet}</p>`, [['Play again', start], ['Done', () => { g = null; hud(); intro(); }, true]]);
   }
@@ -63,9 +63,9 @@ TBG.GAMES.switch = (st, S) => {
     const cat = b.dataset.cat, flash = c => { b.classList.remove('hit', 'no'); void b.offsetWidth; b.classList.add(c); };
     if (g.phase === 'play') {
       const i = g.drops.findIndex(d => d.cats.includes(cat));
-      if (i < 0) return flash('no');
+      if (i < 0) { TBG.sfx('wrong'); return flash('no'); }
       const d = g.drops.splice(i, 1)[0], r = b.getBoundingClientRect(), l = lane.getBoundingClientRect();
-      g.n++; flash('hit'); hud();
+      g.n++; TBG.sfx('right'); flash('hit'); hud();
       d.el.style.transition = 'transform .22s ease-in, opacity .22s'; d.el.style.transform = `translate(${r.left - l.left + r.width / 2 - 82}px, ${l.height}px) scale(.3)`; d.el.style.opacity = 0;
       setTimeout(() => d.el.remove(), 230);
     } else if (g.phase === 'real') {

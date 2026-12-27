@@ -1333,7 +1333,7 @@ function drawDetail() {
     const mq = F.morning, slept = mq.pick === SLEEP_Q[0];
     d.innerHTML = `<div class="lbl">${slept ? 'Check the times, then tap Save sleep times.' : 'Tap what happened (it is data, not shame). You go straight to your next tile.'}</div>
       <div class="chips">${SLEEP_Q.map(x => chip(x, `data-mq="${esc(x)}"`, mq.pick === x, x === 'None of ya business')).join('')}</div>
-      ${slept ? `<div class="times"><span>Slept from</span><input id="mqFrom" type="text" inputmode="numeric" maxlength="5" data-t24 value="${mq.from}" aria-label="Slept from"><span>to</span><input id="mqTo" type="text" inputmode="numeric" maxlength="5" data-t24 value="${mq.to}" aria-label="Slept to"></div><div class="chips">${chip('Save sleep times', 'data-mqok="1"', true)}</div>` : ''}`;
+      ${slept ? `<div class="times"><span>Slept from</span><input id="mqFrom" type="text" inputmode="numeric" maxlength="5" enterkeyhint="done" data-t24 value="${mq.from}" aria-label="Slept from"><span>to</span><input id="mqTo" type="text" inputmode="numeric" maxlength="5" enterkeyhint="done" data-t24 value="${mq.to}" aria-label="Slept to"></div><div class="chips">${chip('Save sleep times', 'data-mqok="1"', true)}</div>` : ''}`;
     return;
   }
   if (m === 'asleep') {

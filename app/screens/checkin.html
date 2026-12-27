@@ -270,7 +270,7 @@ function planList() {
   return list.sort((x, y) => rank(x) - rank(y) || (x.start || 0) - (y.start || 0));
 }
 function timebox(id) {
-  return `<div class="tbox"><button type="button" data-step="-15" aria-label="15 minutes less">−</button><input id="tin" type="text" inputmode="numeric" maxlength="5" data-t24 aria-label="Time" value="${esc(box.value)}"><button type="button" data-step="15" aria-label="15 minutes more">+</button><button type="button" data-save="${esc(id)}">OK</button></div>`;
+  return `<div class="tbox"><button type="button" data-step="-15" aria-label="15 minutes less">−</button><input id="tin" type="text" inputmode="numeric" maxlength="5" enterkeyhint="done" data-t24 aria-label="Time" value="${esc(box.value)}"><button type="button" data-step="15" aria-label="15 minutes more">+</button><button type="button" data-save="${esc(id)}">OK</button></div>`;
 }
 function planRow(i) {
   // an answered row the plan no longer lists stays answered; the unplanned row shows the gaps as they are now
@@ -304,13 +304,17 @@ function part(k, n, name, done, rows, foot) {
   const head = fold ? `<button type="button" class="ph" data-fold="${k}" aria-expanded="${show}">${inner}</button>` : `<div class="ph">${inner}</div>`;
   return `<section class="part" data-part="${k}">${head}${!show && foot ? `<div class="added">${esc(foot)}</div>` : ''}${show ? rows : ''}</section>`;
 }
+// both parts ticked → the bottom button closes the page (F-149)
+const openDone = () => shownRows().every(r => cur.answers[r.key]);
+const planDone = () => cur.all.every(i => C.isAnswered(i, cur.answers));
+const allDone = () => !oldClosed(cur) && openDone() && planDone();
 function parts() {
   if (oldClosed(cur)) {
     const rows = (cur.own.rows || []).map(x => `<div class="entry done">${rowTop(x.title, span(x.from, x.to))}<div class="q"><b>${esc(x.choice || '')}</b>${x.points ? ` <span class="st">+${x.points} ${ico()}</span>` : ''}</div></div>`).join('');
     return `<section class="part" data-part="p1"><div class="ph"><span class="num">1</span><span class="nm">Open times</span><span class="tick">✓</span></div>${rows}</section>`;
   }
   const shown = shownRows(), list = planList(), a = cur.answers;
-  const done1 = shown.every(r => a[r.key]), done2 = cur.all.every(i => C.isAnswered(i, a));
+  const done1 = openDone(), done2 = planDone();
   return part('p1', 1, 'Open times', done1, shown.map(openRow).join(''))
     + part('p2', 2, planLabel(), done2, list.map(planRow).join(''), a.free && a.free.added);
 }
@@ -322,7 +326,7 @@ function render() {
     <div class="wallet">${FX.ico()}<span class="n">${walletNow() - held}</span><span class="lbl">${FX.S().pts}</span></div>
     <div class="score"><div class="row"><span>Day score · ${cur.p.kind === 'morning' ? 'Yesterday' : 'Today'}</span><span>${score} %</span></div><div class="track"><div class="fill" style="width:${score}%"></div></div></div>
     ${parts()}
-    <div class="go"><button type="button" class="btn main" data-plan="1">${planLabel()}</button></div>`;
+    <div class="go">${allDone() ? '<button type="button" class="btn main" data-close="1">Close Daily check</button>' : `<button type="button" class="btn main" data-plan="1">${planLabel()}</button>`}</div>`;
   page.scrollTop = keep;
 }
 // both parts done: confetti, the closing points fly into the wallet, sound. Once per day (settle says when).
@@ -397,12 +401,19 @@ function openPlans() {
   location.href = 'plans.html?check=' + cur.p.kind + '#' + C.plansHash(cur.p.planDay, TBDefaults.dayKey());
 }
 
+// back to the screen the check was opened from (the app frame takes this page off again)
+function closeCheck() {
+  if (window.parent !== window) window.parent.postMessage({ tbClose: 1 }, '*');
+  else location.href = '../timer.html';
+}
+
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled || busy) return;
   const d = b.dataset;
   if (d.tab) { if (d.tab !== 'checkin') FX.goTo('rewards', d.tab); return; }
   const rowOf = k => cur.rows.find(r => r.key === k);
-  if (d.plan) openPlans();
+  if (d.close) closeCheck();
+  else if (d.plan) openPlans();
   else if (d.fold) { open[d.fold] = !open[d.fold]; render(); }
   else if (d.k !== undefined) {
     const r = rowOf(d.k); if (!r) { render(); return; }
@@ -432,7 +443,8 @@ document.addEventListener('click', e => {
   else if (d.suggest) doSuggest();
   else if (d.undo) takeBack(d.undo);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'tin' && box) saveTime(box.id); });
+// keyup too: some Android keyboards send their end key without a keydown (after a save the box is gone, so never twice)
+['keydown', 'keyup'].forEach(t => document.addEventListener(t, e => { if (e.key === 'Enter' && e.target.id === 'tin' && box) saveTime(box.id); }));
 settle();
 TBData.onChange(() => { if (!writing && !busy) update(); });
 TBRewardStore.onChange(() => { if (!writing && !busy) render(); });

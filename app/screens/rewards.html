@@ -239,8 +239,8 @@ function renderRewards(st) {
       ${st.treats.map(t => `<div class="row2"><span><b>${esc(t.name)}</b> <span class="muted small">· ${fmtMin(t.minutes)}</span></span><span class="price">${t.price} ${FX.mini()}</span></div>`).join('')}
       ${addingTreat ? `<form id="treatForm" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">
         <input id="tName" type="text" placeholder="Treat name" required style="flex:2;min-width:120px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
-        <input id="tPrice" type="number" min="10" step="10" value="100" title="${esc(sk.pts)}" style="width:72px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
-        <input id="tMin" type="number" min="15" step="15" value="60" title="Minutes" style="width:72px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
+        <input id="tPrice" type="number" enterkeyhint="done" min="10" step="10" value="100" title="${esc(sk.pts)}" style="width:72px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
+        <input id="tMin" type="number" enterkeyhint="done" min="15" step="15" value="60" title="Minutes" style="width:72px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
         <button class="btn sm main" type="submit">Add</button>
         <button class="btn sm" type="button" data-canceltreat="1">Cancel</button>
       </form>` : `<div class="row2"><button class="textlink" type="button" data-addtreat="1">+ add your own treat</button></div>`}
@@ -432,6 +432,9 @@ document.addEventListener('click', e => {
   }
   else if (d.gdone && game) { tab = game.back; game = null; page.scrollTop = 0; render(); }
 });
+
+// the keyboard's end key closes the keyboard; "Add" stays the only way to add the treat
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'tPrice' || e.target.id === 'tMin')) { e.preventDefault(); e.target.blur(); } });
 
 document.addEventListener('submit', e => {
   if (e.target.id !== 'treatForm') return;

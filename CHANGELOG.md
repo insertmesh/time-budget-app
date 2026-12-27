@@ -3,6 +3,29 @@ All notable changes to this project. Newest first.
 Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 
 ## [Unreleased]
+### Added
+- Games: a sound icon at the top right of every game, remembered per game, with sound effects. Every game except Jam session also has its own music.
+- Games: Quarters and What took longer? have three levels.
+- Settings, "Alarms & notifications": a main switch "All game sounds". In this test version it is on at the first start.
+- "⋯ More" has "Plan next week": it opens Plans → Goals on next week.
+- Goals, while a week is not accepted (later weeks, and this week Monday to Wednesday): last week's time per category, "Use tapped time", "Keep", "Suggest" and "Accept week".
+- A goal with an "until" date shows if it will be reached.
+- Settings: a "Version" row.
+- Time boxes also accept 19,30 and 19-30.
+
+### Changed
+- Games: Late for the party gets faster and tighter in later levels.
+- Games: Not now! shows pictures instead of words, Copy it is stricter, Jam session has longer patterns.
+- Daily check: once both parts are done, the bottom button is "Close Daily check" and goes back to where you came from.
+- Settings, "Remove sent plans": no pop-up any more; it shows under "Show changes" and can be undone.
+
+### Removed
+- Goals: the step "Last week" with its Keep / Grow / Reduce labels.
+- Settings: "Plan-week day".
+
+### Fixed
+- A later week no longer shows a red status before anything can be tapped.
+- Time and length boxes: the phone keyboard's end key now closes the keyboard instead of jumping to the next box.
 
 ## [v0.14] - 2026-12-26
 ### Added

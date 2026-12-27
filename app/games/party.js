@@ -1,7 +1,7 @@
 /* Late for the party (reward game): one run through ever faster streets. Friends wait along the way, mostly up on the upper paths; whoever you pick up
    runs with you, gives 0.5 s and goes into the party at the end of the level (so the queue never gets longer than 3). Too late = the run ends there.
    Tap = jump, tap again in the air = second jump. Upper paths: from level 2 one floor up, from level 4 two; you jump up through them and land on top. A balloon gives 0.2 s.
-   Levels 1 to 5 bring a new obstacle each, after that it mostly gets faster. Units: 360 wide, ground at y 0, up is positive. Looks: party.shadow.js (A), party.doodle.js (B). */
+   Levels 1 to 5 bring a new obstacle each, after that it gets faster and the obstacles stand closer together. Units: 360 wide, ground at y 0, up is positive. Looks: party.shadow.js (A), party.doodle.js (B). */
 TBG.GAMES.party = (st, S) => {
   'use strict';
   const W = 360, PX = 118, calm = S.speed === 'calm';
@@ -14,12 +14,12 @@ TBG.GAMES.party = (st, S) => {
   // what can be in the way: w = width, y0-y1 = height range that hits you; from = first level it appears in
   const KIND = { low: { w: 32, y0: 0, y1: 30, from: 1 }, pair: { w: 88, y0: 0, y1: 28, from: 2 }, over: { w: 46, y0: 72, y1: 400, from: 3 }, mover: { w: 36, y0: 0, y1: 28, from: 4, vx: -75 }, tall: { w: 32, y0: 0, y1: 92, from: 5 } };
   const FLOOR = 78;                              // height of one upper path; a single jump reaches 90
-  const speed = L => (calm ? .78 : 1) * (165 + Math.min(L, 6) * 17 + Math.min(Math.max(0, L - 6), 8) * 13);
+  const speed = L => (calm ? .78 : 1) * (L < 4 ? 165 + L * 17 : L < 11 ? 216 + (L - 3) * 19 : Math.min(380, 349 + (L - 10) * 7));      // clearly faster from level 4 on, top speed at level 15
   function street(L, from) {
     const v = speed(L), len = v * (15 + Math.min(L, 6)), end = from + len, pool = Object.keys(KIND).filter(n => KIND[n].from <= L);
     let x = from + v * 1.7, last = '', first = L > 1 && Object.keys(KIND).find(n => KIND[n].from === L), paths = 0, since = 0;
     const b = (x, y) => w.bal.push({ x, y, c: w.bal.length % 5 }), pal = (x, y) => w.pals.push({ x, y, i: 1 + w.pals.length % 9 }), spots = [], ob = (n, x, y = 0) => { const o = { n, x, y, v: Math.random() * 3 | 0 }; if (n === 'mover') o.x0 = x; w.obs.push(o); return KIND[n].w; };
-    const gapOf = () => v * (Math.max(.98, 1.35 - L * .05) + Math.random() * Math.max(.45, .95 - L * .07));
+    const gapOf = () => v * (Math.max(.8, 1.35 - L * .055) + Math.random() * Math.max(.25, .95 - L * .08));
     while (x < end - v * 1.1) {
       // an upper path: the ground below is full of obstacles, the friends and balloons are up there
       if (L > 1 && !first && since > 0 && x < end - v * 4.2 && (paths < 2 || Math.random() < .5)) {
@@ -46,7 +46,7 @@ TBG.GAMES.party = (st, S) => {
   const floorAt = (x, y) => w.plats.reduce((f, p) => x > p.x - 8 && x < p.x + p.w + 8 && p.y <= y + .01 && p.y > f ? p.y : f, 0);      // highest floor under a point
   function jump() {
     if (!w || w.phase !== 'run') return;
-    if (!w.air) { w.vy = 520; w.air = true; w.jumps = 1; } else if (w.jumps < 2 && w.vy < 380) { w.vy = 470; w.jumps = 2; } else if (w.vy < 0 && w.y - floorAt(w.x, w.y) < 36) w.again = true;
+    if (!w.air) { w.vy = 520; w.air = true; w.jumps = 1; TBG.sfx('jump'); } else if (w.jumps < 2 && w.vy < 380) { w.vy = 470; w.jumps = 2; TBG.sfx('jump2'); } else if (w.vy < 0 && w.y - floorAt(w.x, w.y) < 36) w.again = true;
   }
   function tick(dt) {
     T += dt;
@@ -54,16 +54,17 @@ TBG.GAMES.party = (st, S) => {
       if (w.phase === 'run') {
         w.left -= dt; w.slow = Math.max(0, w.slow - dt); w.safe = Math.max(0, w.safe - dt); w.x += w.v * (w.slow > 0 ? .4 : 1) * dt;
         w.obs.forEach(o => { const K = KIND[o.n]; if (o.x0 !== undefined && o.x0 - w.x < 330) o.x += K.vx * dt;
-          if (!o.hit && !w.safe && w.x + 9 > o.x + 4 && w.x - 9 < o.x + K.w - 4 && w.y < o.y + K.y1 - 4 && w.y + 60 > o.y + K.y0) { o.hit = 1; w.slow = 1.3; w.safe = 1.7; } });
-        w.bal.forEach(b => { if (!b.got && Math.abs(b.x - w.x) < 25 && Math.abs(b.y - (w.y + 34)) < 40) { b.got = 1; w.got++; w.left += .2; w.bits.push({ x: PX, y: w.y + 60, vx: 0, vy: 90, t: .7, text: '+0.2' }); } });
-        w.pals.forEach(q => { if (!q.got && Math.abs(q.x - w.x) < 20 && Math.abs(q.y - w.y) < 52) { q.got = 1; w.crew.push(q.i); w.friends++; w.left += .5; w.bits.push({ x: PX, y: w.y + 84, vx: 0, vy: 90, t: .8, text: '+0.5' }); } });
-        if (w.x >= w.end) { const L = w.level; w.won += TBG.cleared(L); 
+          if (!o.hit && !w.safe && w.x + 9 > o.x + 4 && w.x - 9 < o.x + K.w - 4 && w.y < o.y + K.y1 - 4 && w.y + 60 > o.y + K.y0) { o.hit = 1; TBG.sfx('hit'); w.slow = 1.3; w.safe = 1.7; } });
+        w.bal.forEach(b => { if (!b.got && Math.abs(b.x - w.x) < 25 && Math.abs(b.y - (w.y + 34)) < 40) { b.got = 1; TBG.sfx('balloon'); w.got++; w.left += .2; w.bits.push({ x: PX, y: w.y + 60, vx: 0, vy: 90, t: .7, text: '+0.2' }); } });
+        w.pals.forEach(q => { if (!q.got && Math.abs(q.x - w.x) < 20 && Math.abs(q.y - w.y) < 52) { q.got = 1; TBG.sfx('friend', w.crew.length * 2); w.crew.push(q.i); w.friends++; w.left += .5; w.bits.push({ x: PX, y: w.y + 84, vx: 0, vy: 90, t: .8, text: '+0.5' }); } });
+        if (w.x >= w.end) { const L = w.level; w.won += TBG.cleared(L); TBG.sfx(w.left >= 0 ? 'level' : 'late'); 
           for (let i = 0; i < 46; i++) w.bits.push({ x: 110 + Math.random() * 150, y: 110, vx: (Math.random() - .6) * 260, vy: 160 + Math.random() * 260, t: 1.7, c: i % 5, r: Math.random() * 6 });
           if (w.left >= 0) { const extra = S.best.party === L ? '+' + L : ''; street(L + 1, w.end); TBG.banner(st, 'Level ' + w.level, extra); w.obs = w.obs.filter(o => o.x > w.x - 300); w.bal = w.bal.filter(b => b.x > w.x - 300); w.plats = w.plats.filter(p => p.x + p.w > w.x - 300); w.pals = w.pals.filter(q => q.x > w.x - 300); w.doors[w.doors.length - 2].guests = w.crew; w.crew = []; } else { w.phase = 'late'; w.wait = 1.8; } }
       } else { w.wait -= dt; if (w.wait <= 0) result(); }
       const d = dt * (calm ? .78 : 1), was = w.y;
       if (!w.air && floorAt(w.x, w.y) < w.y - 1) { w.air = true; w.vy = 0; w.jumps = 1; }                 // ran off the end: one jump is left
-      if (w.air) { w.y += w.vy * d; w.vy -= 1500 * d; const f = floorAt(w.x, was); if (w.vy < 0 && w.y <= f) { w.y = f; w.vy = 0; w.air = false; w.jumps = 0; if (w.again) { w.again = false; jump(); } } }
+      if (w.air) { w.y += w.vy * d; w.vy -= 1500 * d; const f = floorAt(w.x, was); if (w.vy < 0 && w.y <= f) { w.y = f; w.vy = 0; w.air = false; w.jumps = 0; TBG.sfx('land'); if (w.again) { w.again = false; jump(); } } }
+      const beat = TBG.music && TBG.music.eighth(), foot = beat === null || beat === undefined ? Math.floor(T * 13 / Math.PI) : beat; if (foot !== w.foot) { w.foot = foot; if (!w.air && w.phase === 'run') TBG.sfx('step'); }
       w.trail.push([w.x, w.y]); if (w.trail.length > 260) w.trail.shift();
       w.bits.forEach(b => { if (!b.text) b.vy -= 420 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.t -= dt; b.r += dt * 6; }); w.bits = w.bits.filter(b => b.t > 0); hud();
     }

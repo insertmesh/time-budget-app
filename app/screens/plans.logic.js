@@ -365,47 +365,61 @@
     return out;
   }
 
-  /* ---------- v0.12.002 F-044: the step "Last week" in Goals ---------- */
-  // only on the plan-week day (0 = Monday). Mon-Wed: the week before is looked at, this week changed · Thu-Sun: this week, next week
-  function lastWeek(today, planday) {
-    const wd = weekdayOf(today); if (wd !== +planday) return null;
-    const mon = addDays(today, -wd);
-    return wd <= 2 ? { look: addDays(mon, -7), change: mon } : { look: mon, change: addDays(mon, 7) };
+  /* ---------- F-150: planning a week that is not accepted yet (Plans → Goals) ---------- */
+  // the extras show in a later week on any day, and in this week Monday to Wednesday (both until the week is accepted)
+  function planningWeek(mon, today) {
+    const now = addDays(today, -weekdayOf(today));
+    return mon > now || (mon === now && weekdayOf(today) <= 2);
   }
-  const weekLabel = (now, was) => (now < was ? 'Reduce' : now > was ? 'Grow' : 'Keep');
-  /* The label starts on Keep and only follows changes made in the step itself: rec = { day, start: { entryId: minutes before the first change there } }.
-     lwNote = rec after one change (a new day starts empty) · lwLabel = the label of one goal that now shows `now`. */
-  function lwNote(rec, day, id, before) {
-    const start = rec && rec.day === day ? Object.assign({}, rec.start) : {};
-    if (start[id] == null) start[id] = before;
-    return { day, start };
+  // a length on the "Last week" line: "45 min", "8 h", "8 h 15"
+  function shortLen(m) {
+    m = Math.round(m); if (m < 60) return m + ' min';
+    const h = Math.floor(m / 60), r = m % 60; return r ? h + ' h ' + pad(r) : h + ' h';
   }
-  const lwLabel = (rec, day, id, now) => weekLabel(now, rec && rec.day === day && rec.start && rec.start[id] != null ? rec.start[id] : now);
-  /* Average tapped minutes per week of the 4 weeks up to the look-back week `look` (a Monday), per goal entry, to 15 min.
-     → { entryId: minutes } · null = no category was tapped in these weeks. Weeks without any tap don't count.
-     A week that is still running, or the only week with taps when it has fewer than 7 tapped days, is scaled up:
-     per tapped day × 7; workId (Work with fixed hours): per tapped workday × workdays (workDates(mon) = their dates). */
-  function tappedAverage(o) {
-    const E = engine(), taps = (o.taps || []).filter(t => { const c = t && (t.cat || t.tile); return c && c !== 'sleep' && c !== 'stuck' && !t.deleted && t.start != null; });
-    const weeks = [];
-    for (let i = 3; i >= 0; i--) {
-      const mon = addDays(o.look, -7 * i), dates = [0, 1, 2, 3, 4, 5, 6].map(n => addDays(mon, n));
-      const tapped = new Set(taps.map(t => o.dayKey(t.start)).filter(d => dates.includes(d)));
-      if (tapped.size) weeks.push({ mon, tapped, sums: E.tappedByEntry(o.entries, o.subcats, taps, dates, o.dayKey, o.now) });
-    }
-    if (!weeks.length) return null;
-    const running = mon => o.today >= mon && o.today <= addDays(mon, 6), out = {};
-    (o.entries || []).forEach(e => {
-      const total = weeks.reduce((sum, w) => {
-        const v = E.tapSum(w.sums, e.id);
-        if (!running(w.mon) && !(weeks.length === 1 && w.tapped.size < 7)) return sum + v;
-        if (e.id !== o.workId) return sum + v / w.tapped.size * 7;
-        const work = o.workDates(w.mon), n = work.filter(d => w.tapped.has(d)).length;
-        return sum + (n ? v / n * work.length : v);
-      }, 0);
-      out[e.id] = Math.max(0, Math.round(total / weeks.length / 15) * 15);
+  /* The taps of the week before the Monday o.mon (no other weeks).
+     → { sums: { entryId: { subId | 'other': minutes } }, days: tapped days, running } · null = nothing tapped in it */
+  function weekBefore(o) {
+    const E = engine(), mon = addDays(o.mon, -7), dates = [0, 1, 2, 3, 4, 5, 6].map(n => addDays(mon, n));
+    const taps = (o.taps || []).filter(t => { const c = t && (t.cat || t.tile); return c && c !== 'sleep' && c !== 'stuck' && !t.deleted && t.start != null; });
+    const days = new Set(taps.map(t => o.dayKey(t.start)).filter(d => dates.includes(d))).size;
+    if (!days) return null;
+    return { sums: E.tappedByEntry(o.entries, o.subcats, taps, dates, o.dayKey, o.now), days, running: o.today >= mon && o.today <= dates[6] };
+  }
+  // tapped minutes as a goal: a week still running is scaled up to 7 days · 15 min steps
+  const tappedWeek = (before, m) => Math.round((before.running ? m / before.days * 7 : m) / 15) * 15;
+  const minSum = acts => acts.reduce((a, x) => a + (x.min || 0), 0);
+  const isOnce = a => !!(a && a.gt && a.gt.type === 'once');
+  const goalParts = e => JSON.stringify([engine().goalOf(e), (e.acts || []).map(a => [a.min, a.gt || null, a.until || null])]);
+  // "Use tapped time": every goal of the shown week (entries = its view) = the time tapped the week before.
+  // skip = the entry that stays (Work with fixed hours). Locked activity times stay; one-time goals are left as they are.
+  function tappedGoals(entries, before, skip) {
+    return (entries || []).map(e => {
+      if (e.id === skip) return e;
+      const x = cp(e), sums = before.sums[e.id] || {}, acts = (x.acts || []).filter(a => !isOnce(a));
+      acts.forEach(a => { if (!a.lock) a.min = tappedWeek(before, sums[a.sub] || 0); });
+      const goal = Math.max(tappedWeek(before, Object.values(sums).reduce((a, m) => a + m, 0)), minSum(acts.filter(a => a.lock)));
+      let over = minSum(acts) - goal;   // rounding: the lowest activities give first
+      for (let i = acts.length - 1; i >= 0 && over > 0; i--) { if (acts[i].lock) continue; const d = Math.min(over, acts[i].min); acts[i].min -= d; over -= d; }
+      x.total = goal; if (!(x.acts && x.acts.length)) x.goal = goal; x.goal = engine().goalOf(x);
+      return goalParts(x) === goalParts(e) ? e : x;
     });
-    return out;
+  }
+  // "Keep": every goal of the shown week = the goals of the week before (prev = that week's view). Same exceptions as above.
+  function keptGoals(entries, prev, skip) {
+    return (entries || []).map(e => {
+      const p = (prev || []).find(y => y.id === e.id);
+      if (e.id === skip || !p) return e;
+      const x = cp(e);
+      (x.acts || []).forEach(a => {
+        const b = (p.acts || []).find(y => y.sub === a.sub);
+        if (!b || a.lock || isOnce(a) || isOnce(b)) return;
+        a.min = b.min;
+        ['gt', 'until'].forEach(f => { if (b[f] === undefined) delete a[f]; else a[f] = cp(b[f]); });
+      });
+      if (!(x.acts && x.acts.length)) x.total = x.goal = engine().goalOf(p);
+      else { if (p.total != null || e.total != null) x.total = p.total != null ? p.total : minSum(p.acts || []); x.goal = engine().goalOf(x); }
+      return goalParts(x) === goalParts(e) ? e : x;
+    });
   }
 
   // v0.11.012 F-103: the old version kept not-accepted changes as a draft on the device. Saved once, then removed.
@@ -470,7 +484,7 @@
   const snap5 = m => Math.round(m / STEP) * STEP;
   // "7", "730", "07:30", "19.05", "7h30" → minutes of the day (rounded to 5 min). after = wake-up: earlier times count as after midnight.
   function parseClock(str, after) {
-    const m = String(str == null ? '' : str).trim().match(/^(\d{1,2})(?:\s*[:.h]\s*|\s+)?(\d{2})?$/i);
+    const m = String(str == null ? '' : str).trim().match(/^(\d{1,2})(?:\s*[:.h,-]\s*|\s+)?(\d{2})?$/i);
     if (!m) return null;
     const h = +m[1], mi = m[2] == null ? 0 : +m[2];
     if (h > 24 || mi > 59 || (h === 24 && mi > 0)) return null;
@@ -1003,7 +1017,7 @@
     entryDiff, goalDiff, mergeDupEntries, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache, weekCtx, weekGoals, lastWeekGoals, goalsPicture, dayPicture, typesPicture,
     layoutDay, perTile, isFlex, resizeEntry, addInGap, cutGap, splitEntry, yesCheck, yesTake, gapOf, extraIx,
-    goalMinutes, goalTargets, goalStatus, doneMinutes, lastWeek, weekLabel, lwNote, lwLabel, tappedAverage, cleanBlock, toDayRecord, toTemplateRecord, saveOldDraft, DRAFT_ONLY, SHORT_MAX, cleanEmoji, cleanShort, dayMark };
+    goalMinutes, goalTargets, goalStatus, doneMinutes, planningWeek, shortLen, weekBefore, tappedWeek, tappedGoals, keptGoals, cleanBlock, toDayRecord, toTemplateRecord, saveOldDraft, DRAFT_ONLY, SHORT_MAX, cleanEmoji, cleanShort, dayMark };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBPlansLogic = api;
 })(typeof self !== 'undefined' ? self : this);
