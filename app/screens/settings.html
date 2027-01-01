@@ -188,10 +188,7 @@ select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; b
 .row.main .name { font: 600 17px/1.3 var(--font-head); }
 .row .top .name { min-width: 0; overflow-wrap: anywhere; }
 .tools { display: flex; gap: 6px; align-items: center; flex: none; }
-.tools .textlink, .line .textlink { font-size: 13px; white-space: nowrap; }
-.line { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.line + .line { margin-top: 8px; }
-.line.one { flex-wrap: nowrap; }
+.tools .textlink { font-size: 13px; white-space: nowrap; }
 .nchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .nchip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; font-size: 13px; }
 .nchip::before { content: "○ "; }
@@ -200,7 +197,7 @@ select { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; b
 .nchip:disabled { opacity: .4; border-style: dashed; cursor: default; }
 .row.off .name, .row.off .sw, .sw:disabled { opacity: .45; }
 .sw:disabled { cursor: default; }
-#noteCard .seg button { padding-left: 8px; padding-right: 8px; font-size: 13px; }
+.textlink:disabled { opacity: .45; cursor: default; }
 .times { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 13px; font-weight: 700; }
 .times label { display: inline-flex; align-items: center; gap: 6px; }
 .times input { width: 5em; text-align: center; font-size: 15px; font-weight: 400; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; background: var(--surface); }
@@ -231,6 +228,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
     <button type="button" data-to="s-tap">Tap screen</button>
     <button type="button" data-to="s-day">Day &amp; sleep</button>
     <button type="button" data-to="s-alarm">Alarms</button>
+    <button type="button" data-to="s-sound">Sounds</button>
     <button type="button" data-to="s-plans">Plans</button>
     <button type="button" data-to="s-cats">Body care</button>
     <button type="button" data-to="s-check">Daily check &amp; rewards</button>
@@ -349,46 +347,43 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
       </div>
     </div>
 
-    <!-- ============ ALARMS & NOTIFICATIONS (v2) ============ -->
+    <!-- ============ ALARMS & NOTIFICATIONS (v0.14, F-155: mockup 02z) ============ -->
     <div class="sec" id="s-alarm"><h2>Alarms &amp; notifications</h2></div>
     <div class="card">
-      <div class="row" data-key="notif">
-        <div class="top"><span class="name">Notifications<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="notif" aria-label="Notifications"></button></div>
-        <div class="hint">Push: Not built yet (planned).</div>
-      </div>
-    </div>
-    <div class="card gap" id="uiCard">
-      <div class="row main" data-key="snd_ui_all">
-        <div class="top"><span class="name">All UI sounds<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="snd_ui_all" aria-label="All UI sounds"></button></div>
+      <div class="row" data-key="al_all">
+        <div class="top"><span class="name">All alarms and notifications<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="al_all" aria-label="All alarms and notifications"></button></div>
       </div>
     </div>
     <div class="card gap" id="noteCard">
-      <div class="row main" data-key="snd_note_all">
+      <div class="row main" data-key="notif" data-lock="all">
+        <div class="top"><span class="name">All notifications<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="notif" aria-label="All notifications"></button></div>
+      </div>
+      <div class="row" data-key="snd_note_all" data-lock="notif">
         <div class="top"><span class="name">All notification sounds<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="snd_note_all" aria-label="All notification sounds"></button></div>
-        <div class="hint">Push: Not built yet (planned).</div>
+      </div>
+      <div class="row" data-key="nt_vib_all" data-lock="notif">
+        <div class="top"><span class="name">All notification vibrations<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="nt_vib_all" aria-label="All notification vibrations"></button></div>
+      </div>
+    </div>
+    <div class="card gap">
+      <div class="row main off">
+        <div class="top"><span class="name">All alarms</span><button class="sw" type="button" role="switch" aria-checked="false" aria-label="All alarms" disabled></button></div>
+        <div class="hint">Not built yet (planned).</div>
+      </div>
+      <div class="row off"><div class="top"><span class="name">Start the day</span></div></div>
+      <div class="row off"><div class="top"><span class="name">Bedtime</span></div></div>
+    </div>
+
+    <!-- ============ SOUNDS ============ -->
+    <div class="sec" id="s-sound"><h2>Sounds</h2></div>
+    <div class="card" id="uiCard">
+      <div class="row main" data-key="snd_ui_all">
+        <div class="top"><span class="name">All UI sounds<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="snd_ui_all" aria-label="All UI sounds"></button></div>
       </div>
     </div>
     <div class="card gap" id="gameCard">
       <div class="row main" data-key="snd_games">
         <div class="top"><span class="name">All game sounds<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="snd_games" aria-label="All game sounds"></button></div>
-      </div>
-    </div>
-    <div class="card gap">
-      <div class="row main off">
-        <div class="top"><span class="name">All alarm sounds</span><button class="sw" type="button" role="switch" aria-checked="false" aria-label="All alarm sounds" disabled></button></div>
-        <div class="hint">Not built yet (planned).</div>
-      </div>
-    </div>
-    <div class="card gap">
-      <div class="row" data-key="vibrate">
-        <div class="top"><span class="name">Vibrate when sound is off<span class="deflbl">default</span></span><button class="sw" type="button" role="switch" data-sw="vibrate" aria-label="Vibrate when sound is off"></button></div>
-        <div class="hint">Phone on silent → a vibration instead of the sound. Phones only (a PC can't vibrate).</div>
-        <div class="sub" id="vibSub">
-          <div class="line"><span class="small"><b>Pattern</b></span>
-            <span><span class="seg" data-seg="vibpat"><button type="button" data-v="short">short</button><button type="button" data-v="double">double</button><button type="button" data-v="long">long</button></span>
-            <button class="textlink" type="button" data-test="vib" aria-label="Test vibration">▶</button></span></div>
-          <div class="line one"><span class="small"><b>Also vibrate when sound is on</b></span><button class="sw" type="button" role="switch" data-sw="vibalways" aria-label="Also vibrate when sound is on"></button></div>
-        </div>
       </div>
     </div>
 
@@ -550,42 +545,36 @@ const DEF = {
   calsync: 'off', allday_show: true,
   holiday_country: '', holiday_region: '',   // v0.11.013 F-109: '' = Off
   // v0.13.005 F-135: alarms & notifications (the sound and banner switches = TBSounds.DEF)
-  notif: true,
   ...(window.TBSounds && TBSounds.DEF),
   snd_games: TBGameSounds.all(false),   // F-146: one '1' / '0' per game; kept in 'tbg.sound', not in the settings records
-  al_next_lead: '0', al_next_which: 'all', chk_am: '08:00', chk_pm: '20:00',
-  vibrate: true, vibpat: 'short', vibalways: false
+  chk_am: '08:00', chk_pm: '20:00'
 };
 // [key, name, kind in sounds.js]
 const UIROWS = [['snd_tap', 'Tile taps', 'tap'], ['snd_undo', 'Undo', 'undo'], ['snd_check', 'Daily check answers', 'answer'], ['snd_reward', 'Rewards', 'reward'], ['snd_reply', 'Reply after a late tap', 'reply']];
-// [key, name, kind in sounds.js, banner text of ▶ test]
+// [key, name, banner text of ▶ test, vibration name for the "can't vibrate" note]
 const NOTEROWS = [
-  ['missed', 'Missed tap', 'missed', 'Unplanned time · Work ended 17:00'],
-  ['wait', 'Wait ran out', 'barout', 'Work started on its own, counted from 07:00.'],
-  ['day', 'Start the day', 'day', 'Morning! Ready to start the day?'],
-  ['next', 'Next planned activity', 'next', ''],
-  ['check', 'Daily check', 'check', 'Daily check time.'],
-  ['bed', 'Bedtime', 'bed', 'Time to sleep! 🌙']
+  ['missed', 'Missed tap', 'Unplanned time · Work ended 17:00', '2 long'],
+  ['check', 'Daily check', 'Daily check time.', '3 short']
 ];
 $('uiCard').insertAdjacentHTML('beforeend', UIROWS.map(([k, n]) =>
   `<div class="row" data-key="${k}" data-ui="${k}"><div class="top"><span class="name">${n}<span class="deflbl">default</span></span><span class="tools"><button class="textlink" type="button" data-test="${k}" aria-label="Test ${n}">▶ test</button><button class="sw" type="button" role="switch" data-sw="${k}" aria-label="${n}"></button></span></div></div>`).join(''));
-const segLine = (label, key, opts) => `<div class="line"><span class="small"><b>${label}</b></span><span class="seg" data-seg="${key}">${opts.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</span></div>`;
+// tile tap vibration: not a sound, so "All UI sounds" does not grey it
+$('uiCard').insertAdjacentHTML('beforeend',
+  `<div class="row" data-key="vib_tap"><div class="top"><span class="name">Vibrate on tile taps<span class="deflbl">default</span></span><span class="tools"><button class="textlink" type="button" data-test="vib_tap" aria-label="Test Vibrate on tile taps">▶ test</button><button class="sw" type="button" role="switch" data-sw="vib_tap" aria-label="Vibrate on tile taps"></button></span></div></div>`);
 const timeBox = (label, key) => `<label>${label} <input type="text" inputmode="numeric" maxlength="5" autocomplete="off" enterkeyhint="done" data-chk="${key}" aria-label="Daily check, ${label.toLowerCase()}"></label>`;
 $('noteCard').insertAdjacentHTML('beforeend', NOTEROWS.map(([k, n]) => {
-  const extra = k === 'next' ? `<div class="sub">${segLine('When', 'al_next_lead', [['0', 'at the change'], ['5', '5 min before'], ['10', '10 min before']])}${segLine('For', 'al_next_which', [['all', 'all planned blocks'], ['fixed', 'only fixed times']])}</div>`
-    : k === 'check' ? `<div class="times">${timeBox('Morning', 'chk_am')}${timeBox('Evening', 'chk_pm')}</div>` : '';
-  return `<div class="row" data-key="nt_${k}">
+  const extra = k === 'check' ? `<div class="times">${timeBox('Morning', 'chk_am')}${timeBox('Evening', 'chk_pm')}</div>` : '';
+  return `<div class="row" data-key="nt_${k}" data-lock="notif">
     <div class="top"><span class="name">${n}<span class="deflbl">default</span></span><span class="tools"><button class="textlink" type="button" data-test="nt_${k}" aria-label="Test ${n}">▶ test</button></span></div>
     <div class="nchips" role="group" aria-label="${n}">
-      <button class="nchip" type="button" data-chip="nt_${k}_banner">Banner</button>
-      <button class="nchip" type="button" aria-pressed="false" disabled data-push>Push</button>
+      <button class="nchip" type="button" data-chip="nt_${k}_banner">Notification</button>
       <button class="nchip" type="button" data-chip="nt_${k}_sound">Sound</button>
+      <button class="nchip" type="button" data-chip="nt_${k}_vib">Vibration</button>
     </div>${extra}</div>`;
 }).join(''));
 const ROWKEY = { workmin: 'workhours', workfrom: 'workhours', workto: 'workhours', workfixed: 'workhours', sleep_min: 'sleeprange', sleep_max: 'sleeprange', gap: 'untap', gapto: 'untap', forget_min: 'forget', chainwhen: 'chains', toilet: 'selfcare', bath: 'selfcare', holiday_country: 'holidays', holiday_region: 'holidays',
-  al_next_lead: 'nt_next', al_next_which: 'nt_next', chk_am: 'nt_check', chk_pm: 'nt_check',
-  vibpat: 'vibrate', vibalways: 'vibrate' };
-NOTEROWS.forEach(([k]) => { ROWKEY['nt_' + k + '_banner'] = 'nt_' + k; ROWKEY['nt_' + k + '_sound'] = 'nt_' + k; });
+  chk_am: 'nt_check', chk_pm: 'nt_check' };
+NOTEROWS.forEach(([k]) => { ['banner', 'sound', 'vib'].forEach(w => { ROWKEY['nt_' + k + '_' + w] = 'nt_' + k; }); });
 const eq = (a, b) => String(a) === String(b);
 // v0.11.011 F-097: the ideal sleep time stays inside the sleep range
 function keepIdeal() { const lo = +S.sleep_min, hi = +S.sleep_max; S.sleep_ideal = String(TBSleep.clampIdeal(S.sleep_ideal, Math.min(lo, hi), Math.max(lo, hi))); }
@@ -642,7 +631,7 @@ function barSync() {   // each change = one step; its Undo puts the old values o
     const el = document.querySelector(`.row[data-key="${ROWKEY[main[0]] || main[0]}"] .name`);
     const nm = el && [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();   // F-094: without the "default" label
     if (main.length === 1) { before = valueText(main[0], prev[main[0]]); after = valueText(main[0], S[main[0]]); }
-    const part = main.length === 1 && ({ banner: 'Banner', sound: 'Sound', am: 'Morning', pm: 'Evening' })[/^(nt|chk)_/.test(main[0]) && main[0].split('_').pop()];
+    const part = main.length === 1 && ({ banner: 'Notification', sound: 'Sound', vib: 'Vibration', am: 'Morning', pm: 'Evening' })[/^(nt|chk)_/.test(main[0]) && main[0].split('_').pop()];
     what = (nm || main[0]) + (part ? ' · ' + part : '') + (before && after ? '' : ' changed');
   }
   BAR.add({ what, before, after, data: prev });
@@ -701,8 +690,13 @@ function render() {
   document.querySelectorAll('[data-seg]').forEach(g => g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', eq(S[g.dataset.seg], b.dataset.v))));
   document.querySelectorAll('[data-opts]').forEach(g => g.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', eq(S[g.dataset.opts], b.dataset.v))));
   document.querySelectorAll('[data-sw]').forEach(b => b.setAttribute('aria-checked', b.dataset.sw === 'snd_games' ? TBGameSounds.anyOn(S.snd_games) : !!S[b.dataset.sw]));
-  // v0.13.005 F-135: "Notifications" off greys the Banner buttons, a main switch off greys what it covers (choices are kept)
-  document.querySelectorAll('[data-chip]').forEach(b => { b.setAttribute('aria-pressed', !!S[b.dataset.chip]); b.disabled = b.dataset.chip.endsWith('_banner') ? !S.notif : !S.snd_note_all; });
+  // F-155: "All alarms and notifications" greys the notification card, "All notifications" everything below its row (choices are kept)
+  document.querySelectorAll('[data-lock]').forEach(r => {
+    const off = !S.al_all || (r.dataset.lock === 'notif' && !S.notif);
+    r.classList.toggle('off', off); r.querySelectorAll('button').forEach(b => { b.disabled = off; });
+  });
+  document.querySelectorAll('[data-chip]').forEach(b => { const k = b.dataset.chip; b.setAttribute('aria-pressed', !!S[k]);
+    b.disabled = !S.al_all || !S.notif || (k.endsWith('_sound') && !S.snd_note_all) || (k.endsWith('_vib') && !S.nt_vib_all); });
   document.querySelectorAll('[data-ui]').forEach(r => { r.classList.toggle('off', !S.snd_ui_all); r.querySelector('.sw').disabled = !S.snd_ui_all; });
   document.querySelectorAll('[data-chk]').forEach(i => { if (!i.classList.contains('bad')) i.value = S[i.dataset.chk]; });
   document.querySelectorAll('[data-time]').forEach(i => { i.value = S[i.dataset.time]; });
@@ -733,8 +727,6 @@ function render() {
   sentShow();
   holShow();
 
-  $('vibSub').hidden = !S.vibrate;
-
   // preview
   const pv = $('pv');
   pv.className = `preview idle-${S.idle} shadow-${S.shadow}${(S.colour === 'glow' || S.colour === 'both') ? ' glow-on' : ''}`;
@@ -757,16 +749,19 @@ function render() {
 function soundSetup() {
   if (window.TBSounds) TBSounds.use((k, d) => (S[k] !== undefined ? S[k] : d), '../assets/sounds/');
 }
-// a UI row always plays; a notification row shows / plays only what is on and not greyed out
+// a UI row always plays; a notification row shows / plays / vibrates only what is on and not greyed out
 function testRow(key) {
+  const noVib = name => toast(`${name} vibration: this device can't vibrate (Android phones only)`);
+  if (key === 'vib_tap') { if (window.TBHaptics && TBHaptics.testTap()) toast('▶ tap vibration'); else noVib('tap'); return; }
   if (!window.TBSounds) return;
   soundSetup();
   const ui = UIROWS.find(r => r[0] === key);
   if (ui) { TBSounds.test(ui[2]); return; }
-  const [k, , kind, text] = NOTEROWS.find(r => 'nt_' + r[0] === key);
-  const banner = S.notif && S['nt_' + k + '_banner'], sound = S.snd_note_all && S['nt_' + k + '_sound'];
-  const line = k !== 'next' ? text : (String(S.al_next_lead) === '0' ? 'Lunch is over' : `Lunch ends in ${S.al_next_lead} min`) + ' → Chores (dishes) next.';
-  if (window.TBNotify) TBNotify.test({ kind: k, text: banner ? line : null, play: sound ? () => TBSounds.test(kind) : null });
+  const [k, , text, vibName] = NOTEROWS.find(r => 'nt_' + r[0] === key);
+  const does = TBSounds.outputs(S, k);
+  $('toast').classList.remove('show');
+  if (window.TBNotify) TBNotify.test({ kind: k, text: does.banner ? text : null, play: does.sound ? () => TBSounds.test(k) : null });
+  if (does.vib && !(window.TBHaptics && TBHaptics.notice(k))) noVib(vibName);
 }
 
 // ---------- events ----------
@@ -781,10 +776,7 @@ document.addEventListener('click', e => {
     if (b.dataset.v === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', b.dataset.v);
     return;
   }
-  if (b.dataset.test) {
-    if (b.dataset.test === 'vib') { const ok = window.TBHaptics && TBHaptics.test(S.vibpat); toast(ok ? `▶ ${S.vibpat} vibration` : `${S.vibpat} vibration: this device can't vibrate (Android phones only)`); return; }   // 04l: real vibration
-    testRow(b.dataset.test); return;
-  }
+  if (b.dataset.test) { testRow(b.dataset.test); return; }
   if (b.dataset.soon) { toast('Lino is not finished yet (8 of 10 tiles). It comes later.'); return; }   // 04l
   if (b.dataset.locked) { toast(`${b.dataset.locked} is locked. Unlock it on the Rewards page by being thorough.`); return; }
   if (b.dataset.sd) {   // 04o: sleep range, half-hour steps; min never above max

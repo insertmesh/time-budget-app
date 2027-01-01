@@ -430,7 +430,7 @@ body { padding: 0; }
 .gl .scard .col i b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--sleep); }
 .gl .scard .col i b.plan { background: repeating-linear-gradient(45deg, var(--sleep) 0 3px, color-mix(in srgb, var(--sleep) 35%, transparent) 3px 6px); }
 .gl .scard .col i b.short { background: var(--tl-red); }
-.gl .scard .col i b.long { background: var(--tl-blue); }
+.gl .scard .col i b.long { background: var(--long); }
 .gl .scard .quiet { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 .gl .scard .sbody { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 2px; }
 .gl .scard .lbl { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 800; margin: 10px 0 4px; }
@@ -446,15 +446,15 @@ body { padding: 0; }
 .gl .scard .sbar .fill { position: absolute; left: 0; top: 3px; height: 4px; border-radius: 2px; background: var(--sleep); }
 .gl .scard .sbar .fill.plan { background: repeating-linear-gradient(45deg, var(--sleep) 0 3px, color-mix(in srgb, var(--sleep) 40%, transparent) 3px 6px); }
 .gl .scard .sbar .fill.short { background: var(--tl-red); }
-.gl .scard .sbar .fill.long { background: var(--tl-blue); }
+.gl .scard .sbar .fill.long { background: var(--long); }
 .gl .scard .sbar .gmark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: .55; }
 .gl .scard .nsub { margin-left: 36px; font-size: 12px; color: var(--muted); }
 .gl .scard .nsub.warn { color: var(--warn); font-weight: 600; }
 .gl .scard .nsub.way { color: var(--warn); }   /* v0.11.011 F-097: something locked shortens a Fixed night */
 /* v0.11.012 F-107: judged nights as text: darker / lighter than the bar colours, 4.5:1 or more on the card */
-.gl .scard { --t-ok: #4E5296; --t-short: #A5362C; --t-long: #2F6189; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .gl .scard { --t-ok: #A9ADEA; --t-short: #F08A80; --t-long: #85BCE8; } }
-:root[data-theme="dark"] .gl .scard { --t-ok: #A9ADEA; --t-short: #F08A80; --t-long: #85BCE8; }
+.gl .scard { --t-ok: #4E5296; --t-short: #A5362C; --long: #4FB3D1; --t-long: #1B6E8A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .gl .scard { --t-ok: #A9ADEA; --t-short: #F08A80; --t-long: #7FD3EA; } }
+:root[data-theme="dark"] .gl .scard { --t-ok: #A9ADEA; --t-short: #F08A80; --t-long: #7FD3EA; }
 .gl .scard .t-ok { color: var(--t-ok); } .gl .scard .t-short { color: var(--t-short); } .gl .scard .t-long { color: var(--t-long); }
 .gl .gview { display: flex; gap: 6px; padding: 4px 0 6px; }
 .gl .gview button { flex: 1; min-height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
@@ -1528,7 +1528,19 @@ function gFill(name) {   // 'tapped' = Use tapped time · 'keep' = Keep · both 
   Object.keys(gYes).forEach(gYesBack);
   const V = gV(), work = PE.owner(EN, 'a09', null), skip = gOnlyFixed(work) ? work.id : null;
   const next = before ? PL.tappedGoals(V, before, skip) : PL.keptGoals(V, gAt(gPrevMon(), gV), skip);
-  if (!same(next, V)) { gSave(next); gReopen(); }
+  // F-158: both count from this week on, also after Suggest: this week's one-week values become standing first, the switches go off
+  const mon = gMon();
+  let es = EN;
+  EN.filter(e => e.id !== skip).forEach(e => {
+    delete gOnlySw[mon + '|' + e.id];
+    if (!PE.hasOnly(e, mon)) return;
+    // an entry without activities keeps its number in `goal`: as `total`, so earlier weeks keep it
+    if (!(e.acts && e.acts.length) && e.total === undefined) es = es.map(x => x.id === e.id ? Object.assign({}, x, { total: x.goal || 0 }) : x);
+    es = PE.switchOnly(es, e.id, mon, false);
+  });
+  const changed = !same(next, V), out = changed ? PE.applyWeek(es, next, mon, engIn(cur), false) : es;
+  if (!same(out, EN)) gSaveStanding(out);
+  if (changed) gReopen();
   gPick(name);
 }
 function gAccept() {

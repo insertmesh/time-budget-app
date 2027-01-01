@@ -3,27 +3,35 @@ All notable changes to this project. Newest first.
 Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 
 ## [Unreleased]
+
+## [v0.15] - 2027-01-01
 ### Added
 - Games: a sound icon at the top right of every game, remembered per game, with sound effects. Every game except Jam session also has its own music.
 - Games: Quarters and What took longer? have three levels.
-- Settings, "Alarms & notifications": a main switch "All game sounds". In this test version it is on at the first start.
+- Settings, "Sounds": a main switch "All game sounds". In this test version it is on at the first start.
 - "⋯ More" has "Plan next week": it opens Plans → Goals on next week.
 - Goals, while a week is not accepted (later weeks, and this week Monday to Wednesday): last week's time per category, "Use tapped time", "Keep", "Suggest" and "Accept week".
 - A goal with an "until" date shows if it will be reached.
+- Settings: main switches "All alarms and notifications", "All notifications" and "All notification vibrations"; "Missed tap" and "Daily check" each have Notification, Sound and Vibration, with their own vibration pattern.
+- Settings: "Vibrate on tile taps".
 - Settings: a "Version" row.
 - Time boxes also accept 19,30 and 19-30.
 
 ### Changed
 - Games: Late for the party gets faster and tighter in later levels.
 - Games: Not now! shows pictures instead of words, Copy it is stricter, Jam session has longer patterns.
+- Settings: UI sounds and game sounds have their own section "Sounds". Sound off no longer causes a vibration.
+- Goals: the "more than ideal" colour in the Sleep card is a lighter blue.
 - Daily check: once both parts are done, the bottom button is "Close Daily check" and goes back to where you came from.
 - Settings, "Remove sent plans": no pop-up any more; it shows under "Show changes" and can be undone.
 
 ### Removed
 - Goals: the step "Last week" with its Keep / Grow / Reduce labels.
 - Settings: "Plan-week day".
+- Notifications for "Wait ran out", "Next planned activity", "Start the day" and "Bedtime"; the settings "Vibrate when sound is off", "Also vibrate when sound is on" and short / double / long.
 
 ### Fixed
+- Goals, planning a week: "Keep" and "Use tapped time" count from that week on, also after "Suggest".
 - A later week no longer shows a red status before anything can be tapped.
 - Time and length boxes: the phone keyboard's end key now closes the keyboard instead of jumping to the next box.
 

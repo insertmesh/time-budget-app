@@ -1,8 +1,10 @@
 /* Time Budget sounds (09a). Web Audio, no library. Real files follow the tile theme; kinds without a file are a short tone.
    TBSounds.use(get, 'assets/sounds/')   reads the settings (get(key, default)) and configures the player; every page uses this one
-   Each kind sounds only when its own switch AND its main switch are on:
+   Each kind sounds only when its own switch AND its main switches are on:
      UI ("All UI sounds")                   press · release (Tile taps) · undo · answer (Daily check answers) · reward · reply
-     Notifications ("All notification sounds") missed · barout (wait ran out) · day · next · check · bed
+     Notifications ("All alarms and notifications" + "All notifications" + "All notification sounds") missed · check
+   barout has its theme files but no trigger (so no switch); only test() plays it.
+   This file also reads the notification and vibration switches; outputs(cfg, kind) says what an alert does.
    press() finger lands on a tile · release() finger lifts and the tap counts · ring(kind) waits for the audio · test(kind) ignores the switches
    Loudness is baked into the files; GAIN is the level used while choosing the sounds.
    A new theme file for a tone kind: put <theme>_<kind>.wav into assets/sounds, add the kind to EXTRA below and the file to sw.js. */
@@ -15,17 +17,15 @@
   const TONES = {
     answer: [[[590, 0, .08], [790, .09, .1]], 'sine'],
     reward: [[[523, 0, .1], [659, .09, .1], [784, .18, .22]], 'triangle'],
-    day: [[[392, 0, .18], [494, .16, .18], [587, .32, .3]], 'sine'],
-    next: [[[698, 0, .12], [932, .13, .18]], 'triangle'],
-    check: [[[622, 0, .14], [466, .16, .2]], 'triangle'],
-    bed: [[[523, 0, .25], [392, .25, .25], [330, .5, .4]], 'sine']
+    check: [[[622, 0, .14], [466, .16, .2]], 'triangle']
   };
-  const NOTES = ['missed', 'wait', 'day', 'next', 'check', 'bed'];
-  const NOTE_DEF = { missed: [false, true], wait: [false, true], day: [true, true], next: [true, false], check: [true, false], bed: [true, true] };   // [banner, sound]
-  const DEF = { snd_ui_all: true, snd_tap: true, snd_undo: false, snd_check: true, snd_reward: true, snd_reply: true, snd_note_all: true };
-  NOTES.forEach(n => { DEF['nt_' + n + '_banner'] = NOTE_DEF[n][0]; DEF['nt_' + n + '_sound'] = NOTE_DEF[n][1]; });
+  const NOTES = ['missed', 'check'];
+  const NOTE_DEF = { missed: [false, true, true], check: [true, false, true] };   // [banner, sound, vibration]
+  const DEF = { al_all: true, notif: true, snd_ui_all: true, snd_tap: true, snd_undo: false, snd_check: true, snd_reward: true, snd_reply: true, snd_note_all: true,
+    nt_vib_all: true, vib_tap: true };
+  NOTES.forEach(n => { DEF['nt_' + n + '_banner'] = NOTE_DEF[n][0]; DEF['nt_' + n + '_sound'] = NOTE_DEF[n][1]; DEF['nt_' + n + '_vib'] = NOTE_DEF[n][2]; });
   const OWN = { press: 'snd_tap', release: 'snd_tap', undo: 'snd_undo', reply: 'snd_reply', answer: 'snd_check', reward: 'snd_reward',
-    missed: 'nt_missed_sound', barout: 'nt_wait_sound', day: 'nt_day_sound', next: 'nt_next_sound', check: 'nt_check_sound', bed: 'nt_bed_sound' };
+    missed: 'nt_missed_sound', check: 'nt_check_sound' };
   const KINDS = Object.keys(OWN);
   const bool = v => v !== false && v !== 'false' && v !== 0 && v !== '0';
 
@@ -34,8 +34,9 @@
   function read(get) {
     const raw = k => { const v = get(k, undefined); return v === null ? undefined : v; };
     const old = {};
-    if (raw('snd_alert') !== undefined && !bool(raw('snd_alert'))) old.nt_missed_sound = old.nt_wait_sound = old.snd_reply = false;
-    ['day', 'next', 'check', 'bed'].forEach(n => {
+    if (raw('snd_alert') !== undefined && !bool(raw('snd_alert'))) old.nt_missed_sound = old.snd_reply = false;
+    if (raw('vibrate') !== undefined) old.nt_vib_all = old.vib_tap = bool(raw('vibrate'));   // v0.14: the old one switch
+    ['check'].forEach(n => {
       const on = raw('al_' + n + '_on'), type = raw('al_' + n + '_type');
       let banner, sound;
       if (on !== undefined && !bool(on)) banner = sound = false;
@@ -53,8 +54,12 @@
   const me = root.document && root.document.currentScript && root.document.currentScript.src;
   const S = Object.assign({ theme: 'felt', base: me ? me.replace(/sounds\.js.*$/, 'assets/sounds/') : 'assets/sounds/' }, DEF), buf = {}, last = {};
   let ctx = null, out = null;
-  const main = kind => (['missed', 'barout', 'day', 'next', 'check', 'bed'].includes(kind) ? 'snd_note_all' : 'snd_ui_all');
-  const on = kind => !!OWN[kind] && S[OWN[kind]] && S[main(kind)];
+  /* What one alert ('missed' | 'check') does with these switches. The three are independent of each other. */
+  function outputs(cfg, kind) {
+    const all = bool(cfg.al_all) && bool(cfg.notif), own = what => bool(cfg['nt_' + kind + '_' + what]);
+    return { banner: all && own('banner'), sound: all && bool(cfg.snd_note_all) && own('sound'), vib: all && bool(cfg.nt_vib_all) && own('vib') };
+  }
+  const on = kind => !!OWN[kind] && (NOTES.includes(kind) ? outputs(S, kind).sound : S[OWN[kind]] && S.snd_ui_all);
   // the files of one kind in a theme; [] = it is a tone
   const files = (th, k) => (TAKES[th][k] ? Array.from({ length: TAKES[th][k] }, (_, i) => `${th}_${k}_${i + 1}`)
     : FILED.includes(k) || EXTRA[th].includes(k) ? [`${th}_${k}`] : []);
@@ -119,12 +124,12 @@
     try { if (root.parent && root.parent !== root && root.parent.TBSounds) root.parent.TBSounds.wake(); } catch (err) { /* not our page */ }
   }, true));
   const api = {
-    DEF, KINDS, NOTES, read, configure, wake, on,
+    DEF, KINDS, NOTES, read, outputs, configure, wake, on,
     use(get, base) { const t = get('theme', 'felt'); configure(Object.assign({ theme: t, base: base || S.base }, read(get))); },
     press: () => play('press'), release: () => play('release'), undo: () => play('undo'),
-    barout: () => play('barout'), missed: () => play('missed'), reply: () => play('reply', .12),
+    missed: () => play('missed'), reply: () => play('reply', .12),
     answer: () => soon('answer', 800), reward: () => soon('reward', 1500),
-    day: () => play('day'), next: () => play('next'), check: () => play('check'), bed: () => play('bed'),
+    check: () => play('check'),
     ring: kind => soon(kind, 3000),
     test: kind => soon(kind === 'tap' ? 'press' : kind, 3000, true),
     state: () => ({ ...S, audio: ctx ? ctx.state : 'none', loaded: names(S.theme).filter(n => buf[n] && buf[n].ready).length, of: names(S.theme).length })

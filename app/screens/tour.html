@@ -51,7 +51,10 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 </head>
 <body>
 <div class="wrap"><section id="onb"></section></div>
+<script src="../data/store.js"></script>
 <script src="../data/defaults.js"></script>
+<script src="../haptics.js"></script>
+<script src="../sounds.js"></script>
 <script>
 (function () {
 'use strict';
@@ -137,7 +140,7 @@ document.addEventListener('click', e => {
   if (t.dataset.tap) {
     document.querySelectorAll('[data-tap]').forEach(b => b.classList.remove('on')); t.classList.add('on');
     const st = t.querySelector('.stage'); st.classList.remove('bob'); void st.offsetWidth; st.classList.add('bob');
-    try { if (navigator.vibrate) navigator.vibrate(18); } catch (err) { /* no vibration here */ }
+    TBHaptics.configure({ tap: TBSounds.read(TBData.setting).vib_tap }); TBHaptics.tap();   // F-155: follows "Vibrate on tile taps"
     document.getElementById('now').innerHTML = `Now: ${TILES[t.dataset.tap].title}<small>0:00 · switched. The old one ended right here.</small>`; return;
   }
   if (t.dataset.ck) { document.getElementById('pop2').textContent = t.dataset.ck; }

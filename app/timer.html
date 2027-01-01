@@ -269,7 +269,7 @@ input, textarea, [contenteditable], [contenteditable] * { -webkit-user-select: t
 <script src="screens/checkin.logic.js"></script>   <!-- v0.11.013 F-108: when Check-in / Check-out is offered -->
 <script src="haptics.js"></script>
 <script src="sounds.js"></script>      <!-- v0.13.002: tap and alert sounds (Web Audio) -->
-<script src="notify.js"></script>      <!-- v0.13.005: banners "Missed tap" / "Wait ran out" (the app frame shows them) -->
+<script src="notify.js"></script>      <!-- v0.13.005: the "Missed tap" banner (the app frame shows it) -->
 <script src="data/selfcare.js"></script>   <!-- 04l/04q5: "Don't care" → short gaps = Chores · Body care -->         <!-- 04l: vibration (Android; skipped where unsupported) -->
 <script>
 (function () {
@@ -1068,15 +1068,15 @@ function advance(t) {
     const c = F.confirm, cr = running();
     if (c && cr && c.id === cr.id && !c.at) c.at = t;
     const ap = F.actPend; if (ap && (!cr || ap.id !== cr.id)) F.actPend = null;   // 04v: a pick left over from another tile
-    if (c && cr && c.id === cr.id && !F.bed && t >= c.at + WAIT) { ranOut(c.at + WAIT, t); lapseConfirm(c.at + WAIT); }
-    else if (F.actPend && !F.bed && t >= F.actPend.at + WAIT) { ranOut(F.actPend.at + WAIT, t); lapseActPend(F.actPend.at + WAIT); }   // 04v: wait over = unplanned time
-    else if (p && t >= pEnd && (p.auto && !p.touched || mayAuto(pEnd))) { ranOut(pEnd, t); expirePending(pEnd); }
+    if (c && cr && c.id === cr.id && !F.bed && t >= c.at + WAIT) { lapseConfirm(c.at + WAIT); }
+    else if (F.actPend && !F.bed && t >= F.actPend.at + WAIT) { lapseActPend(F.actPend.at + WAIT); }   // 04v: wait over = unplanned time
+    else if (p && t >= pEnd && (p.auto && !p.touched || mayAuto(pEnd))) { expirePending(pEnd); }
     else if (userChainMovesOn(t)) { /* 04x: a chain started on this screen moved on (or ended) */ }
     else if (chainMovesOn(t)) { /* 04q5: a planned chain's next step started by itself */ }
     else if (planMovesOn(t)) { /* 04n: the plan's next tile waits */ }
     else if (!held && missedCheck(t)) { /* done in there */ }
     else if (F.day !== ldKey(t) && !(F.pending && t < pEnd)) startMorning(t);
-    else if (F.bed && t >= F.bed.shown + WAIT) { ranOut(F.bed.shown + WAIT, t); expireBed(); }
+    else if (F.bed && t >= F.bed.shown + WAIT) { expireBed(); }
     else if (!F.morning && expWakeDue(t)) { const r = running(); F.morning = { step: 'asleep' }; F.expAsk = r.tap; }   // 04o: Sleep without a planned wake-up
     else if (!F.bed && !F.morning && F.bedDay !== ldKey(t) && t >= bedAt(t) && !ENV.day(ldKey(t)).noPlan) {   // 04o: a day without a plan has no bedtime card (16 h rule instead)
       const r = running();
@@ -1540,22 +1540,12 @@ function setTint() {
   st.setProperty('--glow', c);
   document.body.classList.toggle('glow-on', (mo === 'glow' || mo === 'both') && !!k);
 }
-// 04l: vibrate when an alert card appears on its own (not right after a tap): bedtime, morning question, missed tap / ? takes over
+// The "Missed tap" alert: when the ? tile takes over on its own (not right after a tap). Banner, sound, vibration: notify.js
 let lastAlertMode = null, lastUserAct = 0;
-const ALERT_MODES = { tired: 1, 'bed-ask': 1, sleepq: 1, asleep: 1, missed: 1 };
 function alertCheck() {
   const m = mode();
-  const fresh = m !== lastAlertMode && ALERT_MODES[m] && lastAlertMode !== null && Date.now() - lastUserAct > 3000;
-  if (fresh && window.TBHaptics) TBHaptics.alertFor(!!(window.TBSounds && TBSounds.on({ missed: 'missed', 'bed-ask': 'bed', tired: 'bed', sleepq: 'day', asleep: 'day' }[m])));   // vibrates when that sound is off (or always)
-  if (window.TBSounds) {   // v0.13.002: a new missed tap wins over a wait that ran out at the same moment
-    if (m === 'missed' && m !== lastAlertMode) {
-      if (fresh && !document.hidden) { if (window.TBNotify) TBNotify.alert('missed', missedText, () => TBSounds.missed()); else TBSounds.missed(); }
-    } else if (waitRanOut) {
-      if (window.TBHaptics) TBHaptics.alertFor(TBSounds.on('barout'));
-      if (window.TBNotify) TBNotify.alert('wait', waitText, () => TBSounds.barout()); else TBSounds.barout();
-    }
-  }
-  waitRanOut = false;
+  const fresh = m === 'missed' && m !== lastAlertMode && lastAlertMode !== null && Date.now() - lastUserAct > 3000;
+  if (window.TBSounds && fresh && !document.hidden) { if (window.TBNotify) TBNotify.alert('missed', missedText, () => TBSounds.missed()); else TBSounds.missed(); }
   const missedAt = M.missedMoment(S.entries); if (missedAt) S.flow.missedAt = missedAt;   // kept for the reply sound
   lastAlertMode = m;
 }
@@ -1565,11 +1555,6 @@ function missedText() {
   const span = M.missedSpan(S.entries); if (!span) return UNPLANNED;
   const why = endedWhy(span).split(',')[0];
   return UNPLANNED + ' · ' + (why || 'since ' + when(span.since));
-}
-// a wait ran out: the line the card gets now, else the card that was waiting (still on screen at this moment)
-function waitText() {
-  if (rewardMsg) return rewardMsg;
-  return ['.label', '.name'].map(q => { const n = $('hero').querySelector(q); return n ? n.textContent.trim() : ''; }).filter(Boolean).join(' · ') || UNPLANNED;
 }
 // ---- v0.13.002 sounds: the big tile only (F-136: the tiles under Pick are silent). A scroll ends in no click, so no release. ----
 let keyTap = false;                 // this click came from the keyboard: it has no finger-down before it
@@ -1585,9 +1570,6 @@ function tileCounted(t) {
 function releaseSoon(play) { if (keyTap) setTimeout(play, 95); else play(); }
 // v0.13.003 F-131: the running tile tapped again = the whole tap sound, no reply
 function tileAgain() { const snd = window.TBSounds; if (snd) releaseSoon(() => snd.release()); }
-// A wait ended by itself (advance): heard only while the app is open and visible, never as a catch-up.
-let waitRanOut = false, loading = false;
-function ranOut(due, t) { if (M.waitHeard(due, t, loading || document.hidden)) waitRanOut = true; }
 // ---- v0.11.013 F-108: the one check button ----
 // F-139: worked out at most once a minute, and again after a change (checkVer: own taps, or data from another screen)
 let checkVer = 0, checkSeen = '', checkHit = null;
@@ -1910,8 +1892,7 @@ function applyLook(T) {
   const idle = String(g('idle', '2')), shadow = String(g('shadow', 'drop')), b = document.body;
   b.classList.remove('idle-0', 'idle-1', 'idle-2', 'idle-3', 'shadow-none', 'shadow-soft', 'shadow-drop');
   b.classList.add('idle-' + (/^[0-3]$/.test(idle) ? idle : '2'), 'shadow-' + (['none', 'soft', 'drop'].includes(shadow) ? shadow : 'drop'));
-  const yes = v => v === true || v === 'true';
-  if (window.TBHaptics) TBHaptics.configure({ vibrate: g('vibrate', true), pattern: g('vibpat', 'short'), always: yes(g('vibalways', false)) });
+  if (window.TBHaptics && window.TBSounds) TBHaptics.configure({ tap: TBSounds.read(g).vib_tap });
   if (window.TBSounds) TBSounds.use(g, 'assets/sounds/');   // v0.13.005: one place reads the sound switches
   if (window.TBThemes && !$('themeCss')) { const s = document.createElement('style'); s.id = 'themeCss'; s.textContent = TBThemes.CSS; document.head.appendChild(s); }
 }
@@ -1968,7 +1949,7 @@ load();
 // so this device does not act on old data. Without sync (or opened alone / from disk) it starts at once.
 const SYNC = (() => { try { return window.parent !== window && window.parent.TBSync && window.parent.TBSync.info().on ? window.parent.TBSync : null; } catch (e) { return null; } })();
 let started = false;
-function begin() { if (started) return; started = true; load(); links(); loading = true; advance(now()); loading = false; renderAll(); }
+function begin() { if (started) return; started = true; load(); links(); advance(now()); renderAll(); }
 if (SYNC) { renderAll(); SYNC.ready.then(begin, begin); } else begin();
 if (!storageOk) toast('This browser blocks saving. Taps will be lost on reload.', true);
 })();
