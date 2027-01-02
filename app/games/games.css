@@ -159,6 +159,14 @@ body.play #stage { flex: 1; min-height: 0; width: 100%; }
 #stage[data-g=party][data-design=b] { --gi: #1f3a93; --go: #e0342b; --gt: #fff; --gp: #fffef6; --gpay: #c22820; background: #fffef6; font-family: "Gochi Hand", cursive; font-size: 19px; }
 #stage[data-g=party][data-design=b] :is(h1, .hud b, .banner b, .go) { font-weight: 400; }
 #stage[data-g=party][data-design=b] :is(.panel, .hud > *) { border: 2.5px solid #1f3a93; border-radius: 22px 14px 26px 12px / 14px 24px 12px 26px; }
+/* lives, balloons and friends: a second line under the level name, left of nothing else (the sound icon and the clock stay above) */
+.party .hud #lives { position: absolute; left: 16px; top: 58px; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.party .hud #lives[hidden], .party #counts:empty { display: none; }
+.party #lives span { display: flex; align-items: center; gap: 3px; line-height: 1; } .party #lives #counts { gap: 12px; }
+.party #lives svg { width: 22px; height: 22px; fill: currentColor; } .party #lives .thin { fill: none; stroke: currentColor; stroke-width: 1.6; }
+.party #lives .heart { fill: var(--go); stroke: var(--go); stroke-width: 2.2; } .party #lives .heart.lost { fill: none; stroke: currentColor; }
+.party #lives .heart.pop { animation: pop .5s; } @keyframes pop { 30% { transform: scale(2) rotate(-14deg); } 60% { transform: scale(.7) rotate(8deg); } }
+.panel .dev { font: 600 12px/1.35 Figtree, system-ui, sans-serif; opacity: .8; }
 /* ---------- What took longer? ---------- */
 #stage[data-g=longer][data-design=a] { --gi: #2b1a10; --go: #b23a22; --gt: #fdf1cf; --gp: #f7edcf; --gpay: #96301b; background: #e6cf98; }
 #stage[data-g=longer][data-design=a] :is(h1, .hud, .go) { font-family: "Caesar Dressing", serif; font-weight: 400; letter-spacing: 0; } #stage[data-g=longer][data-design=a] :is(.panel, .hud > *) { border: 3px solid #2b1a10; border-radius: 6px; } #stage[data-g=longer][data-design=a] .hud { padding: 12px 20px; } #stage[data-g=longer][data-design=a] :is(#cnt, h1) { font-family: Figtree, sans-serif; font-weight: 900; }

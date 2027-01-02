@@ -13,6 +13,8 @@
      TBData.remove('goal', id)               → deletes (keeps a tombstone so sync doesn't bring it back)
      TBData.setting('checkoutTime', '21:45') → a setting's value (or the default);  TBData.setSetting(key, value)
      TBData.entries()                        → the taps (read-only copy, sorted by start; the last one may still run: end = null)
+     TBData.parts(now)                       → v0.15.002: the taps for COUNTING: a shared entry (entry.shares) split into back-to-back parts.
+     TBData.expand(list, now)                  Never write a part back: every write works on the stored entry (entries / editTimer / updateEntry).
      TBData.updateEntry(id, {approved:true}) → change a tap from another screen (check-in); the timer reloads by itself
      TBData.deleteEntry(id)                  → delete a tap (with a deleted mark)
      TBData.onChange(fn)                     → fn(where) whenever data changes here or arrives from another screen/device
@@ -20,6 +22,57 @@
 (function (root) {
   'use strict';
   const KEY = 'sam10.timeBudget.v1', RKEY = 'sam10.timeBudget.records';
+
+  /* ---------- v0.15.002 F-162: one shared tile (a chain's same-time group) is ONE stored entry with
+     shares = [{ tile, detail, sub, min }] (min = the planned minutes, used as shares; the first = the entry itself).
+     The parts only exist when the time is counted. ---------- */
+  const MIN = 60000;
+  // the parts of a shared entry, else null. An entry that was given another tile (Change, check-in, unplanned) has none.
+  function sharesOf(e) {
+    const s = e && e.shares;
+    if (!Array.isArray(s) || s.length < 2 || e.src === 'unplanned') return null;
+    return s[0] && e.tile === s[0].tile && (e.cat || e.tile) === e.tile ? s : null;
+  }
+  // `total` whole minutes divided by the shares: largest remainder (a tie: the earlier part), the sum is exact
+  function divide(total, mins) {
+    const sum = mins.reduce((a, b) => a + b, 0);
+    if (!(sum > 0)) return mins.map((x, i) => (i ? 0 : total));
+    const out = mins.map(m => Math.floor(total * m / sum)), rem = mins.map(m => (total * m) % sum);
+    let left = total - out.reduce((a, b) => a + b, 0);
+    rem.map((r, i) => i).sort((a, b) => rem[b] - rem[a] || a - b).forEach(i => { if (left > 0) { out[i]++; left--; } });
+    return out;
+  }
+  // a shared entry's minutes now (running: up to now) → [{ tile, detail, sub, min }] or null
+  function splitOf(e, now) {
+    const s = sharesOf(e); if (!s) return null;
+    const end = e.end == null ? Math.max(now == null ? Date.now() : now, e.start) : e.end;
+    const m = divide(Math.round((end - e.start) / MIN), s.map(x => x.min));
+    return s.map((x, i) => ({ tile: i ? x.tile : e.tile, detail: (i ? x.detail : e.detail) || null, sub: x.sub || null, min: m[i] }));
+  }
+  /* entries → the same list, every shared entry replaced by its parts, back to back (a copy; the stored list is not touched).
+     The last part with minutes ends where the entry ends (running: end = null). Part ids: the entry's id, then id~1, id~2. */
+  function expandShares(list, now) {
+    const out = [];
+    (list || []).forEach(e => {
+      const sp = splitOf(e, now); if (!sp) { out.push(e); return; }
+      const end = e.end == null ? Math.max(now == null ? Date.now() : now, e.start) : e.end;
+      let idx = sp.map((p, i) => i).filter(i => sp[i].min > 0); if (!idx.length) idx = [0];
+      let at = e.start;
+      idx.forEach((i, n) => {
+        const p = sp[i], last = n === idx.length - 1, to = last ? end : Math.min(end, at + p.min * MIN);
+        const q = Object.assign({}, e, { start: at, end: last && e.end == null ? null : to, part: i });
+        delete q.shares;
+        if (i) {
+          Object.assign(q, { id: e.id + '~' + i, tile: p.tile, detail: p.detail });
+          if (e.cat != null) q.cat = p.tile;
+          if (p.sub) q.sub = p.sub; else delete q.sub;
+          delete q.pmin; delete q.points;
+        } else if (!q.sub && p.sub) q.sub = p.sub;
+        out.push(q); at = to;
+      });
+    });
+    return out;
+  }
 
   function createStore(ls, win) {
     const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -61,6 +114,8 @@
       setSetting(key, value) { return api.put('setting', { id: key, value }); },
 
       entries() { const d = readJSON(KEY); return d && Array.isArray(d.entries) ? clone(d.entries).sort((a, b) => a.start - b.start) : []; },
+      parts(now) { return expandShares(api.entries(), now); },
+      expand: expandShares, sharesOf, splitOf,
       updateEntry(id, changes) {
         const d = readJSON(KEY); const e = d && d.entries.find(x => x.id === id);
         if (!e) throw new Error('TBData.updateEntry: tap ' + id + ' not found');
@@ -90,6 +145,6 @@
     return api;
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = { createStore };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { createStore, sharesOf, divide, splitOf, expandShares };
   else root.TBData = createStore(root.localStorage, root);
 })(typeof self !== 'undefined' ? self : this);

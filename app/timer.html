@@ -84,7 +84,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hero .label { min-height: 22px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; text-align: center; line-height: 1.3; }
 .hero .stage { position: relative; width: 210px; height: 210px; transition: filter .3s ease; }
 .hero .stage > .art { width: 210px; height: 210px; position: absolute; inset: 0; }
+.hero .stage > .mini { position: absolute; width: 74px; height: 74px; bottom: -2px; right: -20px; }   /* v0.15.002: the other activities of a shared tile */
+.hero .stage > .mini.m2 { right: auto; left: -20px; }
+.hero .stage > .mini.m3 { bottom: auto; top: -2px; }
+.hero .stage > .mini > .art { width: 74px; height: 74px; }
+.chdrop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.chdrop select { flex: 1 1 140px; min-width: 0; font: inherit; padding: 5px 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.steps .stack { display: inline-flex; }
+.steps .stack .art + .art { margin-left: -12px; }
+.log .split { display: block; font-size: 12px; color: var(--muted); }
 .hero .name { font-weight: 800; font-size: 20px; line-height: 1.2; margin-top: 4px; text-align: center; height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.hero.multi { height: auto; min-height: 350px; } .hero .name.shared { flex-shrink: 0; height: auto; min-height: 26px; white-space: normal; overflow: visible; }   /* v0.15.002: several activities on one tile: the names wrap */
 .hero .clock { font: 700 46px/1 var(--font-ui); font-variant-numeric: tabular-nums; height: 50px; }
 .hero .clock.off { color: var(--muted); opacity: .5; }
 .hero .clock.late { color: var(--late); }
@@ -619,7 +629,8 @@ const countFrom = (p, t) => { const c = countFromOf(p); return c == null ? t : M
 function confirmPending(t) {
   const F = S.flow, p = F.pending, r = running();
   if (p.chain) F.follow = p.chain;
-  if (p.keep && r && r.tile === p.key && (r.detail || null) === (p.sub || null)) {   // 04x: the same tile + activity runs: it just goes on
+  const first = p.startChain ? (chainSteps(p.startChain) || { steps: [] }).steps[0] : null;   // v0.15.002: a same-time first step = a new shared entry from the pick
+  if (p.keep && r && r.tile === p.key && (r.detail || null) === (p.sub || null) && !(first && first.parts)) {   // 04x: the same tile + activity runs: it just goes on
     F.pending = null; F.review = null; clearChange(); rewardMsg = RW[p.key] || 'Logged.';
   } else {
     const from = countFrom(p, t), m = missOf(p);
@@ -627,6 +638,9 @@ function confirmPending(t) {
     startTile(p.key, p.sub, from, { idx: p.idx, approved: p.key === 'stuck' && !!p.sub });
   }
   if (p.startChain) startUserChain(p.startChain, t);                                 // 04x (02t rule 8): step 1 counts from this tap
+  else if (!chainAttach(t) && p.chain) {                                              // v0.15.002: a planned chain counts from this tap
+    const cs = chainSteps(p.chain.id); if (cs && cs.steps[p.chain.step]) shareOn(running(), cs.steps[p.chain.step]);
+  }
   if (p.auto) rewardMsg = 'Day started. Good morning!';
 }
 // the wait of a grey "confirm" tile ran out (it was counting already) → that time is unplanned again
@@ -644,6 +658,7 @@ function expirePending(te) {
   const F = S.flow, p = F.pending;
   if (p.auto && !p.touched && p.key !== 'sleep') {                  // 04x (decided 2026-12-07): Sleep never starts by itself
     startTile(p.key, p.sub, p.from, { idx: p.idx, src: 'auto' });
+    chainAttach(p.from);                                            // v0.15.002: started by itself = counts from its start
     rewardMsg = TITLE[p.key] + ' started on its own, counted from ' + clockTime(Math.max(p.from, S.entries[S.entries.length - 1].start)) + '.';
     return;
   }
@@ -693,7 +708,8 @@ function mayAuto(at) {
 function missedCheck(t) {
   const F = S.flow, r = running();
   held = false;
-  if (!r || F.pending || (F.morning && F.morning.step !== 'asleep') || userChainOn()) return false;   // 04x: a chain you started runs by itself
+  const asked = !!F.morning && F.morning.step === 'sleepq';   // v0.15.001 F-164: the rule also works while the morning question is open
+  if (!r || F.pending || (F.morning && !asked && F.morning.step !== 'asleep') || userChainOn()) return false;   // 04x: a chain you started runs by itself
   const grace = forgetMin() * 60000;
   const until = F.bed ? Math.min(t, F.bed.shown) : t;       // during "Time to sleep!" the bedtime flow is in charge
   const chain = M.autoBlock(S.entries);
@@ -704,8 +720,10 @@ function missedCheck(t) {
   const res = M.catchUp(S, { env: ENV, grace, autopilot: autopilotOn() && !F.up, now: until });
   if (!res) return false;
   Object.assign(autoStamps, res.stamps);
-  clearChange(); F.morning = null; F.review = null;
+  if (asked) readTimes();                                   // v0.15.001 F-164: keep what is typed in the open question
   const now_ = running();
+  clearChange(); F.review = null;
+  if (!(asked && M.isUnplanned(now_))) F.morning = null;    // v0.15.001 F-164: unplanned time → the question stays open
   rewardMsg = now_ && now_.src === 'auto' ? TITLE[now_.tile] + ' started on its own at ' + clockTime(now_.start) + '.' : '';
   return true;
 }
@@ -737,7 +755,7 @@ function overdueNeed(t, skipK) {
   const E = window.TBPlanEngine; if (!E || !TBD) return null;
   try {
     const entries = TBD.list('entry'); if (!entries.length) return null;
-    const due = E.overdueNeeds(entries, TBD.list('subcategory'), S.entries, t).filter(x => x.due);
+    const due = E.overdueNeeds(entries, TBD.list('subcategory'), counted(S.entries, t), t).filter(x => x.due);
     for (const x of due) {
       const e = entries.find(y => y.id === x.id); if (!e || e.cat === skipK) continue;
       const a = (e.acts || [])[0], ru = e.rule || {};
@@ -751,51 +769,72 @@ function goalSlotAt(t) {
   const s = ENV.day(ldKey(t)).slots.find(x => x.from <= t && x.to > t);
   return !s || s.src === 'goal' || s.src === 'block';
 }
-// What comes next (the line above the tile while a tile runs): an overdue Need, else the next planned block from the engine's day.
+// What comes next (the line above the tile while a tile runs): the running chain's next step, else an overdue Need, else the next planned block.
 function upNext(t, curK, r) {
-  const cs = r ? chainSlotOf(r) : null, f = r ? tapFirst(r) : {};
-  if (cs && !f.stillAt && !f.okOver) {                         // inside a planned chain: its next step
-    const st = ENV.day(ldKey(r.start)).slots.find(x => x.chain === cs.chain && x.step === cs.step + 1);
-    if (st) return { k: st.k, d: st.d, at: st.from, chain: 'step ' + (st.step + 1) + ' of ' + st.of + (st.par ? ' ∥' : '') };
+  if (r && userChainOn()) {                                     // v0.15.002: the real next step and time
+    const u = S.flow.run, cs = chainSteps(u.id), st = cs && cs.steps[u.i], nx = cs && cs.steps[u.i + 1];
+    if (st && nx) return { k: nx.k, d: nx.d, parts: nx.parts, at: u.at + st.dur * 60000, chain: 'step ' + (u.i + 2) + ' of ' + cs.steps.length + (nx.parts ? ' ∥' : '') };
   }
   const s = ENV.day(ldKey(t)).slots.find(x => x.from > t && x.k !== curK);
   if (!s || s.src === 'goal' || s.src === 'block') { const n = overdueNeed(t, curK); if (n) return Object.assign(n, { need: true }); }
-  return s ? { k: s.k, d: s.d, at: s.from, chain: s.chain ? s.name || 'Chain' : null } : null;
+  if (!s) return null;
+  const cs = s.chain ? chainSteps(s.chain) : null, st = cs && cs.steps[s.grp];
+  return { k: s.k, d: s.d, parts: st && st.parts, at: s.from, chain: s.chain ? s.name || 'Chain' : null };
 }
 
-// 04q5 (02q rule 13): a planned timed chain (picked on Days) switches its steps by itself after each step's length,
-// so every step is logged with its own length (∥ same-time steps too: the engine lays them out back to back inside the window).
-// Only when the running tile is that chain step (started at most 15 min before the step, not answered "Still").
+// 04q5 (02q rule 13): a planned timed chain (picked on Days) switches its steps by itself after each step's length.
+// v0.15.002 F-162: its steps count from the tap that started it, not from the planned clock times: at that tap it becomes
+// a running chain like one picked here (flow.run, with planned: true). A same-time group is ONE step = one shared entry.
 const CHAIN_NEAR_MS = 15 * 60000;
-function chainSlotOf(r) {
-  if (!r || r.end != null || M.isUnplanned(r) || r.tile === 'sleep' || r.tile === 'stuck') return null;
-  const slots = ENV.day(ldKey(r.start)).slots;
-  return slots.find(s => s.chain && s.k === r.tile && s.from - CHAIN_NEAR_MS <= r.start && s.to > r.start) || null;
+// the planned chain slot a tile started at `start` belongs to: the same activity anywhere in the chain's time, else the same
+// tile in its slot (from 15 min before)
+function plannedSlot(tile, detail, start) {
+  if (!tile || tile === 'sleep' || tile === 'stuck') return null;
+  const slots = ENV.day(ldKey(start)).slots.filter(s => s.chain);
+  const run = s => { const from = slots.filter(x => x.chain === s.chain && !x.step && x.from <= s.from).pop() || s, last = slots.filter(x => x.chain === s.chain && x.from >= s.from && x.step === x.of - 1)[0] || s; return { from: from.from, to: last.to }; };
+  const named = detail ? slots.find(s => s.k === tile && s.d === detail && run(s).from - CHAIN_NEAR_MS <= start && run(s).to > start) : null;
+  return named || slots.find(s => s.k === tile && s.from - CHAIN_NEAR_MS <= start && s.to > start) || null;
 }
-function chainMovesOn(t) {
+function chainSlotOf(r) {
+  if (!r || r.end != null || M.isUnplanned(r)) return null;
+  return plannedSlot(r.tile, r.detail, r.start);
+}
+// does a tile (with this activity) stand for the group? → then the entry is the group's shared one
+const shares = (tile, detail, st) => !!(st && st.parts && st.parts.some(p => p.tile === tile && (detail == null || detail === p.detail)));
+function shareOn(r, st) {
+  if (!r || !shares(r.tile, r.detail, st)) return;
+  r.tile = st.k; r.detail = st.d; r.shares = st.parts.map(p => Object.assign({}, p));
+}
+// the planned chain starts counting at `at` (your tap; a tile that started by itself: its start)
+function chainAttach(at) {
   const F = S.flow, r = running();
-  if (!r || F.pending || F.bed || F.morning || F.confirm || userChainOn()) return false;
-  const cur = chainSlotOf(r); if (!cur) return false;
+  if (!r || F.pending || F.confirm || userChainOn() || F.chainSeen === r.tap) return false;
+  const slot = chainSlotOf(r); if (!slot) return false;
   const f = tapFirst(r); if (f.stillAt || f.okOver) return false;
-  const nx = ENV.day(ldKey(r.start)).slots.find(s => s.chain === cur.chain && s.step === cur.step + 1 && s.from === cur.to);
-  if (!nx || t < nx.from) return false;
-  if (!mayAuto(nx.from)) { held = true; return false; }
-  if (nx.k === 'sleep') { propose('sleep', null, nx.from); return true; }   // 04x: Sleep never starts by itself, it waits grey
-  autoStamps[r.id] = nx.from;
-  startTile(nx.k, nx.d, nx.from, { src: 'chain', approved: true, extra: { chain: nx.chain, step: nx.step } });
-  rewardMsg = nx.name + ': step ' + (nx.step + 1) + ' of ' + nx.of + ', ' + label(nx.k, nx.d) + (nx.par ? ' (∥ same time)' : '') + ', started by itself.';
+  const cs = chainSteps(slot.chain), st = cs && cs.steps[slot.grp]; if (!st) return false;
+  const from = at != null ? at : r.start;
+  shareOn(r, st);
+  f.pmin = Math.max(1, Math.round((from - f.start) / 60000 + st.dur));
+  F.run = { id: slot.chain, i: slot.grp, at: from, tap: r.tap, planned: true };
+  F.chainSeen = r.tap;
   return true;
 }
-// 04x (02t rules 8–9): a chain started on the tap screen (flow.run = { id, i, at, tap }) runs by itself: each step for its
+// 04x (02t rules 8–9): a running chain (flow.run = { id, i, at, tap, planned? }) switches by itself: each step for its
 // length (step 1 from the confirming tap), then the next step starts.
 // A Sleep step only waits grey. Another tile tapped = the chain is over.
 function chainSteps(id) {
   const c = chainList().find(x => x.id === id), E = window.TBPlanEngine; if (!c) return null;
-  const steps = E ? E.chainTimeline(c, 0).steps.filter(x => x.dur > 0) : (c.steps || []).map(x => ({ k: x.k || x.c, d: x.d || null, dur: x.dur || 0 }));
+  const raw = E ? E.chainTimeline(c, 0).steps : (c.steps || []).map(x => ({ k: x.k || x.c, d: x.d || null, dur: x.dur || 0, par: !!x.par }));
+  const steps = M.chainGroups(raw);
   return steps.length ? { c, steps } : null;
 }
 const userChainOn = () => { const u = S.flow.run, r = running(); return !!(u && r && r.tap === u.tap); };
-function startUserChain(id, t) { const r = running(); if (r && chainSteps(id)) S.flow.run = { id, i: 0, at: t, tap: r.tap }; }
+function startUserChain(id, t) {
+  const r = running(), cs = r && chainSteps(id); if (!cs) return;
+  const st = cs.steps[0];
+  if (st.parts) { r.tile = st.k; r.detail = st.d; r.shares = st.parts.map(p => Object.assign({}, p)); }
+  S.flow.run = { id, i: 0, at: t, tap: r.tap }; S.flow.chainSeen = r.tap;
+}
 function userChainMovesOn(t) {
   const F = S.flow, u = F.run; if (!u) return false;
   if (!userChainOn()) { F.run = null; return true; }
@@ -808,9 +847,13 @@ function userChainMovesOn(t) {
   if (!mayAuto(end)) { held = true; return false; }
   autoStamps[running().id] = end;
   if (nx.k === 'sleep') { F.run = null; propose('sleep', null, end); return true; }
-  startTile(nx.k, nx.d, end, { src: 'chain', approved: true, pmin: Math.max(1, Math.round(nx.dur)), extra: { uchain: u.id, step: u.i + 1 } });
+  const extra = u.planned ? { chain: u.id, step: u.i + 1 } : { uchain: u.id, step: u.i + 1 };
+  if (nx.parts) extra.shares = nx.parts.map(p => Object.assign({}, p));
+  startTile(nx.k, nx.d, end, { src: 'chain', approved: true, pmin: Math.max(1, Math.round(nx.dur)), extra });
   F.run = { id: u.id, i: u.i + 1, at: end, tap: running().tap };
-  rewardMsg = cs.c.name + ': step ' + (u.i + 2) + ' of ' + cs.steps.length + ', ' + label(nx.k, nx.d) + ', started by itself.';
+  if (u.planned) F.run.planned = true;
+  F.chainSeen = F.run.tap;
+  rewardMsg = cs.c.name + ': step ' + (u.i + 2) + ' of ' + cs.steps.length + ', ' + (nx.parts ? nx.parts.map(p => p.detail || TITLE[p.tile]).join(' ∥ ') : label(nx.k, nx.d)) + ', started by itself.';
   return true;
 }
 
@@ -1005,18 +1048,28 @@ function startMorning(t) {
 }
 function answerSleepQ(t) {
   const F = S.flow, m = F.morning, r = running();
-  const floor = r ? r.start : lastEnd();
+  let floor = r ? r.start : lastEnd();
+  // v0.15.001 F-164: the missed-tap rule cut the tap while the question was open → the answer still reaches back to `since`
+  const was = r && M.isUnplanned(r) ? S.entries.find(e => e.id === r.autoFrom) : null;
+  const cut = !!was && was.start === m.since && was.end === r.start;
+  if (cut) floor = m.since;
+  const endAt = a => {   // end what runs (or, after a cut, everything) at `a`; no short or empty unplanned leftover
+    if (cut) {
+      dropIds(S.entries.filter(e => e.start >= a).map(e => e.id));
+      const last = S.entries[S.entries.length - 1];
+      if (last && (last.end == null || last.end > a)) last.end = a;
+    } else endRunning(a);
+    if (r && M.isUnplanned(r) && S.entries.includes(r) && r.end - r.start < 60000) dropIds([r.id]);
+  };
   if (m.pick === SLEEP_Q[0]) {
     const a = clamp(lastAtOrBefore(m.from, t), floor, t);
     const b = clamp(lastAtOrBefore(m.to, t) < a ? t : lastAtOrBefore(m.to, t), a, t);
-    endRunning(a);
-    if (r && M.isUnplanned(r) && r.end - r.start < 60000) dropIds([r.id]);
+    endAt(a);
     S.entries.push({ id: uid(), tile: 'sleep', detail: 'forgot to tap', start: a, end: b, tap: uid(), approved: true, src: 'sleepq' });
     rewardMsg = 'Sleep logged (' + clockTime(a) + '–' + clockTime(b) + '). Good morning!';
   } else {
     const a = clamp(m.fromT, floor, t);
-    endRunning(a);
-    if (r && M.isUnplanned(r) && r.end - r.start < 60000) dropIds([r.id]);
+    endAt(a);
     const d = m.pick === 'None of ya business' ? 'private' : m.pick;
     S.entries.push({ id: uid(), tile: 'stuck', detail: d + ', overnight', start: a, end: t, tap: uid(), approved: true, src: 'sleepq' });
     rewardMsg = m.pick === 'None of ya business' ? 'Fair enough. Logged as private.' : 'Logged as ' + m.pick + '. Data, not shame.';
@@ -1072,9 +1125,8 @@ function advance(t) {
     else if (F.actPend && !F.bed && t >= F.actPend.at + WAIT) { lapseActPend(F.actPend.at + WAIT); }   // 04v: wait over = unplanned time
     else if (p && t >= pEnd && (p.auto && !p.touched || mayAuto(pEnd))) { expirePending(pEnd); }
     else if (userChainMovesOn(t)) { /* 04x: a chain started on this screen moved on (or ended) */ }
-    else if (chainMovesOn(t)) { /* 04q5: a planned chain's next step started by itself */ }
     else if (planMovesOn(t)) { /* 04n: the plan's next tile waits */ }
-    else if (!held && missedCheck(t)) { /* done in there */ }
+    else if (!held && missedCheck(t)) { const r = running(); if (r && r.src === 'auto') chainAttach(); }   // v0.15.002: the autopilot started a planned chain's tile
     else if (F.day !== ldKey(t) && !(F.pending && t < pEnd)) startMorning(t);
     else if (F.bed && t >= F.bed.shown + WAIT) { expireBed(); }
     else if (!F.morning && expWakeDue(t)) { const r = running(); F.morning = { step: 'asleep' }; F.expAsk = r.tap; }   // 04o: Sleep without a planned wake-up
@@ -1122,6 +1174,25 @@ function endedWhy(span) {
   return TITLE[p.tile] + ' ended ' + hhmm(span.since);
 }
 const entryName = r => M.isUnplanned(r) ? UNPLANNED : r.tile === 'stuck' ? label('stuck', r.detail) : TITLE[r.tile];
+// ---- v0.15.002: one shared tile (a same-time group) ----
+const sharesOf = e => (e && window.TBData && TBData.sharesOf ? TBData.sharesOf(e) : null);
+const partsName = parts => parts.map(p => p.detail || TITLE[p.tile]).join(' ∥ ');
+// the parts of the tile that waits grey (a chain waiting on it, a planned same-time step), else null
+function pendParts(p) {
+  if (!p) return null;
+  const step = (id, i) => { const cs = chainSteps(id); return cs && cs.steps[i]; };
+  if (p.startChain) { const st = step(p.startChain, 0); return st && st.parts; }
+  const r = running();
+  if (p.keep && r && r.tile === p.key && sharesOf(r)) return sharesOf(r);
+  const slot = plannedSlot(p.key, p.sub, countFrom(p, now()));
+  const st = slot ? step(slot.chain, slot.grp) : p.chain ? step(p.chain.id, p.chain.step) : null;
+  return shares(p.key, p.sub, st) ? st.parts : null;
+}
+// what the big tile shows now (null = a plain tile)
+function heroParts() {
+  const m = mode();
+  return m === 'pending' ? pendParts(S.flow.pending) : m === 'run' || m === 'confirm' || m === 'actpend' ? sharesOf(running()) : null;
+}
 let lastHeroKey = null;
 
 function renderHero() {
@@ -1171,22 +1242,26 @@ function renderHero() {
     else if (F.up) pend = `<div class="cap late" id="cap"></div>`;
     else if ((tc = tiredCue(t)) && (tc.line || tc.over)) { pend = `<div class="cap${tc.over ? ' late' : ''}" id="cap"></div>`; if (tc.over) clk = 'late'; }   // 04o: live() fills it
     else if (f.overFrom) { lab = TITLE[r.tile] + ' · still running'; clk = 'late'; pend = capHtml(f.pmin ? 'Over your planned time, counted for your statistics' : 'Over 4 hours, counted for your statistics'); }
-    const cs = r.tile !== 'sleep' && !F.up ? chainSlotOf(r) : null;   // 04q5: a planned chain step: "Dinner · step 2 of 3"
-    if (cs && !f.stillAt && !f.okOver) lab = cs.name + ' · step ' + (cs.step + 1) + ' of ' + cs.of + (cs.par ? ' · ∥ same time' : cs.together ? ' · ∥ together ' + cs.together + ' min' : '');
+    const run = r.tile !== 'sleep' && !F.up && userChainOn() ? chainSteps(F.run.id) : null;   // 04q5: a running chain: "Dinner · step 2 of 3"
+    if (run) lab = run.c.name + ' · step ' + (F.run.i + 1) + ' of ' + run.steps.length;
     if (due != null && t >= due) pend = capHtml(held ? 'Waiting for sync · tap anywhere to sort missed time now' : 'Should have ended ' + hhmm(due) + ' · ? takes over at ' + hhmm(due + forgetMin() * 60000), true);
     else if (!pend && !tc && r.tile !== 'sleep') {                   // 04q5: what comes next (an overdue Need first, else the next planned block)
       const nx = upNext(t, r.tile, r);
-      if (nx && !nx.need) pend = `<div class="cap" id="cap"><button type="button" class="textlink" data-upnext="${esc(nx.k)}" data-upd="${esc(nx.d || '')}">${esc('Next: ' + label(nx.k, nx.d) + ' · ' + hhmm(nx.at) + (nx.chain ? ' · ' + nx.chain : ''))}</button></div>`;   // round 2 (F-021): no "Overdue: …" line any more
+      if (nx && !nx.need) pend = `<div class="cap" id="cap"><button type="button" class="textlink" data-upnext="${esc(nx.k)}" data-upd="${esc(nx.d || '')}">${esc('Next: ' + (nx.parts ? partsName(nx.parts) : label(nx.k, nx.d)) + ' · ' + hhmm(nx.at) + (nx.chain ? ' · ' + nx.chain : ''))}</button></div>`;   // round 2 (F-021): no "Overdue: …" line any more
     }
   }
   else { key = PLAN[S.plan.idx][0]; lab = 'First on your day'; name = label(PLAN[S.plan.idx][0], PLAN[S.plan.idx][1]); grey = true; clk = 'off'; }
 
-  const h = $('hero');
-  h.className = 'hero' + (grey ? ' grey' : '') + (cls ? ' ' + cls : '') + (m.startsWith('bed') ? ' nocap' : '');   // v0.11.013: bedtime cards have no caption line
+  const h = $('hero'), parts = heroParts();
+  if (parts) {                                           // v0.15.002: the first activity big, the others small at its lower corners
+    key = parts[0].tile; name = partsName(parts);
+    if (m === 'run') lab += ' · ∥ same time';
+  }
+  h.className = 'hero' + (parts ? ' multi' : '') + (grey ? ' grey' : '') + (cls ? ' ' + cls : '') + (m.startsWith('bed') ? ' nocap' : '');   // v0.11.013: bedtime cards have no caption line
   h.innerHTML = `<div class="label">${esc(lab)}</div>
     ${pend || !m.startsWith('bed') ? `<div class="pend">${pend}</div>` : ''}
-    <button class="tile" type="button" data-hero="1" style="padding:0" aria-label="${esc(m === 'missed' ? 'I was stuck' : (grey ? 'Start: ' : '') + name)}"><span class="stage">${art(key)}</span></button>
-    <div class="name">${esc(name)}</div>
+    <button class="tile" type="button" data-hero="1" style="padding:0" aria-label="${esc(m === 'missed' ? 'I was stuck' : (grey ? 'Start: ' : '') + name)}"><span class="stage">${art(key)}${(parts || []).slice(1).map((p, i) => `<span class="mini m${i + 1}">${art(p.tile)}</span>`).join('')}</span></button>
+    <div class="name${parts ? ' shared' : ''}">${esc(name)}</div>
     <div class="clock${clk ? ' ' + clk : ''}" id="clock">00:00</div>
     <div class="reward" id="reward">${esc(hint)}</div>`;
   if (p && p.auto && m === 'pending') $('cap').innerHTML = `<button type="button" class="textlink" data-review="1">change plans</button> · do nothing = ${esc(TITLE[p.key])} starts`;
@@ -1224,7 +1299,7 @@ function live() {
   }
   const sg = $('segs');
   if (sg && m === 'run' && r.tile !== 'sleep') {
-    const parts = S.entries.filter(e => e.tap === r.tap && e.detail && e.src !== 'forgot');
+    const parts = sharesOf(r) ? [] : S.entries.filter(e => e.tap === r.tap && e.detail && e.src !== 'forgot');
     sg.textContent = parts.map(e => e.detail + ' ' + fmt((e.end == null ? t : e.end) - e.start)).join(' · ');
   }
 }
@@ -1373,7 +1448,7 @@ function drawDetail() {
   }
   if (m === 'pending') {
     const p = F.pending;
-    d.innerHTML = chgHtml() + `<div class="lbl">${p.key === 'stuck' ? 'What was it? (optional)' : 'Detail? (optional), then tap the big tile.'}</div>` + detailChips(p.key, p.sub, 'data-confirm', true) +
+    d.innerHTML = chgHtml() + (pendParts(p) ? '' : `<div class="lbl">${p.key === 'stuck' ? 'What was it? (optional)' : 'Detail? (optional), then tap the big tile.'}</div>` + detailChips(p.key, p.sub, 'data-confirm', true)) +
       (p.info ? `<div class="box small">Your time isn't lost, it's just logged as unplanned. Achievements and streaks stay safe.</div>` : '') + chainsHtml(p.key);
     return;
   }
@@ -1385,47 +1460,48 @@ function drawDetail() {
   const chg = chgHtml();
   if (r.tile === 'sleep') { d.innerHTML = chg + `<div class="lbl">Got up? Tap "Pick" and choose what you do now.</div>`; return; }
   const auto = M.isAutopilot(r) ? `<div class="box small">Autopilot chose "As planned" for you.</div>` : '';   // Decided 2026-12-06: fixed with the normal Change button
-  d.innerHTML = chg + up + `<div class="lbl">Detail? Optional. Switch between these as often as you like.</div>` + detailChips(r.tile, r.detail, 'data-detail', true, F.actPend ? F.actPend.detail : null) +
+  d.innerHTML = chg + up + (sharesOf(r) ? '' : `<div class="lbl">Detail? Optional. Switch between these as often as you like.</div>` + detailChips(r.tile, r.detail, 'data-detail', true, F.actPend ? F.actPend.detail : null)) +
     `<div class="segs" id="segs"></div>` + auto + chainsHtml(r.tile);
   live();
 }
-// ---- 04x (02t rules 6–9): the Chains section below the tiles + activities. Always closed until tapped; only the chains whose
-//      first step is the selected tile. A started or waiting chain shows alone, with ✕. ----
+// ---- 04x (02t rules 6–9): the Chains section below the tiles + activities. Always closed until tapped. v0.15.002 F-162:
+//      a dropdown of titles (the chains that START with the selected activity; none picked = the category) + "Go to chains".
+//      A started or waiting chain shows alone, with ✕. ----
 let chainsOpen = false;
-const chainHomeOf = c => (c && c.steps && c.steps[0] ? c.steps[0].k || c.steps[0].c : null);
-const stepsHtml = (steps, cur) => `<div class="steps">${steps.map((s, j) => `${j ? '→' : ''}<span class="st${cur == null ? '' : j < cur ? ' done' : j === cur ? ' cur' : ''}">${art(s.k)}${esc(s.d || TITLE[s.k] || s.k)}${s.dur ? ' ' + s.dur + '′' : ''}</span>`).join('')}</div>`;
+const offeredChains = (k, d) => (window.TBPlanEngine ? TBPlanEngine.chainsFor(chainList(), k, null, d || null) : []).filter(c => chainSteps(c.id));
+const stepsHtml = (steps, cur) => `<div class="steps">${steps.map((s, j) => `${j ? '→' : ''}<span class="st${cur == null ? '' : j < cur ? ' done' : j === cur ? ' cur' : ''}">${s.parts ? `<span class="stack">${s.parts.map(p => art(p.tile)).join('')}</span>${esc(partsName(s.parts))}` : art(s.k) + esc(s.d || TITLE[s.k] || s.k)}${s.dur ? ' ' + s.dur + '′' : ''}</span>`).join('')}</div>`;
 function oneChain() {
-  const F = S.flow, p = F.pending, r = running();
+  const F = S.flow, p = F.pending;
   if (p) { const cs = p.startChain && chainSteps(p.startChain); return cs ? { name: cs.c.name, steps: cs.steps, cur: 0, wait: true } : null; }
-  if (userChainOn()) {
-    const cs = chainSteps(F.run.id); if (!cs) return null;
-    const st = cs.steps[F.run.i], nx = cs.steps[F.run.i + 1];
-    return { name: cs.c.name, steps: cs.steps, cur: F.run.i, stat: 'step ' + (F.run.i + 1) + ' of ' + cs.steps.length + (nx && st ? ' · ' + label(nx.k, nx.d) + ' at ' + hhmm(F.run.at + st.dur * 60000) : '') };
-  }
-  const cs = r && mode() === 'run' ? chainSlotOf(r) : null, f = cs && tapFirst(r);
-  if (!cs || f.stillAt || f.okOver) return null;                     // a chain planned on Days: same look, ✕ stops its switching
-  const c = chainSteps(cs.chain), nx = c && c.steps[cs.step + 1];
-  return c ? { name: cs.name, steps: c.steps, cur: cs.step, stat: 'step ' + (cs.step + 1) + ' of ' + cs.of + (nx ? ' · ' + label(nx.k, nx.d) + ' at ' + hhmm(cs.to) : '') } : null;
+  if (!userChainOn()) return null;
+  const cs = chainSteps(F.run.id); if (!cs) return null;
+  const st = cs.steps[F.run.i], nx = cs.steps[F.run.i + 1];
+  return { name: cs.c.name, steps: cs.steps, cur: F.run.i, stat: 'step ' + (F.run.i + 1) + ' of ' + cs.steps.length + (nx && st ? ' · ' + (nx.parts ? partsName(nx.parts) : label(nx.k, nx.d)) + ' at ' + hhmm(F.run.at + st.dur * 60000) : '') };
 }
 function chainsHtml(sel) {
   if (ed || !chainsOn()) return '';
   const one = oneChain();
   if (one) return `<div class="chsec"><div class="chrow ${one.wait ? 'waits' : 'on'}"><div class="main"><b>${esc(one.name)}</b>${stepsHtml(one.steps, one.cur)}<div class="stat">${esc(one.wait ? 'waits for your tap on the tile' : one.stat)}</div></div><button type="button" class="xbtn" data-chainstop="1" aria-label="Cancel the chain">✕</button></div></div>`;
   if (!sel || sel === 'stuck' || sel === 'sleep') return '';
-  const list = chainList().filter(c => chainHomeOf(c) === sel && chainSteps(c.id)).sort((a, b) => (a.order || 0) - (b.order || 0));
+  const p = S.flow.pending, r = running(), d = p ? p.sub : S.flow.actPend ? S.flow.actPend.detail : r && r.detail;   // an activity that waits grey counts as selected
+  const list = offeredChains(sel, d);
+  const go = '<button type="button" class="chip" data-gochains="1">Go to chains</button>';
   // round 2 (F-015): the header is ALWAYS there (it vanished when the tile has no chain, i.e. on most tiles); a fold-out, closed by default
   return `<div class="chsec"><button type="button" class="chhead" data-chtog="1" aria-expanded="${chainsOpen}"><span>${chainsOpen ? '▾' : '▸'} Chains</span><span class="cnt">${list.length}</span></button>` +
-    (chainsOpen && !list.length ? `<div class="segs">No chain starts with ${esc(TITLE[sel] || sel)}.</div>` : '') +
-    (chainsOpen && list.length ? `<div class="chlist">${list.map(c => `<div class="chrow"><button type="button" class="main" data-chainstart="${esc(c.id)}"><b>${esc(c.name)}</b>${stepsHtml(chainSteps(c.id).steps, null)}</button></div>`).join('')}</div>` : '') + `</div>`;
+    (!chainsOpen ? '' : `<div class="chdrop">${list.length ? `<select class="chsel" data-chsel="1" aria-label="Chains"><option value="">Pick a chain…</option>${list.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select>` : `<span class="small">No chain with ${esc(d || TITLE[sel] || sel)}</span>`}${go}</div>`) + `</div>`;
 }
-// a chain tapped in the list: its first tile waits grey (rule 8); on a tile that already waits grey, it attaches to it
+// a chain picked in the dropdown: its first tile waits grey (rule 8); on a tile that already waits grey, it attaches to it
 function startChainTap(id, t) {
   const F = S.flow, cs = chainSteps(id); if (!cs) return;
   const s0 = cs.steps[0];
-  if (F.pending) { F.pending.startChain = id; F.pending.touched = true; if (s0.d) F.pending.sub = s0.d; return; }
-  const r = running();
+  if (F.pending) {
+    const p = F.pending;
+    if (p.key !== s0.k) { p.was = { key: p.key, sub: p.sub }; p.key = s0.k; p.sub = s0.d || null; }   // offered by a later part of a same-time first step
+    p.startChain = id; p.touched = true; if (s0.d) p.sub = s0.d; return;
+  }
+  const r = running(), from = r && F.actPend ? Math.max(F.actPend.at, r.start) : t;   // an activity that waits grey: counts from that pick
   clearChange(); F.review = null;
-  F.pending = { key: s0.k, sub: s0.d || null, at: t, from: t, auto: false, touched: true, idx: S.plan.idx, slot: null, chain: null, user: true, keep: !!r && !M.isUnplanned(r), fromChain: true, startChain: id };
+  F.pending = { key: s0.k, sub: s0.d || null, at: t, from, auto: false, touched: true, idx: S.plan.idx, slot: null, chain: null, user: true, keep: !!r && !M.isUnplanned(r), fromChain: true, startChain: id };
   rewardMsg = '';
 }
 // ✕ (rule 9): on a waiting chain = the chain goes (its own grey tile too; the tile before keeps running); on a running chain =
@@ -1444,16 +1520,13 @@ function stopChainTap(t) {
     if (p.startChain) {
       if (p.fromChain) F.pending = null;
       else if (p.prev && restorePrev(p)) { /* round 3 (F-055): back on the tile that ran before Pick */ }
-      else delete p.startChain;
+      else { delete p.startChain; if (p.was) { p.key = p.was.key; p.sub = p.was.sub; delete p.was; } }
     }
     rewardMsg = ''; return;
   }
-  if (!r) return;
-  if (userChainOn()) F.run = null;
-  else {
-    const cs = chainSlotOf(r), f = cs && tapFirst(r); if (!cs || f.stillAt || f.okOver) return;
-    f.stillAt = t; f.okOver = true;
-  }
+  if (!r || !userChainOn()) return;
+  if (F.run.planned) { const f = tapFirst(r); f.stillAt = t; f.okOver = true; }   // its planned step end does not move the plan on
+  F.run = null;
   clearChange(); F.review = null;
   F.pending = { key: r.tile, sub: r.detail || null, at: t, from: t, auto: false, touched: true, idx: S.plan.idx, slot: null, chain: null, user: true, keep: true };
   showAll = true; rewardMsg = '';
@@ -1470,7 +1543,8 @@ function renderPicker() {
   const change = changeShown(t);                        // 02s: Change is always there (no 4 h limit)
   const open = pickOpen(t);
   const cur = F.bed ? F.bed.alt : F.pending ? F.pending.key : r && (m === 'run' || m === 'confirm' || m === 'actpend') ? r.tile : null;
-  const tileBtn = tid => `<button class="tile${cur === tid ? ' on' : ''}" type="button" data-pick="${tid}">${art(tid)}<span class="title">${TITLE[tid]}</span></button>`;
+  const marked = (heroParts() || []).map(p => p.tile);
+  const tileBtn = tid => `<button class="tile${cur === tid || marked.includes(tid) ? ' on' : ''}" type="button" data-pick="${tid}">${art(tid)}<span class="title">${TITLE[tid]}</span></button>`;
   // Decided 2026-12-02: button text only, no small explanation lines. 04w (S17): Pick looks pressed while open (no "Hide").
   // 04x (02t rule 10b): open Change = a green Accept (the slider has no Save)
   const chgOn = !!(ed && ed.mode === 'change');
@@ -1481,21 +1555,29 @@ function renderPicker() {
     ${open ? `<div class="grid8">${(window.TBSelfCare ? TBSelfCare.pickTiles(ALL8, setting('selfcare', 'log')) : ALL8).concat(PICK_EXTRA).map(tileBtn).join('')}</div>` : ''}`;
 }
 // What the Today card counts. Unplanned time = the app's unplanned entries + holes without any tap, waking hours only.
+// v0.15.002: a shared entry counts by its parts (TBData.expand) and stays one row in the log.
+const counted = (list, t) => (window.TBData && TBData.expand ? TBData.expand(list, t) : list);
 function todayTotals(t) {
   const d0 = dayStart(t), per = {}, rows = [];
   let named = 0, sleep = 0, covered = 0, unp = 0, first = null;
   const day = ENV.day(ldKey(t)), w0 = day.wake, w1 = day.bed;
-  S.entries.forEach(e => {
+  counted(S.entries, t).forEach(e => {
     const a = Math.max(e.start, d0), b = e.end == null ? t : e.end;
     if (b <= a) return;
     if (M.isUnplanned(e)) unp += Math.max(0, Math.min(b, w1) - Math.max(a, w0));
     else if (e.tile === 'sleep') sleep += b - a; else { per[e.tile] = (per[e.tile] || 0) + (b - a); named += b - a; }
     covered += b - a; if (first == null || a < first) first = a;
-    rows.push({ e, a, b });
   });
+  S.entries.forEach(e => { const a = Math.max(e.start, d0), b = e.end == null ? t : e.end; if (b > a) rows.push({ e, a, b }); });
   const holes = first == null ? 0 : Math.max(0, (t - first) - covered);
   return { per, named, sleep, unplanned: unp + holes, rows };
 }
+// a shared entry in the log: "Dinner ∥ TV" and below it the minutes of each ("Dinner 23 · TV 15 · Family 7")
+function logName(e, t) {
+  const sp = sharesOf(e) && TBData.splitOf(e, t);
+  return sp ? esc(partsName(sp)) : esc(M.isUnplanned(e) ? UNPLANNED : label(e.tile, e.detail));
+}
+const logSplit = (e, t) => { const sp = sharesOf(e) && TBData.splitOf(e, t); return sp ? `<span class="split">${esc(sp.map(p => (p.detail || TITLE[p.tile]) + ' ' + p.min).join(' · '))}</span>` : ''; };
 const SRC = { forgot: 'forgot, approved', auto: 'started on its own', sleepq: 'morning answer', plan: 'from plan', split: 'split' };
 const srcTxt = e => e.edited ? 'changed by you' : e.src === 'auto' && e.autoFrom ? 'autopilot' : SRC[e.src];
 // very long old entries (from before the missed-tap rule): offered, changed only when you tap
@@ -1515,7 +1597,7 @@ function renderToday() {
     <div class="bar" role="img" aria-label="Named time today: ${hm(named)} of ${AWAKE_H} hours">${segs}</div>
     <div class="legend">${keys.map(k => `<span><b style="background:${TINT[k]}"></b>${TITLE[k]} ${hm(per[k])}</span>`).join('')}${unplanned >= 60000 ? `<span><b class="unp"></b>${UNPLANNED} ${hm(unplanned)}</span>` : ''}${sleep ? `<span><b style="background:${TINT.sleep}"></b>Sleep ${hm(sleep)} (not in the bar)</span>` : ''}${!keys.length && !sleep && !unplanned ? '<span class="muted">Nothing tapped yet today.</span>' : ''}</div>
     ${rows.length ? `<details id="logbox"${logOpen ? ' open' : ''}><summary>Today's log (${rows.length})</summary><ul class="log">${rows.slice().reverse().map(x =>
-      `<li><span>${esc(M.isUnplanned(x.e) ? UNPLANNED : label(x.e.tile, x.e.detail))}${!M.isUnplanned(x.e) && srcTxt(x.e) ? ` <span class="src">· ${srcTxt(x.e)}</span>` : ''}</span><span class="t">${clockTime(x.a)}–${x.e.end == null ? 'now' : clockTime(x.b)} · ${hm(x.b - x.a)}</span></li>`).join('')}</ul></details>` : ''}`;
+      `<li><span>${logName(x.e, t)}${!M.isUnplanned(x.e) && srcTxt(x.e) ? ` <span class="src">· ${srcTxt(x.e)}</span>` : ''}${logSplit(x.e, t)}</span><span class="t">${clockTime(x.a)}–${x.e.end == null ? 'now' : clockTime(x.b)} · ${hm(x.b - x.a)}</span></li>`).join('')}</ul></details>` : ''}`;
   const lb = $('logbox'); if (lb) lb.addEventListener('toggle', () => { logOpen = lb.open; });
 }
 function renderNight() {
@@ -1691,13 +1773,14 @@ function heroTap(t) {
   if (m === 'confirm') {                              // the tap keeps the counter
     r.approved = true; F.confirm = null;
     rewardMsg = TITLE[r.tile] + ' confirmed. It keeps counting.';
+    chainAttach();
     tileCounted(t); commit({ play: true }); return;
   }
   if (m === 'actpend') {                              // 04v: counts from the pick
     const a = F.actPend, at = Math.max(a.at, r.start);
     F.actPend = null; setDetail(a.detail, at); tileCounted(t); commit({ play: true }); return;
   }
-  if (m === 'idle') { manualTap(t, () => startTile(PLAN[S.plan.idx][0], PLAN[S.plan.idx][1], t)); tileCounted(t); commit({ play: true }); return; }
+  if (m === 'idle') { manualTap(t, () => { startTile(PLAN[S.plan.idx][0], PLAN[S.plan.idx][1], t); chainAttach(t); }); tileCounted(t); commit({ play: true }); return; }
   tileAgain();
   playArt($$('#hero .stage > .art'));               // tapping the running tile again changes nothing
 }
@@ -1707,9 +1790,13 @@ document.addEventListener('click', ev => {
   const q = s => ev.target.closest(s), t = now(), F = S.flow; let b;
   keyTap = ev.detail === 0; if (keyTap) tilePress(ev);
   forceAuto = true;                                    // you are here and tapping: missed time is sorted now, even before sync
+  const asked = mode() === 'sleepq';
   const moved = advance(t);
   forceAuto = false;
-  if (moved) { renderAll(); return; }                  // a wait ran out a moment ago: show that first
+  if (moved) {
+    renderAll();                                       // a wait ran out a moment ago: show that first
+    if (!(asked && mode() === 'sleepq')) return;       // v0.15.001 F-164: the question is still open → your tap on it counts
+  }
   if ((b = q('[data-undo]'))) {                         // v0.11.013 F-110: the Sleep screen's Undo
     if (sleepUndoShown(t)) { undoSleep(t); if (window.TBSounds) TBSounds.undo(); nightyShow = null; showAll = null; commit({ top: true }); } else renderAll();
     return;
@@ -1753,9 +1840,10 @@ document.addEventListener('click', ev => {
     playArt(b.querySelector('.art'));
     if (m.startsWith('bed') && k === 'sleep') { F.bed.phase = 'ask'; F.bed.alt = null; F.bed.whyPick = null; showAll = null; commit(); return; }   // 04m: back to the Sleep card
     if (m === 'tired' && k === 'sleep') { manualTap(t, () => startTile('sleep', null, t)); nightyShow = 'tap'; showAll = false; commit({ play: true }); return; }   // 04o
-    if (m === 'tired') { tiredNotYet(t); if (r && r.tile === k) { showAll = null; commit(); return; } }   // 04o: picking another tile = not yet
+    if (m === 'tired') { tiredNotYet(t); if (r && (r.tile === k || (sharesOf(r) || []).some(p => p.tile === k))) { showAll = null; commit(); return; } }   // 04o: picking another tile = not yet
     if (m.startsWith('bed')) { F.bed.phase = 'alt'; F.bed.alt = k; F.bed.whyPick = null; showAll = null; commit(); return; }
     if ((m === 'run' || m === 'confirm' || m === 'actpend') && r.tile === k) { const rw = $('reward'); rw.textContent = 'Already running. Same tile, nothing changed.'; return; }
+    if ((m === 'run' || m === 'confirm') && (sharesOf(r) || []).some(p => p.tile === k)) { $('reward').textContent = 'Already running. Same tile, nothing changed.'; return; }   // v0.15.002: any activity of the shared tile
     if (m === 'pending' && F.pending.key === k) return;
     propose(k, null, t, { user: true }); showAll = true; commit({ top: true }); return;   // 04x (02t rule 1): waits grey, the tiles stay open
   }
@@ -1763,7 +1851,7 @@ document.addEventListener('click', ev => {
     propose(b.dataset.upnext, b.dataset.upd || null, t, { user: true }); showAll = null; commit({ top: true }); return;
   }
   if ((b = q('[data-chtog]'))) { chainsOpen = !chainsOpen; renderDetail(); return; }        // 04x: open / close the Chains section
-  if ((b = q('[data-chainstart]'))) { startChainTap(b.dataset.chainstart, t); commit({ top: true }); return; }
+  if ((b = q('[data-gochains]'))) { toPlans('chains=' + Date.now()); return; }   // v0.15.002: Plan → Templates → Chains (a new hash each time, so it scrolls again)
   if ((b = q('[data-chainstop]'))) { stopChainTap(t); commit(); return; }
   if ((b = q('[data-choice]'))) { choose(b.dataset.choice, t); commit({ top: true, play: b.dataset.choice === 'still' }); return; }
   if ((b = q('[data-more]'))) {
@@ -1780,6 +1868,12 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('change', ev => {
   if (ev.target.id === 'mqFrom' || ev.target.id === 'mqTo') { readTimes(); save(); }
+  if (ev.target.dataset && ev.target.dataset.chsel && ev.target.value) {   // v0.15.002: a chain picked in the dropdown
+    const id = ev.target.value, t = now();
+    forceAuto = true; const moved = advance(t); forceAuto = false;
+    if (moved) { renderAll(); return; }
+    startChainTap(id, t); commit({ top: true });
+  }
 });
 document.addEventListener('keydown', ev => {
   if (ev.target.id !== 'addName' || ev.isComposing) return;
@@ -1831,8 +1925,12 @@ function engineSlots(key, src) {
   slots.forEach((s, i) => {
     if (!s.chain || (i && slots[i - 1].chain === s.chain && slots[i - 1].to === s.from)) return;
     const run = []; for (let j = i; j < slots.length && slots[j].chain === s.chain && (j === i || slots[j - 1].to === slots[j].from); j++) run.push(slots[j]);
-    const c = chains[s.chain], tl = c && E ? E.chainTimeline(c, 0).steps.filter(x => x.dur > 0) : [];
-    run.forEach((x, n) => { x.step = n; x.of = run.length; x.name = c ? c.name : 'Chain'; const st = tl[n]; x.par = !!(st && st.par); x.together = st && st.together ? st.together : null; });
+    const c = chains[s.chain]; let g = -1, last = null;
+    // grp = the step on the clock as the tap screen runs it: a same-time group is one (v0.15.002)
+    const tl = (c && E ? E.chainTimeline(c, 0).steps : []).map((x, n) => { if (!n || !x.par) g++; return Object.assign({ raw: g }, x); }).filter(x => x.dur > 0);
+    let grp = -1;
+    tl.forEach(x => { if (x.raw !== last) { last = x.raw; grp++; } x.grp = grp; });
+    run.forEach((x, n) => { x.step = n; x.of = run.length; x.name = c ? c.name : 'Chain'; const st = tl[n]; x.grp = st ? st.grp : n; x.par = !!(st && st.par); x.together = st && st.together ? st.together : null; });
   });
   return slots;
 }

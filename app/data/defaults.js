@@ -42,7 +42,7 @@
   // 04q1: activities the new baseline adds to a tile's list (rule 16: one list per tile)
   const EXTRA_SUBS = { a08: ['School run'] };
 
-  // 04q1 baseline (02q v4/v5, Decision 2026-12-02): timed chains; par = "∥ same time" (its length comes out of the step above)
+  // 04q1 baseline (02q v4/v5, Decision 2026-12-02): timed chains; par = "∥ same time" (the group's first step stores the total, a par step its own part of it)
   // c = the same tile under its old name: older readers (Categories, missed.js chainNext) still read it
   const st = (k, d, dur, par) => Object.assign({ k, c: k, sub: subId(k, d), d, dur }, par ? { par: true } : {});
   const CHAINS = [

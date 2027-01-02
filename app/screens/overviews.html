@@ -189,7 +189,7 @@ function load() {
   ['stuck', 'sleep'].forEach(id => { if (!C[id]) C[id] = { id, name: TBDefaults.CAT_NAME[id], col: TBDefaults.TINT[id] }; });
   MAIN = cats.filter(c => !c.locked && c.id !== 'stuck' && c.id !== 'sleep').map(c => c.id);
   const byId = t => Object.fromEntries(TBData.list(t).map(r => [r.id, r]));
-  DATA = { entries: TBData.entries(), cats, subs: TBData.list('subcategory'), goals: TBData.list('goal'), days: byId('day'), templates: byId('template'),
+  DATA = { entries: TBData.parts(Date.now()), cats, subs: TBData.list('subcategory'), goals: TBData.list('goal'), days: byId('day'), templates: byId('template'),
     checkins: TBData.list('checkin'), settings: { wake: TBData.setting('wake', '07:00'), bed: TBData.setting('bed', '22:30') }, now: Date.now() };
   // 04r: "planned" comes from the Plans engine (goal entries, locked parts, calendar dates, chains), one run per week
   const PLx = window.TBPlansLogic, ex = PLx && PLx.engineCtx ? PLx.engineCtx(TBData) : {};

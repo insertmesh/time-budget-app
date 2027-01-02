@@ -18,12 +18,16 @@
                       glue 'next' = sits right before the next locked part, 'prev' = right after the one before (Commute around Work).
                       work: true = length and range come from Settings (workmin / workfrom / workto), dur is only the fallback.
                     normal block = { k, d, sub, dur, pin: null }   length only (goal time planned by the type)
-     day          { id: date, base: typeId, wake?, bed?, at?: { partIndex: start }, chains?: [{ id, start }],
+     day          { id: date, base: typeId, wake?, bed?, at?: { partIndex: start }, chains?: [{ id, start, rep? }],
+                    rep = the block this pick replaces for the day: { part: index in the day type } | { x: 'x<extraId>' } | { g: entryId }
+                    tc?: { partIndex: { id?, start?, off? } } = this day's changes of a day type's chain part (other chain, start, removed)
                     extra?: [{ k, d, sub, dur }], adj?: { entryId: ± minutes }, fill?: true }
                     at = a locked part moved for this day · fill = autofill-off day accepted after Suggest
                     own?: true = day type picked by hand (kept) · auto?: true = default type only (follows Settings workdays); v0.11.008
      chain        { id, name, order, steps: [{ k, sub, d, dur, par? }] }   home tile = first step's tile
-                    par = "∥ same time": its length comes out of the step above, the window stays.
+                    par = "∥ same time": the first step of the group stores the group's total, each par step its own minutes (part of it).
+     a day type part may carry chain: chainId (the part keeps k, d, sub, dur, lock): it is placed by its range with the chain's
+                    length and laid as chain steps; chainOnly: true = the part exists only for the chain. Unknown chain id = the part itself.
      week         { id: Monday date, buffer, accepted }                 the Unplanned-time slider + Accept (04q3 writes it)
      calendar_date (05b, unchanged) = fixed dates: the only fixed things (rule 9).
      setting keys: see SETTINGS below (TBData.setting(key, SETTINGS[key])).
@@ -348,7 +352,7 @@
   // glued locked parts move as one unit (To work + Work + Home)
   function lockedUnits(blocks, set) {
     const parts = [];
-    (blocks || []).forEach((b, i) => { if (isLocked(b) && !(b.work && !fixedHours(set))) parts.push(partInfo(b, i, set)); });   // F-095: "No fixed hours" = no locked Work part
+    (blocks || []).forEach((b, i) => { if (isLocked(b) && !b.replaced && !(b.work && !fixedHours(set))) parts.push(partInfo(b, i, set)); });   // F-095: "No fixed hours" = no locked Work part
     const units = [];
     parts.forEach((p, j) => { const prev = parts[j - 1]; if (prev && (prev.glue === 'next' || p.glue === 'prev')) units[units.length - 1].push(p); else units.push([p]); });
     return units.map(ms => {
@@ -393,6 +397,47 @@
     let s = t0; steps.forEach(x => { x.start = s; s += x.dur; });
     return { window: s - t0, steps };
   }
+  // ---------- which chains a block offers ----------
+  // the first step of a chain; a same-time group: every part of it counts as first
+  const firstSteps = c => { const st = (c && c.steps) || []; let n = 1; while (n < st.length && st[n].par) n++; return st.slice(0, n); };
+  // activity given: by id, else by name; a step without activity counts for every activity of its category
+  const stepFits = (s, k, sub, d) => (s.k || s.c) === k && ((!sub && !d) || (!s.sub && !s.d) || (s.sub && sub ? s.sub === sub : !!s.d && s.d === d));
+  const chainsFor = (chains, k, sub, d) => (chains || []).slice().sort(byOrder).filter(c => firstSteps(c).some(s => stepFits(s, k, sub, d)));
+
+  /* ---------- chains of one day ----------
+     t = day type, rec = day record → { blocks, at, picks, extraOff, goalOff, swaps }
+     blocks = t.blocks with the same indexes: a chain part gets tchain + the chain's length, a block replaced by a pick gets replaced. */
+  function dayChains(t, rec, chains) {
+    const byId = id => (id && (chains || []).find(c => c.id === id)) || null;
+    const tc = (rec && rec.tc) || {}, at = Object.assign({}, rec && rec.at);
+    const picks = [], parts = new Set(), extraOff = new Set(), goalOff = new Set(), swaps = [];
+    ((rec && rec.chains) || []).forEach((pick, j) => {
+      const chain = byId(pick.id); if (!chain) return;
+      const r = pick.rep || {};
+      if (r.part != null) parts.add(+r.part);
+      if (r.x) extraOff.add(r.x);
+      if (r.g) goalOff.add(r.g);
+      picks.push({ chain, start: pick.start, j, rep: r });
+    });
+    const blocks = (t.blocks || []).map((b, i) => {
+      if (!b) return b;
+      if (parts.has(i)) return Object.assign({}, b, { replaced: true });
+      if (b.skipped || !(b.chain || b.chainOnly)) return b;
+      const o = tc[i] || {}, chain = o.off ? null : byId(o.id) || byId(b.chain);
+      if (chain) {
+        if (o.start != null) at[i] = o.start;
+        return Object.assign({}, b, { lock: b.lock || {}, work: false, dur: chainTimeline(chain, 0).window, tchain: chain.id });
+      }
+      return b.chainOnly ? { k: b.k, d: b.d || null, sub: b.sub || null, dur: 0, pin: null, skipped: true, was: 0 } : b;
+    });
+    return { blocks, at, picks, extraOff, goalOff };
+  }
+  // a chain's steps as day segments; grp = the step on the clock a segment belongs to (same-time steps share it)
+  function chainSegs(chain, start, more) {
+    let grp = 0;
+    return chainTimeline(chain, start).steps.map((st, n) => { if (!st.par) grp = n; return Object.assign({ src: 'chain', chain: chain.id, grp }, more, st); });
+  }
+
   const chainHome = c => (c && c.steps && c.steps[0] ? c.steps[0].k || c.steps[0].c : null);
   function chainsByTile(chains) { const o = {}; (chains || []).slice().sort(byOrder).forEach(c => { const k = chainHome(c); if (k) (o[k] = o[k] || []).push(c); }); return o; }
 
@@ -416,6 +461,8 @@
   function forType(rec, type) {
     if (!rec || rec.base === type) return rec;
     const o = Object.assign({}, rec); ['wake', 'bed', 'bedBy', 'at', 'skip', 'ord'].forEach(f => { delete o[f]; });
+    delete o.tc;
+    if (o.chains) o.chains = o.chains.filter(c => !(c.rep && c.rep.part != null));
     ['adj', 'gapAt'].forEach(f => { if (!o[f]) return; const n = {}; Object.keys(o[f]).forEach(k => { if (!/^t\d+$/.test(k)) n[k] = o[f][k]; }); o[f] = n; });
     return o;
   }
@@ -469,17 +516,19 @@
      end = where the engine has it now = also the earliest it can end (the engine already takes the earliest spot). */
   function dayLocks(iso, ctx) {
     ctx = ctx || {};
-    const set = settingsOf(ctx.settings), x = dayOn(iso, ctx, set), cal = calOn(iso, ctx), at = x.rec && x.rec.at;
-    const units = lockedUnits(x.t.blocks, set);
+    const set = settingsOf(ctx.settings), x = dayOn(iso, ctx, set), cal = calOn(iso, ctx);
+    const dc = dayChains(x.t, x.rec, ctx.chains), at = dc.at;
+    const units = lockedUnits(dc.blocks, set);
     const latest = latestStarts(units, at, cal, x.rec && x.rec.bed != null ? x.rec.bed : (x.t.bed != null ? x.t.bed : 1350));
-    const out = placeParts(x.t.blocks, { wake: x.wake, bed: x.wake, fixed: cal, at, settings: set }).filter(p => !p.b.skipped).map(p => {
+    const out = placeParts(dc.blocks, { wake: x.wake, bed: x.wake, fixed: cal, at, settings: set }).filter(p => !p.b.skipped).map(p => {
       const n = units.findIndex(v => v.members.some(m => m.i === p.i)), m = units[n].members.find(y => y.i === p.i);
       const hold = p.pinned ? p.start : latest[n] != null ? latest[n] + m.off : null;   // v0.11.011 F-097: a range blocks only at its latest start
+      if (p.b.tchain) return { src: 'chain', k: p.b.k, d: null, sub: null, name: ((ctx.chains || []).find(c => c.id === p.b.tchain) || {}).name || 'Chain', start: p.start, end: p.start + p.dur, hold };
       return { src: 'lock', k: p.b.k, d: p.b.d || null, sub: p.b.sub || null, work: !!p.b.work, start: p.start, end: p.start + p.dur, hold };
     });
     cal.forEach(f => out.push({ src: 'cal', k: f.k, d: f.d, sub: f.sub, start: f.start, end: f.start + f.dur, hold: f.start }));
-    ((x.rec && x.rec.chains) || []).forEach(pick => {
-      const ch = (ctx.chains || []).find(c => c.id === pick.id); if (!ch) return;
+    dc.picks.forEach(pick => {
+      const ch = pick.chain;
       const start = Math.max(pick.start, x.wake), tl = chainTimeline(ch, start);
       if (!tl.steps.length) return;
       out.push({ src: 'chain', k: tl.steps[0].k, d: null, sub: null, name: ch.name || 'Chain', start, end: start + tl.window, hold: pick.start > x.wake ? pick.start : null });
@@ -508,13 +557,14 @@
     const sl = fixedBed(iso, ctx, set, wake);   // v0.11.011 F-097
     const bed = sl ? sl.bed : rec && rec.bed != null ? rec.bed : (t.bed != null ? t.bed : 1350);
     const fixed = calOn(iso, ctx);
-    const items = placeParts(t.blocks, { wake, bed, fixed, at: rec && rec.at, settings: set })
-      .map(p => ({ k: p.b.k, sub: p.b.sub || null, d: p.b.d || null, start: p.start, dur: p.dur, src: 'lock', part: p.i, work: !!p.b.work, late: p.late || 0 }));
-    ((rec && rec.chains) || []).forEach((pick, j) => {
-      const ch = (ctx.chains || []).find(c => c.id === pick.id); if (!ch) return;
-      // 04s (C10b): a chain planned before wake-up is not lost: it starts at wake-up instead · 04u: pick = which pick of the day (remove only that one)
-      chainTimeline(ch, Math.max(pick.start, wake)).steps.forEach(st => items.push(Object.assign({ src: 'chain', chain: ch.id, pick: j }, st)));
+    const dc = dayChains(t, rec, ctx.chains), items = [];
+    placeParts(dc.blocks, { wake, bed, fixed, at: dc.at, settings: set }).forEach(p => {
+      // cpart = a day type's chain part (index); its range warning sits on the first step
+      if (p.b.tchain) chainSegs(ctx.chains.find(c => c.id === p.b.tchain), p.start, { cpart: p.i }).forEach((s, n) => items.push(Object.assign(s, { late: n ? 0 : p.late || 0 })));
+      else items.push({ k: p.b.k, sub: p.b.sub || null, d: p.b.d || null, start: p.start, dur: p.dur, src: 'lock', part: p.i, work: !!p.b.work, late: p.late || 0 });
     });
+    // 04s (C10b): a chain planned before wake-up is not lost: it starts at wake-up instead · 04u: pick = which pick of the day (remove only that one)
+    dc.picks.forEach(pick => { items.push(...chainSegs(pick.chain, Math.max(pick.start, wake), { pick: pick.j })); });
     fixed.forEach(f => items.push(f));
     // 5-minute slots from wake to bed; later marks win (lock < chain < cal)
     const n = Math.max(0, Math.ceil((bed - wake) / STEP)), slot = new Array(n).fill(-1);
@@ -534,11 +584,19 @@
     // 04s: every normal block has a stable id (t<index> of the day type, x<id> of a day's own extra) so the day's own order (rec.ord) can name it
     // 04u: a normal day-type block's length can change for one day (adj['t<i>']) · xl = an entry of the day locked in Days (02r v4)
     const adj0 = (rec && rec.adj) || {};
-    const pre = (t.blocks || []).map((b, i) => ({ b, i })).filter(({ b }) => !isLocked(b) && !b.skipped).map(({ b, i }) => ({ id: 't' + i, k: b.k, sub: b.sub || null, d: b.d || null, dur: Math.max(0, (b.dur || 0) + (adj0['t' + i] || 0)) }))
-      .concat(((rec && rec.extra) || []).map((b, i) => Object.assign({ id: 'x' + (b.id || '#' + i), k: b.k, sub: b.sub || null, d: b.d || null, dur: b.dur, extra: true }, b.xl ? { xl: true } : {})));
+    const pre = dc.blocks.map((b, i) => ({ b, i })).filter(({ b }) => !isLocked(b) && !b.skipped && !b.replaced && !b.tchain).map(({ b, i }) => ({ id: 't' + i, k: b.k, sub: b.sub || null, d: b.d || null, dur: Math.max(0, (b.dur || 0) + (adj0['t' + i] || 0)) }))
+      .concat(((rec && rec.extra) || []).map((b, i) => Object.assign({ id: 'x' + (b.id || '#' + i), k: b.k, sub: b.sub || null, d: b.d || null, dur: b.dur, extra: true }, b.xl ? { xl: true } : {})).filter(b => !dc.extraOff.has(b.id)));
+    // blocks a pick stands in for → how long they were (planWeek counts the chain's minutes of that goal as theirs)
+    const swaps = [];
+    dc.picks.forEach(pick => {
+      const r = pick.rep, b = r.part != null ? (t.blocks || [])[r.part] : r.x ? ((rec.extra || []).find((y, n) => 'x' + (y.id || '#' + n) === r.x)) : null;
+      if (!b || b.chain) return;
+      const locked = r.part != null && isLocked(b);
+      swaps.push({ pick: pick.j, k: b.k, sub: b.sub || null, locked, dur: b.work ? +set.workmin || 0 : Math.max(0, (b.dur || 0) + (locked || r.part == null ? 0 : adj0['t' + r.part] || 0)) });
+    });
     // 04q3: a locked part left out for this day (plans.logic withSkips: skipped + was) lowers its entry's week goal instead of coming back as goal time
-    const skipped = (t.blocks || []).filter(b => b.skipped).map(b => ({ k: b.k, sub: b.sub || null, d: b.d || null, dur: b.wasWork ? (fixedHours(set) ? set.workmin : 0) : (b.was || 0) }));
-    return Object.assign({ iso, type, workDay: isWorkType(type, types[type]), wake, bed, frame, freeRuns, usable, small, pre, skipped, fillRule: t.fill || null, fill: !!(rec && rec.fill), adj: adj0, ord: (rec && rec.ord) || null, gapAt: (rec && rec.gapAt) || {} },
+    const skipped = dc.blocks.filter(b => b.skipped).map(b => ({ k: b.k, sub: b.sub || null, d: b.d || null, dur: b.wasWork ? (fixedHours(set) ? set.workmin : 0) : (b.was || 0) }));
+    return Object.assign({ iso, type, workDay: isWorkType(type, types[type]), wake, bed, frame, freeRuns, usable, small, pre, skipped, swaps, noGoal: [...dc.goalOff], fillRule: t.fill || null, fill: !!(rec && rec.fill), adj: adj0, ord: (rec && rec.ord) || null, gapAt: (rec && rec.gapAt) || {} },
       sl && sl.blocked ? { bedBlocked: sl.blocked } : null);
   }
 
@@ -549,6 +607,7 @@
     const chunks = [];
     f.pre.forEach(b => { const o = owner(entries, b.k, b.sub); chunks.push({ id: b.id, k: b.k, sub: b.sub, d: b.d, m: b.dur, src: 'block', eid: o && o.id, xl: !!b.xl }); });
     order.forEach(e => {
+      if ((f.noGoal || []).includes(e.id)) return;   // a picked chain replaced this goal block today
       const m = Math.max(0, (per[e.id] || 0) + (f.adj[e.id] || 0)); if (!m) return;
       const ms = mainSub(e); chunks.push({ id: 'g' + e.id, k: e.cat, sub: ms.sub, d: ms.d, m, src: 'goal', eid: e.id, kind: e.kind });
     });
@@ -606,9 +665,18 @@
     // the activity's goal blocks on every other day of the week · the day's own entries (extra: Tap to add, Split) are added on top, like the 02r mockup
     days.forEach(d => {
       chainD[d] = {};
-      fr[d].frame.forEach(b => { frameAll += b.dur; if (b.src === 'chain') addTo(chainD[d], b); else addTo(fixedE, b); });
+      // a day type's chain part is fixed time like any locked part; only a chain picked on the day takes from that day's goal time
+      fr[d].frame.forEach(b => { frameAll += b.dur; if (b.src === 'chain' && b.cpart == null) addTo(chainD[d], b); else addTo(fixedE, b); });
       fr[d].pre.forEach(b => { if (!b.extra) addTo(preE, b); });
       (fr[d].skipped || []).forEach(b => addTo(skipE, b));
+      // a replaced block: the chain's minutes of the same goal stand in for it (not counted a second time)
+      (fr[d].swaps || []).forEach(r => {
+        const e = owner(entries, r.k, r.sub); if (!e) return;
+        const have = sum(fr[d].frame.filter(b => b.pick === r.pick && (owner(entries, b.k, b.sub) || {}).id === e.id), b => b.dur);
+        const m = Math.min(r.dur, have, chainD[d][e.id] || 0); if (!m) return;
+        chainD[d][e.id] -= m;
+        const o = r.locked ? fixedE : preE; o[e.id] = (o[e.id] || 0) + m;
+      });
     });
     const F = sum(days, d => fr[d].usable), small = sum(days, d => fr[d].small), C = F + frameAll;
     const we = owner(entries, 'a09', null), selfWork = autoWork(input) ? we : null;   // F-105: its goal already counts only the blocks there are
@@ -697,6 +765,19 @@
   }
 
   // ---------- taps ----------
+  // v0.15.001 F-163: a tap cut at the app's day boundary → [[day, minutes lying in it]]. The boundary is searched with dayKey (days of 23 / 25 h).
+  function tapDays(t, dayKey, now) {
+    let a = t.start; const b = t.end != null ? t.end : (now || Date.now()), out = [];
+    const last = dayKey(Math.max(a, b - 1));
+    let day = dayKey(a);
+    while (day < last) {
+      let lo = a, hi = a + 26 * 36e5;   // hi is always in a later day
+      while (hi - lo > 1) { const mid = Math.floor((lo + hi) / 2); if (dayKey(mid) === day) lo = mid; else hi = mid; }
+      out.push([day, (hi - a) / 6e4]); a = hi; day = dayKey(a);
+    }
+    out.push([day, Math.max(0, (b - a) / 6e4)]);
+    return out;
+  }
   /* taps = TBData.entries() · → { entryId: { subId | 'other': minutes } } for the given dates (dayKey = TBDefaults.dayKey) */
   function tappedByEntry(entries, subcats, taps, dates, dayKey, now) {
     const set = new Set(dates), byName = {}, out = {};
@@ -704,10 +785,10 @@
     (taps || []).forEach(t => {
       if (!t || t.start == null || t.deleted) return;
       const cat = t.cat || t.tile; if (!cat || cat === 'sleep' || cat === 'stuck') return;
-      if (!set.has(dayKey(t.start))) return;
+      const parts = tapDays(t, dayKey, now).filter(p => set.has(p[0])); if (!parts.length) return;   // v0.15.001 F-163
       const sub = t.sub || (t.detail ? byName[cat + '|' + t.detail] : null) || null;
       const e = owner(entries, cat, sub); if (!e) return;
-      const m = Math.max(0, ((t.end != null ? t.end : (now || Date.now())) - t.start) / 6e4);
+      const m = parts.reduce((s, p) => s + p[1], 0);
       const key = sub && (e.acts || []).some(a => a.sub === sub) ? sub : 'other';
       const o = out[e.id] = out[e.id] || {}; o[key] = (o[key] || 0) + m;
     });
@@ -952,9 +1033,9 @@
     STEP, MINGAP, MINCHUNK, GOAL_STEP, NAME_MAX, KINDS, SLIDER_MODES, SETTINGS,
     settingsOf, workdaysOf, isWorkday, fixedHours, workMinWeek, addDays, weekdayOf, mondayOf, weekOf,
     goalOf, entriesFor, applyWeek, switchOnly, resetWeek, hasOnly, lastWeekSaved, workWeekMin, dayGoal, actEnd, actWeekMin, weekEntries, ordered, owner, mainSub, fillAllows, tickAllows, entryProblems, tileList, missingSubs, typeName,
-    isLocked, lockedUnits, placeParts, chainTimeline, chainHome, chainsByTile, defaultType, handType, dayTypeOf, forType, bedRecord, isWorkType, sleepFix, dayLocks, frameDay, layDay,
+    isLocked, lockedUnits, placeParts, chainTimeline, chainHome, chainsByTile, chainsFor, firstSteps, stepFits, dayChains, defaultType, handType, dayTypeOf, forType, bedRecord, isWorkType, sleepFix, dayLocks, frameDay, layDay,
     planWeek, floorOf, goalShown, plannedWeek, dayBlocks,
-    tappedByEntry, tapSum, setActivity, setGoal, stepGoal, plannedSoFar, status, suggest, overdueNeeds
+    tapDays, tappedByEntry, tapSum, setActivity, setGoal, stepGoal, plannedSoFar, status, suggest, overdueNeeds
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBPlanEngine = api;

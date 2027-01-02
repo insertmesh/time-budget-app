@@ -91,7 +91,7 @@
   }
 
   // F-156: the version and build shown in Settings. Raise it together with VERSION in sw.js (tests fail if they differ).
-  const APP_VERSION = 'v0.15';
+  const APP_VERSION = 'v0.15.004';
   const api = { APP_VERSION, rowStates, workdaysStr, toggleWorkday, pending, resetCount, resetText, resetAll, makeBackup, readBackup, applyBackup, PLAN_KEYS, PLAN_DEF, planDefaults, coerce, clock, minutes, lenParts, lenFrom, workCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBSettingsLogic = api;

@@ -4,6 +4,28 @@ Format: Keep a Changelog (keepachangelog.com). Versions: vX.YY.
 
 ## [Unreleased]
 
+## [v0.15.004] - 2027-01-02
+### Added
+- Plans: chains can be added to a day type and picked for a single day. A chain takes the place of the normal block.
+- Plans, Chains: a plus between steps adds one at that spot.
+- Late for the party: 3 lives, shown as hearts. Hitting an obstacle costs one.
+- Late for the party: from level 5 every balloon of a level is needed, from level 8 every friend too; the top of the screen counts them.
+- Late for the party: level 11 can be picked as start level.
+
+### Changed
+- Late for the party: when the last life is gone, the runners stop with hanging heads instead of cheering.
+- Plans, Chains: "same time" adds the lengths of the activities. Each keeps its own minutes, and the total can be changed too.
+- Tap screen: Chains is now a list of names to pick from, with a "Go to chains" button. It offers the chains that start with the activity you picked.
+- Tap screen: activities at the same time are one shared tile, and their time is divided between them.
+- Tap screen: a planned chain counts its steps from your tap, not from the planned clock time.
+- Late for the party: reaching the door too late or with something missing costs a life and the level is played again. The run ends only when all lives are gone.
+- Late for the party: lives are full again at each new level up to level 11, and are not refilled after that.
+- Late for the party: a level gives its points only when it is really finished.
+
+### Fixed
+- Tap screen: a forgotten tap also ends after 4 hours, and the rest becomes unplanned time, while the morning question is open or the app is waiting for sync.
+- Goals: "Use tapped time" no longer counts far too much when a tap runs over several days; each day gets its own part.
+
 ## [v0.15] - 2027-01-01
 ### Added
 - Games: a sound icon at the top right of every game, remembered per game, with sound effects. Every game except Jam session also has its own music.

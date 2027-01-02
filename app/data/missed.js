@@ -118,6 +118,15 @@
     return Math.max(due, e.start);
   }
 
+  /* v0.15.001 F-164: for statistics (Goals). A running tap past its due time counts only up to it, also while the change is
+     still held for sync. Not Sleep, not unplanned time, not the tap of a chain you started (chainTap). Never writes: a copy. */
+  function capOverdue(taps, now, chainTap) {
+    const r = running(taps);
+    if (!r || r.tile === 'sleep' || (chainTap && r.tap === chainTap)) return taps;
+    const due = dueAt(taps, r, {});
+    return due == null || now <= due ? taps : taps.slice(0, -1).concat(Object.assign({}, r, { end: due }));
+  }
+
   /* ---------- changing entries ---------- */
   function markDeleted(data, ids, at) {
     if (!ids.length) return;
@@ -259,6 +268,7 @@
     const prev = data.entries[data.entries.indexOf(e) - 1] || null;
     const shared = data.entries.some(x => x !== e && x.tap === e.tap);
     e.tile = 'stuck'; e.detail = null; e.src = 'unplanned'; e.approved = false; e.autoAt = at;
+    delete e.shares;
     if (shared) e.tap = 'un_' + e.id;
     if (prev) e.autoFrom = prev.id;
     delete e.pmin; delete e.edited; delete e.stillAt; delete e.overFrom; delete e.okOver;
@@ -282,19 +292,29 @@
   /* ---------- "Next" ---------- */
   /* Which chain step comes after the tile `cur`? following = {id, step} of the chain being followed, or null.
      Best match (decided 2026-11-30): 1. stay in the followed chain · 2. the chain whose step has this detail · 3. the highest in the list.
+     v0.15.002: a same-time group (a step and its `par` steps) counts as ONE step; `step` is the group's index.
      → { k, d, chain: id, step } · { done: true } (the followed chain is finished) · null (no chain matches) */
+  const tileOf = s => s.c || s.k;
+  // [step, par, par …] per step on the clock
+  const stepGroups = steps => (steps || []).reduce((out, s, i) => { if (!i || !s.par) out.push([]); out[out.length - 1].push(s); return out; }, []);
+  /* the parts of E.chainTimeline(chain, 0).steps → the steps as the tap screen runs them: { k, d, sub, dur (the group's total),
+     parts: [{ tile, detail, sub, min }] (a same-time group) or null }. Parts without minutes are left out. */
+  function chainGroups(timeline) {
+    return stepGroups(timeline).map(g => {
+      const parts = g.filter(x => x.dur > 0).map(x => ({ tile: x.k, detail: x.d || null, sub: x.sub || null, min: x.dur }));
+      return parts.length ? { k: parts[0].tile, d: parts[0].detail, sub: parts[0].sub, dur: parts.reduce((a, p) => a + p.min, 0), parts: parts.length > 1 ? parts : null } : null;
+    }).filter(Boolean);
+  }
   function chainNext(chains, cur, detail, following) {
-    const list = (chains || []).filter(c => c && Array.isArray(c.steps) && c.steps.length > 1);
-    const give = (c, i) => ({ k: c.steps[i + 1].c, d: c.steps[i + 1].d || null, chain: c.id, step: i + 1, name: c.name });
+    const list = (chains || []).filter(c => c && Array.isArray(c.steps)).map(c => ({ id: c.id, name: c.name, g: stepGroups(c.steps) })).filter(c => c.g.length > 1);
+    const has = (g, d) => g.some(s => tileOf(s) === cur && (d == null || s.d === d));
+    const give = (c, i) => ({ k: tileOf(c.g[i + 1][0]), d: c.g[i + 1][0].d || null, chain: c.id, step: i + 1, name: c.name });
     if (following) {
-      const c = list.find(x => x.id === following.id), s = c && c.steps[following.step];
-      if (s && s.c === cur) return following.step < c.steps.length - 1 ? give(c, following.step) : { done: true };
+      const c = list.find(x => x.id === following.id), g = c && c.g[following.step];
+      if (g && has(g)) return following.step < c.g.length - 1 ? give(c, following.step) : { done: true };
     }
-    const hits = [];
-    list.forEach(c => { for (let i = 0; i < c.steps.length - 1; i++) if (c.steps[i].c === cur) { hits.push({ c, i }); break; } });
-    const byDetail = [];
-    list.forEach(c => { for (let i = 0; i < c.steps.length - 1; i++) if (c.steps[i].c === cur && detail && c.steps[i].d === detail) { byDetail.push({ c, i }); break; } });
-    const h = byDetail[0] || hits[0];
+    const first = fits => { for (const c of list) for (let i = 0; i < c.g.length - 1; i++) if (fits(c.g[i])) return { c, i }; return null; };
+    const h = (detail ? first(g => has(g, detail)) : null) || first(g => has(g));
     return h ? give(h.c, h.i) : null;
   }
   /* o = { slots (today's, ms), t, cur (tile running or proposed), curDetail, walk (index of the proposed plan slot, or null),
@@ -394,8 +414,8 @@
   const replyDue = (missed, replied, now) => missed != null && missed !== replied && now >= missed && now - missed <= REPLY_MS;
 
   const api = { REPLY_MS, LATE_MS, waitHeard, missedMoment, replyDue, NOPLAN_MS, AUTO_AWAKE_MS, CHANGE_MS, addDays, tapFirst, isUnplanned, isAutoMade, isAutopilot, running, joinSlots, planPmin, wakeAfter, timeline, planAt, awakeBetween,
-    dueAt, markDeleted, makeUnplanned, lapseConfirm, autoBlock, catchUp, missedSpan, replaceSpan, planParts, chooseAsPlanned, chooseStill, chooseUnplanned,
-    chainNext, nextSuggestion, longEntries, cutToUnplanned,
+    dueAt, capOverdue, markDeleted, makeUnplanned, lapseConfirm, autoBlock, catchUp, missedSpan, replaceSpan, planParts, chooseAsPlanned, chooseStill, chooseUnplanned,
+    chainGroups, chainNext, nextSuggestion, longEntries, cutToUnplanned,
     planEndOf, nextPlanned, noPlanLeft, changeRows, rejoinTap };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBMissed = api;

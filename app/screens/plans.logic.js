@@ -238,6 +238,8 @@
         put(P, 'bl|' + k, l, o.len(b.dur || 0), 1, true);
         put(P, 'br|' + k, l + ' range', r.from == null && r.to == null ? '' : (r.from == null ? '' : o.clock(r.from)) + '–' + (r.to == null ? '' : o.clock(r.to)), 1);
         put(P, 'bk|' + k, l + ' locked', b.lock ? 'on' : 'off', 1);
+        const ch = b.chain && (chains || []).find(c => c.id === b.chain);
+        put(P, 'bc|' + k, l + ' chain', ch ? ch.name || 'Chain' : '', 1);
       });
     });
     (chains || []).forEach(c => {
@@ -377,11 +379,11 @@
     const h = Math.floor(m / 60), r = m % 60; return r ? h + ' h ' + pad(r) : h + ' h';
   }
   /* The taps of the week before the Monday o.mon (no other weeks).
-     → { sums: { entryId: { subId | 'other': minutes } }, days: tapped days, running } · null = nothing tapped in it */
+     → { sums: { entryId: { subId | 'other': minutes } }, days: days covered by taps, running } · null = nothing tapped in it */
   function weekBefore(o) {
     const E = engine(), mon = addDays(o.mon, -7), dates = [0, 1, 2, 3, 4, 5, 6].map(n => addDays(mon, n));
     const taps = (o.taps || []).filter(t => { const c = t && (t.cat || t.tile); return c && c !== 'sleep' && c !== 'stuck' && !t.deleted && t.start != null; });
-    const days = new Set(taps.map(t => o.dayKey(t.start)).filter(d => dates.includes(d))).size;
+    const days = new Set(taps.flatMap(t => E.tapDays(t, o.dayKey, o.now).map(p => p[0])).filter(d => dates.includes(d))).size;   // v0.15.001 F-163
     if (!days) return null;
     return { sums: E.tappedByEntry(o.entries, o.subcats, taps, dates, o.dayKey, o.now), days, running: o.today >= mon && o.today <= dates[6] };
   }
@@ -662,7 +664,7 @@
     return { weeks, min: Math.round((+weekMin || 0) * weeks) };
   }
   // a day record as saved by the Days tab: only the fields that carry something (so "no change" compares equal)
-  const DAY_FIELDS = ['base', 'own', 'auto', 'wake', 'bed', 'bedBy', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord', 'gapAt'];   // 04s: ord = the day's own block order (▲ / ▼) · 04u: gapAt = unplanned time kept right after an entry
+  const DAY_FIELDS = ['base', 'own', 'auto', 'wake', 'bed', 'bedBy', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord', 'gapAt', 'tc'];   // 04s: ord = the day's own block order (▲ / ▼) · 04u: gapAt = unplanned time kept right after an entry
   function cleanDay(rec) {
     const out = { id: rec.id };
     DAY_FIELDS.forEach(f => {
@@ -799,10 +801,9 @@
   }
 
   // ---------- 04q4: timed chains editor (rule 13) ----------
-  /* Stored the way the engine runs them (plan_engine.js chainTimeline): a step keeps its full window; every "∥ same time"
-     step right below it takes its own length out of that window. The editor shows what gets logged:
-     the step above = its window minus its ∥ steps. So changing a ∥ step changes the step above (window stays);
-     changing the step above changes nothing else (the window grows / shrinks). */
+  /* Stored the way the engine runs them (plan_engine.js chainTimeline): the first step of a same-time group keeps the group's
+     total, every "∥ same time" step right below it its own minutes out of that total. The editor shows each part's own minutes;
+     it edits them and writes the totals back (chStore). */
   const chHead = (steps, si) => { let j = si - 1; while (j > 0 && steps[j].par) j--; return j; };
   const chPars = (steps, j) => { const o = []; for (let i = j + 1; i < steps.length && steps[i].par; i++) o.push(i); return o; };
   function chainRows(chain) {
@@ -818,48 +819,158 @@
   }
   const chStep = (k, sub, d, dur, par) => Object.assign({ k, c: k, sub: sub || null, d: d || null, dur }, par ? { par: true } : {});
   const chNorm = s => chStep(s.k || s.c, s.sub, s.d, Math.max(STEP, Math.round((s.dur || 0) / STEP) * STEP), s.par);
-  // length shown in the editor typed / stepped → returns { chain, ok, msg? }
+  // [first, after last] of the same-time group that holds step i
+  const chSpan = (st, i) => { let a = i; while (a > 0 && st[a].par) a--; let b = a + 1; while (b < st.length && st[b].par) b++; return [a, b]; };
+  // the steps with their own minutes (each at least 5) …
+  function chParts(chain) {
+    const R = chainRows(chain).rows;
+    return cp(chain.steps || []).map((s, i) => { s.dur = Math.max(STEP, Math.round(R[i].dur / STEP) * STEP); if (!R[i].par) delete s.par; return s; });
+  }
+  // … and back to the stored form (a group's first step = the total)
+  function chStore(chain, parts) {
+    const c = Object.assign(cp(chain), { steps: cp(parts) });
+    for (let a = 0; a < parts.length;) {
+      const b = chSpan(parts, a)[1];
+      c.steps[a].dur = parts.slice(a, b).reduce((x, s) => x + s.dur, 0); delete c.steps[a].par; a = b;
+    }
+    return c;
+  }
+  // one entry per step on the clock: { at: index of its first step, m: [rows], dur: total }
+  function chainGroups(chain) {
+    const out = [];
+    chainRows(chain).rows.forEach(r => { if (!r.par) out.push({ at: r.i, m: [], dur: 0 }); const g = out[out.length - 1]; g.m.push(r); g.dur += r.dur; });
+    return out;
+  }
+  // one step's minutes. In a group the total stays: the next parts below give or take, then the ones above; each keeps 5
   function chainSetLen(chain, si, v) {
-    const c = cp(chain), st = c.steps, R = chainRows(c).rows; v = Math.max(STEP, Math.round(v / STEP) * STEP);
-    if (!st[si]) return { chain: c, ok: false };
-    if (R[si].par) {
-      const h = chHead(st, si), others = R[h].group.filter(j => j !== si).reduce((a, j) => a + R[j].dur, 0), max = R[h].stored - others - STEP;
-      if (max < STEP) return { chain: c, ok: false, msg: 'The step above is too short to share its time.' };
-      st[si].dur = Math.min(v, max);
-      return { chain: c, ok: true, msg: v > max ? 'Same time can be at most ' + max + ' min here (the step above keeps 5 min).' : '' };
+    if (!(chain.steps || [])[si]) return { chain: cp(chain), ok: false };
+    const st = chParts(chain), [a, b] = chSpan(st, si);
+    v = Math.max(STEP, Math.round(v / STEP) * STEP);
+    if (b - a === 1) st[si].dur = v;
+    else {
+      v = Math.min(v, st.slice(a, b).reduce((x, s) => x + s.dur, 0) - STEP * (b - a - 1));
+      let diff = v - st[si].dur; st[si].dur = v;
+      const order = [];
+      for (let j = si + 1; j < b; j++) order.push(j);
+      for (let j = si - 1; j >= a; j--) order.push(j);
+      order.forEach(j => {
+        if (diff < 0) { st[j].dur -= diff; diff = 0; } else if (diff > 0) { const take = Math.min(diff, st[j].dur - STEP); st[j].dur -= take; diff -= take; }
+      });
     }
-    st[si].dur = v + R[si].group.reduce((a, j) => a + R[j].dur, 0);
-    return { chain: c, ok: true };
+    return { chain: chStore(chain, st), ok: true };
   }
-  // "› then" ↔ "∥ same time" (not for the first step) → { chain, ok, msg? }
+  // the total of the group that starts at `at`: parts keep their shares, in 5 min units, each at least 5, sum exact
+  function chainSetTotal(chain, at, v) {
+    if (!(chain.steps || [])[at]) return { chain: cp(chain), ok: false };
+    const st = chParts(chain), [a, b] = chSpan(st, at), part = st.slice(a, b);
+    const units = Math.max(part.length, Math.round(v / STEP)), all = part.reduce((x, s) => x + s.dur, 0);
+    const raw = part.map(s => units * s.dur / all), out = raw.map(x => Math.max(1, Math.floor(x)));
+    let rest = units - out.reduce((x, y) => x + y, 0);
+    while (rest > 0) { let m = 0; raw.forEach((x, j) => { if (x - out[j] > raw[m] - out[m]) m = j; }); out[m]++; rest--; }
+    while (rest < 0) { let m = -1; raw.forEach((x, j) => { if (out[j] > 1 && (m < 0 || out[j] - x > out[m] - raw[m])) m = j; }); out[m]--; rest++; }
+    part.forEach((s, j) => { s.dur = out[j] * STEP; });
+    return { chain: chStore(chain, st), ok: true };
+  }
+  // "› then" ↔ "∥ same time" (not for the first step): every step keeps its minutes, so joining adds the lengths up
   function chainTogglePar(chain, si) {
-    const c = cp(chain), st = c.steps, R = chainRows(c).rows;
-    if (si < 1 || !st[si]) return { chain: c, ok: false };
-    if (R[si].par) {   // back to "then": its own length after the step above; ∥ steps below it now share its time
-      st[si].dur = R[si].dur + chPars(st, si).reduce((a, j) => a + R[j].dur, 0); delete st[si].par;
-      return { chain: c, ok: true };
-    }
-    const h = chHead(st, si), mine = R[si].group.reduce((a, j) => a + R[j].dur, 0);
-    const room = R[h].stored - R[h].group.reduce((a, j) => a + R[j].dur, 0) - mine - STEP;   // what the step above can give
-    if (room < STEP) return { chain: c, ok: false, msg: 'The step above is too short to share its time.' };
-    st[si].dur = Math.min(R[si].dur, room); st[si].par = true;
-    return { chain: c, ok: true, msg: R[si].dur > room ? 'Shortened to fit into the step above.' : '' };
+    if (si < 1 || !(chain.steps || [])[si]) return { chain: cp(chain), ok: false };
+    const st = chParts(chain);
+    if (st[si].par) delete st[si].par; else st[si].par = true;
+    return { chain: chStore(chain, st), ok: true };
   }
-  // remove a step; its ∥ steps become normal steps (their logged length stays) → { chain, ok, msg? }
+  // new step before position i; between two parts of a group it joins that group
+  function chainInsertStep(chain, i, step) {
+    const st = chParts(chain), s = Object.assign({}, step);
+    i = Math.max(0, Math.min(st.length, i));
+    if (st[i] && st[i].par) s.par = true; else delete s.par;
+    st.splice(i, 0, s);
+    return { chain: chStore(chain, st), ok: true };
+  }
+  // remove a step: a group's total drops by its minutes; without its first step the rest stays a group
   function chainRemoveStep(chain, si) {
-    const c = cp(chain), st = c.steps, R = chainRows(c).rows;
-    if (!st[si]) return { chain: c, ok: false };
-    if (st.length < 2) return { chain: c, ok: false, msg: 'A chain needs at least one step. Delete the chain instead.' };
-    if (!R[si].par) R[si].group.forEach(j => { st[j].dur = R[j].dur; delete st[j].par; });
-    st.splice(si, 1); if (st[0]) delete st[0].par;
-    return { chain: c, ok: true };
+    if (!(chain.steps || [])[si]) return { chain: cp(chain), ok: false };
+    if (chain.steps.length < 2) return { chain: cp(chain), ok: false, msg: 'A chain needs at least one step. Delete the chain instead.' };
+    const st = chParts(chain);
+    if (!st[si].par && st[si + 1]) delete st[si + 1].par;
+    st.splice(si, 1); delete st[0].par;
+    return { chain: chStore(chain, st), ok: true };
+  }
+
+  // ---------- chains in day types ----------
+  const sameAct = (s, b) => (s.k || s.c) === b.k && (s.sub && b.sub ? s.sub === b.sub : (s.d || null) === (b.d || null));
+  /* the chain takes the place of the locked part / block whose activity is in it (first step wins, then a locked part) and keeps
+     that part's range; no match: a new locked part without range (chainOnly). → { blocks, i } */
+  function chainAddPart(blocks, chain) {
+    const bl = cp(blocks || []), st = chain.steps || [], E = engine(), first = E.firstSteps(chain);
+    const has = (list, b) => list.some(s => sameAct(s, b));
+    const rank = b => (has(first, b) ? 0 : 2) + (b.lock ? 0 : 1);
+    const hit = bl.map((b, i) => ({ b, i })).filter(o => !o.b.chain && !o.b.work && has(st, o.b)).sort((x, y) => rank(x.b) - rank(y.b) || x.i - y.i)[0];
+    if (hit) { hit.b.chain = chain.id; return { blocks: bl, i: hit.i }; }
+    const s = st[0] || {};
+    bl.push({ k: s.k || s.c, d: s.d || null, sub: s.sub || null, dur: chainRows(chain).window, pin: null, lock: {}, chain: chain.id, chainOnly: true });
+    return { blocks: bl, i: bl.length - 1 };
+  }
+
+  // ---------- chains on one day (Days) ----------
+  /* ref: 'p<j>' = the day's pick j (rec.chains) · 't<i>' = chain part i of the day type (changes in rec.tc)
+     blk = the opened engine row · a pick replaces that block for this day */
+  function dayChainPick(rec, tblocks, blk, id) {
+    const o = cp(rec || {});
+    const part = blk.src === 'lock' ? blk.part : /^t\d+$/.test(blk.cid || '') ? +blk.cid.slice(1) : null;
+    const b = part != null ? (tblocks || [])[part] : null;
+    if (b && (b.chain || b.chainOnly)) return { rec: dayChainSet(o, tblocks, 't' + part, { id, start: blk.start }), ref: 't' + part };
+    const rep = part != null ? { part } : blk.kind === 'goal' ? { g: blk.eid } : /^x/.test(blk.cid || '') ? { x: blk.cid } : null;
+    o.chains = (o.chains || []).concat(Object.assign({ id, start: blk.start }, rep ? { rep } : {}));
+    return { rec: o, ref: 'p' + (o.chains.length - 1) };
+  }
+  function dayChainSet(rec, tblocks, ref, f) {
+    const o = cp(rec || {}), n = +ref.slice(1);
+    if (ref[0] === 'p') { if ((o.chains || [])[n]) o.chains[n] = Object.assign({}, o.chains[n], f); return o; }
+    const x = Object.assign({}, (o.tc || {})[n], f); delete x.off;
+    if (x.id === ((tblocks || [])[n] || {}).chain) delete x.id;
+    o.tc = Object.assign({}, o.tc);
+    if (Object.keys(x).length) o.tc[n] = x; else delete o.tc[n];
+    if (!Object.keys(o.tc).length) delete o.tc;
+    return o;
+  }
+  // "Remove this chain from today": the block comes back
+  function dayChainRemove(rec, ref) {
+    const o = cp(rec || {}), n = +ref.slice(1);
+    if (ref[0] === 'p') o.chains = (o.chains || []).filter((c, i) => i !== n);
+    else o.tc = Object.assign({}, o.tc, { [n]: { off: true } });
+    return o;
+  }
+  // a day type's chain part i is gone: this day's changes of it go too → new record or null (unchanged)
+  function dayForgetChain(rec, i) {
+    if (!rec || !rec.tc || !rec.tc[i]) return null;
+    const o = cp(rec); delete o.tc[i]; if (!Object.keys(o.tc).length) delete o.tc;
+    return o;
+  }
+  // day rows: the segments of one same-time step become ONE row (members = the segments)
+  function chainDayRows(B) {
+    const out = [];
+    (B || []).forEach(b => {
+      if (b.src !== 'chain') { out.push(b); return; }
+      const p = out[out.length - 1];
+      if (p && p.src === 'chain' && p.chain === b.chain && p.pick === b.pick && p.cpart === b.cpart && p.grp === b.grp && p.start + p.dur === b.start) {
+        p.dur += b.dur; p.members.push(b); p.late = Math.max(+p.late || 0, +b.late || 0);
+      } else out.push(Object.assign({}, b, { members: [b] }));
+    });
+    return out;
   }
 
   // ---------- 04q4: day types (Templates tab, rule 14) ----------
   // a template block i was removed: day records pointing at part indexes (`at`, `skip`) follow the shift. Returns a new record or null (unchanged).
   function dropPartIndex(rec, i) {
-    if (!rec || (!rec.at && !rec.skip)) return null;
+    const onPart = c => !!(c && c.rep && c.rep.part != null);
+    if (!rec || (!rec.at && !rec.skip && !rec.tc && !(rec.chains || []).some(onPart))) return null;
     const o = cp(rec); let ch = false;
+    if (o.tc) { const n = {}; Object.keys(o.tc).forEach(k => { const j = +k; if (j === i) { ch = true; return; } if (j > i) ch = true; n[j > i ? j - 1 : j] = o.tc[k]; }); o.tc = n; if (!Object.keys(n).length) delete o.tc; }
+    if ((o.chains || []).some(c => onPart(c) && c.rep.part >= i)) {
+      ch = true; o.chains = o.chains.filter(c => !(onPart(c) && c.rep.part === i));
+      o.chains.forEach(c => { if (onPart(c) && c.rep.part > i) c.rep.part--; });
+      if (!o.chains.length) delete o.chains;
+    }
     if (o.at) { const n = {}; Object.keys(o.at).forEach(k => { const j = +k; if (j === i) { ch = true; return; } if (j > i) ch = true; n[j > i ? j - 1 : j] = o.at[k]; }); o.at = n; if (!Object.keys(n).length) delete o.at; }
     if (o.skip) { const n = o.skip.filter(j => j !== i).map(j => j > i ? j - 1 : j); if (n.length !== o.skip.length || o.skip.some(j => j > i)) ch = true; o.skip = n; if (!n.length) delete o.skip; }
     return ch ? o : null;
@@ -880,7 +991,8 @@
     if (auto) { o.auto = true; delete o.own; } else { o.own = true; delete o.auto; }
     if (o.base === base) return o;
     o.base = base;
-    ['wake', 'bed', 'bedBy', 'at', 'skip', 'ord'].forEach(f => { delete o[f]; });
+    ['wake', 'bed', 'bedBy', 'at', 'skip', 'ord', 'tc'].forEach(f => { delete o[f]; });
+    if (o.chains) { o.chains = o.chains.filter(c => !(c.rep && c.rep.part != null)); if (!o.chains.length) delete o.chains; }
     ['adj', 'gapAt'].forEach(f => {
       if (!o[f]) return;
       const n = {}; Object.keys(o[f]).forEach(k => { if (!/^t\d+$/.test(k)) n[k] = o[f][k]; });
@@ -892,7 +1004,7 @@
   const explicitType = (rec, types, workdays) => (rec && !rec.deleted && rec.base && types && types[rec.base] ? typeIdFor(rec.id, rec, types, workdays) : null);
   /* ---------- v0.11.012 F-104: "Reset all" in the Calendar ----------
      Own changes of a date = a day type given by hand, or any of its own blocks / times / bedtime / wake-up. */
-  const OWN_FIELDS = ['wake', 'bed', 'bedBy', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord', 'gapAt'];
+  const OWN_FIELDS = ['wake', 'bed', 'bedBy', 'at', 'chains', 'extra', 'adj', 'fill', 'skip', 'ord', 'gapAt', 'tc'];
   const hasOwnDay = (rec, types) => !!(rec && !rec.deleted && (handType(rec.id, rec, types) || OWN_FIELDS.some(f => cleanDay(rec)[f] != null)));
   /* Today: what already passed or runs, and locked entries, stay.
      o = { types, workdays, now: minutes of the day, dayFor(rec) → { wake, bed, blocks: [{ k, sub, d, pin, dur }] }, lockedEntry(key) }
@@ -931,8 +1043,8 @@
         }
       });
       attempt(r => { delete r.ord; return r; });
-      ['at', 'adj', 'gapAt'].forEach(f => Object.keys(cur[f] || {}).forEach(k => {
-        if (f !== 'at' && keepKey(k)) return;
+      ['at', 'adj', 'gapAt', 'tc'].forEach(f => Object.keys(cur[f] || {}).forEach(k => {
+        if (f !== 'at' && f !== 'tc' && keepKey(k)) return;
         attempt(r => { if (r[f]) delete r[f][k]; return r; });
       }));
       attempt(r => { delete r.wake; return r; });
@@ -1013,7 +1125,7 @@
   }
 
   const api = { workdaysOf, isWorkday, handType, workAboveMsg, noWorkDaysMsg, workDayGoal, goalDayDiv, floorMsg, addChoices, typedLen, lenTracker, STEP, parseClock, parseDur, insertBlock, r5, typeIdFor, withSkips, dayStats, lenFromBoxes, actFromBoxes, actStep, dayOf, actFromBoxesDay, actStepDay, totalUntil, cleanDay, DAY_FIELDS, addDays,
-    chainRows, chainSetLen, chainTogglePar, chainRemoveStep, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, retypeDay, hasOwnDay, resetToday,
+    chainRows, chainGroups, chainSetLen, chainSetTotal, chainTogglePar, chainInsertStep, chainRemoveStep, chainAddPart, dayChainPick, dayChainSet, dayChainRemove, dayForgetChain, chainDayRows, chStep, chNorm, dropPartIndex, rangeProblem, explicitType, retypeDay, hasOwnDay, resetToday,
     entryDiff, goalDiff, mergeDupEntries, moveEntry, freeSubs, addEntry, addAct, removeAct, moveAct, toggleLock, archiveActs, tryPreview, weekSig, tlLine, sortEntries, diffDays, weekdayOf, isWeekend, weekOf, monthOf, addMonths, isoWeek, hm,
     repeatHits, repeatsOn, lateRepeats, repMode, repFromMode, defaultMeta, metaFromRecord, calBlocks, buildDay, dayPlan, planFor, engineCtx, planCache, weekCtx, weekGoals, lastWeekGoals, goalsPicture, dayPicture, typesPicture,
     layoutDay, perTile, isFlex, resizeEntry, addInGap, cutGap, splitEntry, yesCheck, yesTake, gapOf, extraIx,

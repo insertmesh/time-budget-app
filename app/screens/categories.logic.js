@@ -11,6 +11,7 @@
                                   parts / steps → "Other". restore(data, subId) brings an archived activity back.
                                   (entry.archived is a different thing: finished goal activities, see plans.logic archiveActs.)
      move(data, subId, to)      → taps, parts and steps follow; its goal time goes back to Unplanned (it leaves its goal entry)
+     v0.15.002: a shared tap (taps[i].shares) counts by its parts and is renamed / moved inside, still as the one stored tap.
    Each returns { ok, msg?, put: { type: [records] }, del: { type: [ids] }, taps: [{ id, patch }] } (nothing written here). */
 (function (root) {
   'use strict';
@@ -22,6 +23,28 @@
   const add = (r, type, rec) => { (r.put[type] = r.put[type] || []).push(rec); };
   const tapIs = (t, s) => !t.deleted && catOf(t) === s.cat && (t.sub ? t.sub === s.id : t.detail === s.name);
   const partIs = (b, s) => (b.k || b.c) === s.cat && (b.sub ? b.sub === s.id : (b.d && b.d === s.name));
+
+  // v0.15.002: a shared entry (entry.shares) holds activities too; the stored entry is patched, never its parts
+  const store = () => (typeof module !== 'undefined' && module.exports ? require('../data/store.js') : root.TBData) || null;
+  const parted = (taps, now) => (store() && store().expandShares ? store().expandShares(taps, now) : store() && store().expand ? store().expand(taps, now) : taps);
+  /* → [{ id, patch }] for every stored tap that uses the activity s: onEntry(t) for the entry's own fields, onPart(p) for its shares */
+  function tapPatches(taps, s, onEntry, onPart) {
+    const out = [];
+    (taps || []).forEach(t => {
+      const own = tapIs(t, s), patch = own ? Object.assign({}, onEntry(t)) : {};
+      const sh = store() && store().sharesOf ? store().sharesOf(t) : null;
+      if (sh) {
+        let n = 0;
+        const next = sh.map((p, i) => {   // the first share is the entry itself: it follows the entry's own fields
+          if (!(i ? tapIs({ tile: p.tile, detail: p.detail, sub: p.sub }, s) : own)) return p;
+          const q = onPart(p); if (!Object.keys(q).length) return p; n++; return Object.assign({}, p, q);
+        });
+        if (n) patch.shares = next;
+      }
+      if (Object.keys(patch).length) out.push({ id: t.id, patch });
+    });
+    return out;
+  }
 
   function find(data, subId) { return (data.subs || []).find(s => s.id === subId && !s.deleted && !s.archived) || null; }
   function findAny(data, subId) { return (data.subs || []).find(s => s.id === subId && !s.deleted) || null; }
@@ -36,7 +59,7 @@
     (data.templates || []).forEach(t => (t.blocks || []).forEach(b => { if (partIs(b, s)) parts++; }));
     (data.chains || []).forEach(c => (c.steps || []).forEach(x => { if (partIs(x, s)) steps++; }));
     now = now || Date.now();
-    (data.taps || []).forEach(t => { if (!tapIs(t, s)) return; const m = Math.max(0, ((t.end || now) - t.start) / 60000); tap += m; if (from != null && t.start >= from) week += m; });
+    parted(data.taps || [], now).forEach(t => { if (!tapIs(t, s)) return; const m = Math.max(0, ((t.end || now) - t.start) / 60000); tap += m; if (from != null && t.start >= from) week += m; });
     return { entry: e || null, min: e ? (e.acts.find(a => a.sub === s.id).min || 0) : 0, parts, steps, tap: Math.round(tap), week: Math.round(week) };
   }
   function nameTaken(data, cat, name, exceptId) {
@@ -74,7 +97,7 @@
       const o = cp(e); (o.acts || []).concat(o.archived || []).forEach(a => { if (a.sub === s.id) a.d = n; }); add(r, 'entry', o);
     });
     eachHolder(data, s, b => Object.assign(b, { d: n, sub: b.sub || s.id }), r);
-    (data.taps || []).forEach(t => { if (tapIs(t, s) && !t.sub && t.detail === s.name) r.taps.push({ id: t.id, patch: { detail: n } }); });
+    r.taps.push(...tapPatches(data.taps, s, t => (t.sub ? {} : { detail: n }), () => ({ detail: n })));
     return r;
   }
   // F-062: tapped time stays attributed to the activity, which is archived (not deleted); its untapped plan / goal time goes to Unplanned
@@ -85,7 +108,7 @@
     else (r.del.subcategory = r.del.subcategory || []).push(s.id);
     leaveGoals(data, s, r);
     eachHolder(data, s, b => Object.assign(b, { sub: null, d: null }), r);   // "Other" = no activity
-    if (!tapped) (data.taps || []).forEach(t => { if (tapIs(t, s)) r.taps.push({ id: t.id, patch: { sub: null, detail: null } }); });   // (no live taps: only stale refs)
+    if (!tapped) r.taps.push(...tapPatches(data.taps, s, () => ({ sub: null, detail: null }), () => ({ sub: null, detail: null })));   // (no live taps: only stale refs)
     r.archived = tapped;
     return r;
   }
@@ -107,7 +130,7 @@
     add(r, 'subcategory', Object.assign(cp(s), { cat: to, order }));
     leaveGoals(data, s, r);
     eachHolder(data, s, b => { b.k = to; if (b.c) b.c = to; b.sub = s.id; b.d = s.name; return b; }, r);
-    (data.taps || []).forEach(t => { if (!tapIs(t, s)) return; const p = { cat: to, sub: s.id }; if (t.tile) p.tile = to; r.taps.push({ id: t.id, patch: p }); });
+    r.taps.push(...tapPatches(data.taps, s, t => { const p = { cat: to, sub: s.id }; if (t.tile) p.tile = to; return p; }, () => ({ tile: to, detail: s.name, sub: s.id })));
     return r;
   }
 
@@ -136,7 +159,7 @@
     return s;
   }
 
-  const api = { usage, listOf, find, add: add_, rename, remove, restore, archivedOf, move, nameTaken, typeOf, goalLine, TYPES };
+  const api = { usage, tapPatches, listOf, find, add: add_, rename, remove, restore, archivedOf, move, nameTaken, typeOf, goalLine, TYPES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TBCatsLogic = api;
 })(typeof self !== 'undefined' ? self : this);

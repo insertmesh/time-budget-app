@@ -15,6 +15,8 @@
   const OVER_MIN = 30, LATE_MIN = 10;       // overtime row from 30 min past plan; bedtime row from 10 min past bed
   const PLAN_GAP = 20;                      // = TBPlanEngine.MINGAP: shortest unplanned block
   const BONUS = { closed: 3, week: 5 };     // rewards v3 numbers (D14: fixed for now)
+  // v0.15.002: a shared entry (a chain's same-time group) stays ONE row; its title shows the minutes of each activity
+  const store = () => (typeof module !== 'undefined' && module.exports ? require('../data/store.js') : root.TBData) || null;
 
   // ---------- time ----------
   const pad = n => String(n).padStart(2, '0');
@@ -121,6 +123,8 @@
       const s = Math.max(e.start, from), en = Math.min(endOf(e, now), to), m = mins(s, en);
       const cat = catOf(e), sid = subIdOf(e, subs), sname = e.detail || null;
       const base = { from: s, to: en, min: m, cat, sub: sname, subId: sid, entry: e.id, auto: true };
+      const split = store() && store().splitOf ? store().splitOf(e, now) : null;
+      if (split) base.shared = true;
       if (cat === 'sleep') { rows.push(Object.assign(base, { key: 'e:' + e.id, type: 'tap', title: nameOf('sleep', null, names), sub2: 'sleep', val: 0, pts: 0, hidden: true })); return; }
       if (e.src === 'unplanned' && !e.cat) {        // 04k: time without a tap, never lowers the score. F-139: asked until answered.
         const un = Object.assign(base, { key: 'e:' + e.id, type: 'unplanned', title: 'Unplanned time · ' + fmtMin(m), sub2: e.approved ? 'confirmed by you' : 'time not lost, just not logged', val: 0, pts: 0, confirmed: !!e.approved, running: e.end == null });
@@ -150,7 +154,7 @@
       const g = e.tap || e.id, total = groupMin[g];
       const carried = o.since != null ? e.start < o.since : o.kind === 'morning' && e.start < from;   // running at the last check: earned its point there
       const autopilot = e.src === 'auto' && !!e.autoFrom && !e.edited;                // 04k: its times can be changed here
-      rows.push(Object.assign(base, { key: 'e:' + e.id, type: 'tap', title: nameOf(cat, sname, names), sub2: carried ? why + ', continued' : why, val, pts: carried ? 0 : val >= 2 ? 2 : 1, autopilot }));
+      rows.push(Object.assign(base, { key: 'e:' + e.id, type: 'tap', title: split ? split.map(x => (x.detail || names[x.tile] || x.tile) + ' ' + x.min).join(' · ') : nameOf(cat, sname, names), sub2: carried ? why + ', continued' : why, val, pts: carried ? 0 : val >= 2 ? 2 : 1, autopilot }));
 
       // past bedtime (this entry's part after bed)
       const lateM = mins(Math.max(s, bedMs), en);
@@ -232,6 +236,7 @@
     if (fx) {
       if (fx.reason) ch.reason = fx.reason;
       if (fx.cat && (fx.cat !== r.cat || r.type === 'unplanned')) ch.cat = fx.cat;   // an answered unplanned time is no longer unplanned
+      if (ch.cat && r.shared && ch.cat !== r.cat) ch.shares = null;                  // v0.15.002: another tile = the parts are dropped
       if (fx.subId !== undefined) ch.sub = fx.subId;
       else if (fx.cat) ch.sub = null;
     }

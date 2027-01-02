@@ -12,7 +12,7 @@ window.TBG = (() => {
   const SETS = {
     design: { name: 'Design', opts: { switch: [['a', 'A: Post office'], ['b', 'B: Pocket game']], tower: [['a', 'A: Blue china'], ['b', 'B: Pop party']],
       quarters: [['a', 'A: Clocks'], ['b', 'B: Moons']], notnow: [['a', 'A: Beetle garden'], ['b', 'B: Stained glass']], jam: [['a', 'A: Modular rack'], ['b', 'B: Monster band']], party: [['a', 'A: Shadow theatre'], ['b', 'B: Notebook doodle']], longer: [['a', 'A: Papyrus'], ['b', 'B: Bauhaus']], road: [['a', 'A: Travel poster'], ['b', 'B: X-ray']], paint: [['a', 'A: Museum'], ['b', 'B: Street wall']], copy: [['a', 'A: Cave'], ['b', 'B: Beach']] } },
-    lvl: { name: 'Start level (for testing)', opts: Object.fromEntries(['quarters', 'longer', 'tower', 'jam', 'party', 'road', 'copy'].map(k => [k, (k === 'quarters' || k === 'longer' ? [1, 2, 3] : [1, 2, 3, 4, 5, 6]).concat(k === 'party' || k === 'road' || k === 'copy' ? [8, 10] : []).map(n => [String(n), String(n)])])) }
+    lvl: { name: 'Start level (for testing)', opts: Object.fromEntries(['quarters', 'longer', 'tower', 'jam', 'party', 'road', 'copy'].map(k => [k, (k === 'quarters' || k === 'longer' ? [1, 2, 3] : [1, 2, 3, 4, 5, 6]).concat(k === 'party' || k === 'road' || k === 'copy' ? [8, 10] : [], k === 'party' ? [11] : []).map(n => [String(n), String(n)])])) }
   };
   function controls() {
     $('controls').innerHTML = Object.entries(SETS).filter(([, s]) => s.opts[S.game]).map(([k, s]) =>

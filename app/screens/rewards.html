@@ -62,7 +62,7 @@ const minHm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + Stri
 function loadState() {
   const now = Date.now();
   const today = todayKey();
-  const entries = TBData.entries();
+  const entries = TBData.parts(now);   // v0.15.002: a shared entry counts by its parts
   const allChecks = TBData.list('checkin');
   const checkins = RS.counted(allChecks);   // while testing: only those closed since the app started
   const events = RS.list('reward_event');

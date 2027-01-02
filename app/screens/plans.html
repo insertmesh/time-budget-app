@@ -307,8 +307,6 @@ body { padding: 0; }
 .blk.chainb .row { box-shadow: inset 3px 0 0 var(--accent); }
 .bexp { padding: 2px 10px 12px 34px; }
 .bexp .sec { margin-top: 10px; }
-.chainpick { display: block; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 6px 10px; margin-top: 6px; font-size: 13px; }
-.chainpick .csum { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .lenf { display: inline-flex; align-items: center; gap: 2px; }
 .lenf input { width: 26px; padding: 3px 2px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: inherit; font-size: 14px; }
 .lenf i { font-style: normal; font-size: 10px; color: var(--muted); margin-right: 1px; }
@@ -558,10 +556,21 @@ body { padding: 0; }
 .tl .cstep .cdur { grid-column: 3 / 6; display: flex; justify-content: flex-start; }
 .tl .pbtn { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; font-size: 11px; padding: 3px 4px; font-weight: 700; white-space: nowrap; }
 .tl .pbtn.on { background: var(--accent); color: var(--surface); border-color: var(--accent); } .tl .pbtn.first { border: 0; background: none; color: var(--muted); text-align: center; }
-.tl .ctot { margin: 0 0 4px 14px; padding: 2px 8px; font-size: 12px; border-left: 3px solid var(--accent); color: var(--muted); }
+.tl .cghead { display: grid; grid-template-columns: 76px 1fr; gap: 2px 4px; align-items: center; padding: 3px 2px; font-size: 12.5px; }
+.tl .cghead .cdur { grid-column: 2; }
+.tl .chip.addmid { grid-column: 1; grid-row: 2; width: 100%; height: 36px; padding: 0; margin: 0; font-size: 24px; line-height: 1; font-weight: 700; border-style: dashed; display: flex; align-items: center; justify-content: center; }
+.tl h3#chains { scroll-margin-top: 60px; }
+.stack { display: inline-flex; flex: none; }
+.stack .art + .art { margin-left: -22px; }
+.stack.xs .art + .art { margin-left: -12px; }
+.cstl { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 0; }
+.cstl .d { margin-left: auto; font-weight: 700; white-space: nowrap; }
+.chainlist { margin: 4px 0 6px; }
+.chdrop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.chdrop select, .tl .chdrop select { flex: 1 1 140px; min-width: 0; padding: 5px 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
 .tl .tnewrow { margin-top: 4px; } .tl .tnewrow .gin { flex: 1 1 140px; font-size: 14px; }
 </style>
-<script src="../data/holidays.js"></script><script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="categories.logic.js"></script><script src="../data/plan_engine.js"></script><script src="../data/time24.js"></script><script src="../data/sleep.js"></script><script src="yes_check.logic.js"></script><script src="abar.js"></script><script src="checkin.logic.js"></script><script src="../sounds.js"></script><script src="../data/reward_store.js"></script>
+<script src="../data/holidays.js"></script><script src="../data/store.js"></script><script src="../data/defaults.js"></script><script src="plans.logic.js"></script><script src="categories.logic.js"></script><script src="../data/plan_engine.js"></script><script src="../data/missed.js"></script><script src="../data/time24.js"></script><script src="../data/sleep.js"></script><script src="yes_check.logic.js"></script><script src="abar.js"></script><script src="checkin.logic.js"></script><script src="../sounds.js"></script><script src="../data/reward_store.js"></script>
 <script src="../sync/google.js"></script><script src="../calendar/calendar.logic.js"></script><script src="../calendar/calendar.js"></script>   <!-- 05b: calendar sync -->
 <style id="tb-nosel">/* F-089: no text on any screen is selectable (a tap on a word opened Android's search bar); boxes stay selectable */
 html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -968,7 +977,7 @@ const ent = id => EN.find(e => e.id === id) || null;
 const fmtS = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? h + 'h' + (r ? String(r).padStart(2, '0') : '') : r + 'm'; };   // week strip: 1h45
 const syncOn = () => !!(window.TBCal && TBCal.status().mode !== 'off');
 function bKey(b) {
-  return b.kind + ':' + (b.part != null ? 'p' + b.part : b.calId ? 'c' + b.calId : b.chain ? 'h' + b.chain + '@' + b.start : (b.eid || b.k) + '@' + b.start);
+  return b.kind + ':' + (b.chain ? 'h' + chainRef(b) + ':' + b.grp : b.part != null ? 'p' + b.part : b.calId ? 'c' + b.calId : (b.eid || b.k) + '@' + b.start);
 }
 // two-box length field [h] h [min] min, digits keypad (Build note 02q); the value is read when focus leaves the pair
 function lenField(m, attrs, label) {
@@ -1014,7 +1023,7 @@ function renderDay() {
   h += awakeLine(f, cur);
   dayFlexB = B.filter(b => b.cid && (b.kind === 'goal' || b.kind === 'block')); dayFlex = dayFlexB.map(b => b.cid).filter((c, i, a) => a.indexOf(c) === i);
   if (!B.some(b => b.kind === 'gap' && b.dur >= PE.MINGAP)) h += `<div class="dnote">This day is fully planned. To add something, shorten an entry (open it, − or the length box): the freed time becomes unplanned time you can tap to fill.</div>`;
-  B.forEach(b => { h += dayRow(b, f, rec); });
+  PL.chainDayRows(B).forEach(b => { h += dayRow(b, f, rec); });
   h += `<div class="edge"><span class="ico" aria-hidden="true">☾</span><span class="txt"><b>Planned bedtime</b><span class="small muted">${fixedNight(cur) ? 'Fixed: follows the wake-up' : `from ${esc(t.name)}${rec.bed != null ? ' · moved for this day' : ''}`}</span></span>
     <span class="stepper"><button type="button" data-dbed="-5" aria-label="5 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="5" enterkeyhint="done" data-dset="bed" data-t24 value="${fmtT(f.bed)}" aria-label="Bedtime, type it"><button type="button" data-dbed="5" aria-label="5 min later">+</button></span></div>`;
   const tb = (TPLS[tid] && TPLS[tid].blocks) || [], sk = (rec.skip || []).filter(i => tb[i]);
@@ -1034,7 +1043,17 @@ function allDayHtml(d) {
   return '<div class="addays">' + show.map(x => `<div class="adrow"><span class="adt">${esc(x.title)}</span></div>`).join('')
     + (show.length < all.length ? `<button type="button" class="admore" data-admore="${d}">+${all.length - show.length} more</button>` : '') + '</div>';
 }
-const rowName = b => esc(b.d || SUBNAME[b.sub] || TITLE[b.k] || b.k);   // 02r v2: the row shows the activity only ("Home", not "Commute · Home")
+const oneName = b => b.d || SUBNAME[b.sub] || TITLE[b.k] || b.k;
+const rowName = b => esc(b.members ? b.members.map(oneName).join(' ∥ ') : oneName(b));   // 02r v2: the row shows the activity only ("Home", not "Commute · Home")
+const stackArt = (ks, cls) => ks.length === 1 ? art(ks[0], cls) : `<span class="stack ${cls}">${ks.map(k => art(k, cls)).join('')}</span>`;
+const chainRef = b => (b.cpart != null ? 't' + b.cpart : 'p' + b.pick);
+// chain titles only: a dropdown (pick / swap / add to a day type) + the way to the chain editor
+function chainBox(attr, list, none, off, cur) {
+  const go = '<button type="button" class="btn small" data-gochains="1">Go to chains</button>';
+  if (!list.length) return `<div class="chdrop"><span class="small muted">${esc(none)}</span>${go}</div>`;
+  return `<div class="chdrop"><select ${attr} aria-label="Chains">${cur ? '' : '<option value="">Pick a chain…</option>'}${list.map(c => `<option value="${c.id}"${off && off(c) ? ' disabled' : ''}${cur && c.id === cur.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>${go}</div>`;
+}
+const noChain = b => 'No chain with ' + (SUBNAME[b.sub] || b.d || TITLE[b.k] || b.k);
 const lockedB = b => !!(b && (b.xl || (b.kind === 'goal' && ((ent(b.eid) || {}).acts || []).some(a => a.lock && a.sub === b.sub))));
 const dayB = d => (weekFor(d).blocks[d] || []).filter(b => b.dur > 0);
 const cidLen = (B, cid) => B.filter(x => x.cid === cid && x.kind !== 'gap').reduce((a, x) => a + x.dur, 0);
@@ -1049,7 +1068,7 @@ function dayRow(b, f, rec) {
   const calRec = cal ? calDates.find(c => c.id === b.calId) : null, isNew = !!(calRec && calRec.approved === false);
   const mk = goal && e && e.kind !== 'must' ? `<span class="mk" title="${e.kind === 'need' ? 'regular (Need)' : 'optional (Want)'}">${e.kind === 'need' ? '●' : '○'}</span>` : '';
   const calTag = !calRec ? '<span class="tag cal">calendar</span>' : calRec.source === 'google' ? '<span class="tag goog">Google</span>' : calRec.origin === 'goals' ? '<span class="tag app">from Goals</span>' : '<span class="tag app">my calendar</span>';
-  const tags = (isNew ? '<span class="tag new">new</span>' : '') + (cal ? calTag : '') + (chain ? `<span class="tag chain">⛓ ${esc(chainName(b.chain))}${b.par ? ' · ∥ same time' : ''}</span>` : '')
+  const tags = (isNew ? '<span class="tag new">new</span>' : '') + (cal ? calTag : '') + (chain ? `<span class="tag chain">⛓ ${esc(chainName(b.chain))}${(b.members || []).length > 1 ? ' · ∥ same time' : ''}</span>` : '')
     + (locked && rec.at && rec.at[b.part] != null ? `<span class="tag chg">moved ${dayW()}</span>` : '');
   // 02r v3: marker on the left (📌 fixed: the time cannot move · red lock: locked amount, can still be split or moved), ▲ ▼ on the right
   const fi = b.cid ? dayFlex.indexOf(b.cid) : -1, lk = fi >= 0 && lockedB(b);
@@ -1057,9 +1076,9 @@ function dayRow(b, f, rec) {
   const arr = fi >= 0 ? `<span class="arrows"><button type="button" data-dup="${b.cid}" aria-label="${rowName(b)}: earlier"${fi === 0 ? ' disabled' : ''}>▲</button><button type="button" data-ddn="${b.cid}" aria-label="${rowName(b)}: later"${fi === dayFlex.length - 1 ? ' disabled' : ''}>▼</button></span>` : '<span class="arrows ph" aria-hidden="true"><button type="button" tabindex="-1">▲</button><button type="button" tabindex="-1">▼</button></span>';
   const late = b.late === true ? ' · overtime / less sleep' : '';
   let h = `<div class="blk${cal ? ' calb' : ''}${chain ? ' chainb' : ''}${b.late === true ? ' late' : ''}${open ? ' sel' : ''}${goal && sugNew[cur] ? ' sug' : ''}"><div class="row">${lm}
-    <button class="main" type="button" data-bopen="${key}">${art(b.k, 'sm')}<span class="txt"><b>${rowName(b)}</b><span class="small muted">${fmtT(b.start)}–${fmtT(b.start + b.dur)}${mk}${late}</span>${tags}</span></button><span class="lock">${fmtD(b.dur)}</span>${arr}
+    <button class="main" type="button" data-bopen="${key}">${b.members ? stackArt(b.members.map(m => m.k), 'sm') : art(b.k, 'sm')}<span class="txt"><b>${rowName(b)}</b><span class="small muted">${fmtT(b.start)}–${fmtT(b.start + b.dur)}${mk}${late}</span>${tags}</span></button><span class="lock">${fmtD(b.dur)}</span>${arr}
     ${askK === key ? delQuestion(b, x) : ''}</div>`;
-  if (locked && b.late > 0) h += `<div class="warnline">${fmtD(b.late)} past its time range. Shown, not blocked.</div>`;
+  if ((locked || b.cpart != null) && b.late > 0) h += `<div class="warnline">${fmtD(b.late)} past its time range. Shown, not blocked.</div>`;
   if (open) h += blockDetail(b, rec, x, calRec);
   return h + '</div>';
 }
@@ -1174,11 +1193,7 @@ function delQuestion(b, x) {
 }
 function blockDetail(b, rec, x, calRec) {
   let h = '<div class="bexp">';
-  if (b.src === 'chain') {
-    const tl = PE.chainTimeline(CH.find(c => c.id === b.chain), 0);
-    return h + `<div class="small">Part of the chain <b>${esc(chainName(b.chain))}</b> (${fmtD(tl.window)}). On the tap screen it switches to the next step by itself after ${fmtD(b.dur)}.</div>
-      <div class="nextrow" style="justify-content:flex-start"><button type="button" class="btn" data-chainrm="${b.pick != null ? b.pick : ''}" data-chainid="${b.chain}">Remove this chain from ${dayW(true)}</button></div></div>`;
-  }
+  if (b.src === 'chain') return h + chainDetail(b, rec) + '</div>';
   if (b.src === 'cal' && calRec) {   // 02r D5 / D6
     h += calItem(calRec);
     if (calRec.approved === false) h += `<div class="sec">New calendar date: which category?</div><div class="chips">${ALL8.map(k => `<button type="button" class="chip${k === calRec.k ? ' on' : ''}" data-calid="${calRec.id}" data-calk="${k}">${esc(TITLE[k])}</button>`).join('')}</div>`;
@@ -1206,15 +1221,35 @@ function blockDetail(b, rec, x, calRec) {
       ${isU ? `<div class="nextrow" style="justify-content:flex-start"><button type="button" class="btn danger" data-askdel="${bKey(b)}">Delete for ${dayW(true)}</button></div>` : `<div class="small muted">Unlock it to delete it for ${dayW(true)}.</div>`}`;
   }
   if (b.kind === 'goal' || x >= 0) h += `<div class="nextrow" style="justify-content:flex-start"><button type="button" class="textlink" data-askdel="${bKey(b)}">delete for ${dayW(true)}</button></div>`;
-  // chains that start with this tile (rule 13): picked here, they start where this block starts
-  const chs = (PE.chainsByTile(CH)[b.k] || []);
-  h += `<div class="sec">Chains from ${esc(TITLE[b.k] || b.k)}</div>`;
-  if (chs.length) chs.forEach(c => {
-    const tl = PE.chainTimeline(c, b.start);
-    h += `<button type="button" class="chainpick" data-chainpick="${c.id}" data-s="${b.start}"><b>⛓ ${esc(c.name)}</b> <span class="muted">· ${fmtD(tl.window)} from ${fmtT(b.start)}</span><span class="csum">${tl.steps.map((s, i) => (i ? (s.par ? ' ∥ ' : ' › ') : '') + esc(s.d || TITLE[s.k] || s.k) + ' ' + fmtD(s.dur)).join('')}</span></button>`;
-  });
-  else h += `<div class="small muted">No chain starts with ${esc(TITLE[b.k] || b.k)} yet. Make one in Templates.</div>`;
+  // chains offered for this block (engine chainsFor): picking one replaces the block for this day
+  h += `<div class="sec">Chains</div>` + chainBox('data-dchsel="1"', PE.chainsFor(CH, b.k, b.sub, b.d), noChain(b));
   return h + '</div>';
+}
+const tplBlocks = () => (TPLS[typeOf(cur)] || {}).blocks || [];
+// what a chain row stands in for: the day type's part, the replaced goal activity or own entry; else the chain's first step(s)
+function chainSources(b, rec, c) {
+  const r = b.cpart != null ? { part: b.cpart } : (((rec.chains || [])[b.pick] || {}).rep || {});
+  if (r.part != null && tplBlocks()[r.part]) return [tplBlocks()[r.part]];
+  if (r.g && ent(r.g)) return [Object.assign({ k: ent(r.g).cat }, PE.mainSub(ent(r.g)))];
+  const x = r.x && (rec.extra || []).find((y, n) => 'x' + (y.id || '#' + n) === r.x);
+  return x ? [x] : PE.firstSteps(c).map(s => ({ k: s.k || s.c, sub: s.sub, d: s.d }));
+}
+function chainDetail(b, rec) {
+  const c = CH.find(x => x.id === b.chain); if (!c) return '';
+  const ref = chainRef(b), src = chainSources(b, rec, c), own = b.cpart != null && (tplBlocks()[b.cpart] || {}).chain;
+  const offered = new Set([].concat(...src.map(x => PE.chainsFor(CH, x.k, x.sub, x.d))).map(x => x.id));
+  const list = CH.slice().sort((x, y) => (x.order || 0) - (y.order || 0)).filter(x => x.id === c.id || x.id === own || offered.has(x.id));
+  const start = chainStart(b);
+  return `<div class="small">Part of the chain <b>${esc(c.name)}</b> (${fmtD(PE.chainTimeline(c, 0).window)}). On the tap screen it switches to the next step by itself after ${fmtD(b.dur)}.</div>
+    <div class="chainlist">${PL.chainGroups(c).map(g => `<div class="cstl">${stackArt(g.m.map(x => x.k), 'xs')}<span>${g.m.map(x => esc(chStepName(x))).join(' ∥ ')}</span><span class="d">${g.m.map(x => fmtD(x.dur)).join(' ∥ ')}</span></div>`).join('')}</div>
+    <div class="chips" style="margin-top:6px"><span class="small"><b>Start ${dayW()}</b></span><span class="stepper"><button type="button" data-cmv="${ref}:-15" aria-label="15 min earlier">−</button><input class="tin" type="text" inputmode="numeric" maxlength="5" enterkeyhint="done" data-cstart="${ref}" data-t24 value="${fmtT(start)}" aria-label="Start time, type it"><button type="button" data-cmv="${ref}:15" aria-label="15 min later">+</button></span></div>
+    <div class="sec">Chains</div>${chainBox(`data-dchsel="${ref}"`, list, '', null, c)}
+    <div class="nextrow" style="justify-content:flex-start;margin-top:10px"><button type="button" class="btn" data-chainrm="${ref}">Remove this chain from ${dayW(true)}</button></div>`;
+}
+// the whole chain's start on the day (its first segment)
+function chainStart(b) { const first = dayB(cur).find(x => x.src === 'chain' && chainRef(x) === chainRef(b)); return first ? first.start : b.start; }
+function setChainStart(ref, v) {
+  nd[cur] = Object.assign(PL.dayChainSet(editRec(cur), tplBlocks(), ref, { start: v }), { id: cur }); render();
 }
 // the shared add row (rule 11): what · tile · start · length · until → a calendar date (in-app calendar; "Sync" when calendar sync is on)
 // rule 11: ONE add row in Days, Calendar and "Something came up" (what · tile · start · length · until) + how often (04q3).
@@ -1351,13 +1386,13 @@ function daysClick(ev) {
     const nb = (weekFor(cur).blocks[cur] || []).find(y => y.src === 'lock' && y.part === i); if (nb) openK = bKey(nb); render(); return true;
   }
   if ((e = q('[data-pauto]'))) { const r = editRec(cur); r.at = Object.assign({}, r.at); delete r.at[e.dataset.pauto]; openK = null; render(); return true; }
-  if ((e = q('[data-chainpick]'))) {
-    const r = editRec(cur); r.chains = (r.chains || []).concat({ id: e.dataset.chainpick, start: +e.dataset.s }); openK = null; render();
-    toast(`Chain ${chainName(e.dataset.chainpick)} added to ${dayW(true)}.`); return true;
+  if ((e = q('[data-cmv]'))) {
+    const [ref, n] = e.dataset.cmv.split(':'), b = dayB(cur).find(x => x.src === 'chain' && chainRef(x) === ref);
+    if (b) setChainStart(ref, b.start + +n);
+    return true;
   }
-  if ((e = q('[data-chainrm]'))) {   // 04u: only this pick of the chain (the same chain may be picked twice on one day)
-    const r = editRec(cur), j = e.dataset.chainrm, id = e.dataset.chainid;
-    r.chains = (r.chains || []).filter((c, i) => (j !== '' ? i !== +j : c.id !== id)); openK = null; render(); return true;
+  if ((e = q('[data-chainrm]'))) {   // only this one (the same chain may be on a day twice); the replaced block comes back
+    nd[cur] = Object.assign(PL.dayChainRemove(editRec(cur), e.dataset.chainrm), { id: cur }); openK = null; render(); return true;
   }
   if ((e = q('[data-dwake]'))) {
     const prev = PL.addDays(cur, -1);
@@ -1433,13 +1468,20 @@ function gWeek(buffer) {
   const wr = gWeekRec(), b = buffer != null ? buffer : wr && wr.buffer != null ? wr.buffer : null;
   return PE.planWeek(engIn(cur, { buffer: b }));
 }
-const gTapped = (W, es) => PE.tappedByEntry(es || EN, gSubs(), TBData.entries(), W.days, TBDefaults.dayKey);
+// v0.15.001 F-164: the taps as Goals counts them: a forgotten running tap stops at its due time
+function gTaps() {
+  let chain = null;
+  try { chain = JSON.parse(localStorage.getItem(TBData.KEY)).flow.run.tap; } catch (e) { /* no chain running */ }
+  const t = Date.now();
+  return TBData.expand(TBMissed.capOverdue(TBData.entries(), t, chain), t);   // v0.15.002: the cap on the whole entry, then a shared one by its parts
+}
+const gTapped = (W, es) => PE.tappedByEntry(es || EN, gSubs(), gTaps(), W.days, TBDefaults.dayKey);
 // tapped minutes this week of one activity (also before it belongs to an entry: a new one from the tap screen)
 function gTapsOf(W, s) {
   const set = new Set(W.days); let m = 0;
-  TBData.entries().forEach(t => {
-    if (!t || t.start == null || t.deleted || (t.cat || t.tile) !== s.cat || !set.has(TBDefaults.dayKey(t.start))) return;
-    if (t.sub === s.id || (!t.sub && t.detail === s.name)) m += ((t.end != null ? t.end : Date.now()) - t.start) / 6e4;
+  gTaps().forEach(t => {
+    if (!t || t.start == null || t.deleted || (t.cat || t.tile) !== s.cat) return;
+    if (t.sub === s.id || (!t.sub && t.detail === s.name)) PE.tapDays(t, TBDefaults.dayKey).forEach(p => { if (set.has(p[0])) m += p[1]; });   // v0.15.001 F-163
   });
   return Math.round(m);
 }
@@ -1520,7 +1562,7 @@ const gPlanning = (W, wr) => !gAccepted(W, wr) && PL.planningWeek(W.days[0], TOD
 // run fn as if week `mon` were the shown one
 function gAt(mon, fn) { const keep = cur; cur = mon; try { return fn(); } finally { cur = keep; } }
 const gPrevMon = () => PE.addDays(gMon(), -7);
-const gBefore = () => PL.weekBefore({ mon: gMon(), today: TODAY, entries: EN, subcats: gSubs(), taps: TBData.entries(), dayKey: TBDefaults.dayKey, now: Date.now() });
+const gBefore = () => PL.weekBefore({ mon: gMon(), today: TODAY, entries: EN, subcats: gSubs(), taps: gTaps(), dayKey: TBDefaults.dayKey, now: Date.now() });
 function gPick(name) { if ((gWeekRec() || {}).pick !== name) gPutWeek({ pick: name }); }   // the button pressed last stays marked
 function gFill(name) {   // 'tapped' = Use tapped time · 'keep' = Keep · both for the whole week; Work with fixed hours stays
   const before = name === 'tapped' ? gBefore() : null;
@@ -1568,7 +1610,7 @@ function renderGoals() {
   const W = gWeek(), tapped = gTapped(W), now = gNow(W), V = gV();
   // F-115: in the Per day view the rows show today (another week: the day selected there)
   const day = W.days.includes(TODAY) ? TODAY : cur;
-  const dayTapped = gDay() ? PE.tappedByEntry(V, gSubs(), TBData.entries(), [day], TBDefaults.dayKey) : null;
+  const dayTapped = gDay() ? PE.tappedByEntry(V, gSubs(), gTaps(), [day], TBDefaults.dayKey) : null;
   // F-150: while the week is planned, each category also shows the week before
   const last = gPlanning(W, gWeekRec()) ? Object.assign(gAt(gPrevMon(), () => ({ W: gWeek(), V: gV() })), { tap: gBefore() }) : null;
   let h = `<div class="gl">` + gCameBox(W, tapped, now);
@@ -2025,7 +2067,7 @@ function gKeepFresh(id) {
 function gDropFresh(id) {
   const s = gSubs().find(x => x.id === id); if (!s) return;
   let n = 0;
-  TBData.entries().forEach(t => { if (t && !t.deleted && (t.cat || t.tile) === s.cat && (t.sub === s.id || (!t.sub && t.detail === s.name))) { try { TBData.updateEntry(t.id, { sub: null, detail: null }); n++; } catch (e) { /* tap gone */ } } });
+  TBCatsLogic.tapPatches(TBData.entries(), s, () => ({ sub: null, detail: null }), () => ({ sub: null, detail: null })).forEach(x => { try { TBData.updateEntry(x.id, x.patch); n++; } catch (e) { /* tap gone */ } });   // v0.15.002: also inside shared entries
   writing = true; try { TBData.remove('subcategory', s.id); } finally { writing = false; }
   loadStatic();
   gDone.push({ k: s.cat, text: `${s.name} · dropped${n ? ` · its taps count as ${TITLE[s.cat]} · Other` : ''}` });
@@ -2516,8 +2558,12 @@ document.addEventListener('pointercancel', cPaintEnd);
 let tDel = null;   // block index showing the delete question
 let tUnl = null;   // locked part index unlocked in this visit
 let tNew = null;   // 'b:<i>' or 'c:<chainId>|<step>' = new-activity field open
+let tAddOpen = false;   // "＋ Add chain" dropdown of the day type
+let tLp = null;   // the add button pressed last stays marked
 const NAME_MAX = 12;
-const isLk = x => !!(x && (x.lock || x.work));
+const partChain = x => (x && x.chain && CH.find(c => c.id === x.chain)) || null;   // unknown chain = the normal part
+const isLk = x => !!(x && (x.lock || x.work || partChain(x)));
+const lpOn = k => (tLp === k ? ' on' : '');
 function tTileSel(k, attrs) { return `<select ${attrs} aria-label="Category">${ALL8.map(x => `<option value="${x}"${x === k ? ' selected' : ''}>${esc(TITLE[x])}</option>`).join('')}</select>`; }
 function tSubSel(k, sub, attrs) {   // rule 16: the tile's one activity list (+ a new one, which then shows on every screen)
   const L = SUBS[k] || [];
@@ -2526,12 +2572,17 @@ function tSubSel(k, sub, attrs) {   // rule 16: the tile's one activity list (+ 
 function tNewRow(k) {
   return `<div class="afrow tnewrow"><input type="text" class="gin" id="tNewName" maxlength="40" placeholder="New activity in ${esc(TITLE[k] || k)}" aria-label="New activity"><button type="button" class="btn small primary" data-tnewok="1">Add</button><button type="button" class="textlink" style="font-size:13px" data-tnewx="1">cancel</button></div>`;
 }
-const tAskText = x => x.work ? 'No work on this day type?' : x.k === 'a06' ? 'Stay hungry?' : `No ${TITLE[x.k] || x.k} on this day type?`;
+const tAskText = x => partChain(x) ? `No ${esc(partChain(x).name)} chain on this day type?` : x.work ? 'No work on this day type?' : x.k === 'a06' ? 'Stay hungry?' : `No ${TITLE[x.k] || x.k} on this day type?`;
 const clockOrEmpty = v => (v == null ? '' : fmtT(v));
 function tPart(t, x, i) {
-  const unl = tUnl === i;
-  let h = `<div class="tpart lk${unl ? ' unl' : ''}">${art(x.work ? 'a09' : x.k, 'xs')}<div class="tpm">`;
-  if (x.work) h += `<div class="tpr"><b>Work</b><span class="small muted">at least ${fmtD(SET.workmin)} · between ${fmtT(SET.workfrom)} and ${fmtT(SET.workto)}</span></div><div class="small muted">Work hours are set in Settings → Plans. <button type="button" class="textlink" style="font-size:12px;padding:0" data-tgoset="1">Open Settings</button></div>`;
+  const unl = tUnl === i, c = partChain(x);
+  let h = `<div class="tpart lk${unl ? ' unl' : ''}">${art(c ? c.steps[0].k || c.steps[0].c : x.work ? 'a09' : x.k, 'xs')}<div class="tpm">`;
+  if (c) {
+    const L = x.lock || {}, len = PE.chainTimeline(c, 0).window, pr = PL.rangeProblem(L.from, L.to, len);
+    h += `<div class="tpr"><b>⛓ ${esc(c.name)}</b><span class="small muted">${fmtD(len)}</span></div><div class="chainlist">${PL.chainGroups(c).map(g => `<div class="cstl">${stackArt(g.m.map(r => r.k), 'xs')}<span>${g.m.map(r => esc(chStepName(r))).join(' ∥ ')}</span><span class="d">${fmtD(g.dur)}</span></div>`).join('')}</div>`;
+    h += `<div class="tpr small">between <input class="tin" type="text" inputmode="numeric" maxlength="5" enterkeyhint="done" data-t24 data-tfrom="${i}" value="${clockOrEmpty(L.from)}" placeholder="any" aria-label="Earliest start"> and <input class="tin" type="text" inputmode="numeric" maxlength="5" enterkeyhint="done" data-t24 data-tto="${i}" value="${clockOrEmpty(L.to)}" placeholder="any" aria-label="Latest end"></div>`;
+    if (pr) h += `<div class="warnline" style="padding:0">${pr}</div>`;
+  } else if (x.work) h += `<div class="tpr"><b>Work</b><span class="small muted">at least ${fmtD(SET.workmin)} · between ${fmtT(SET.workfrom)} and ${fmtT(SET.workto)}</span></div><div class="small muted">Work hours are set in Settings → Plans. <button type="button" class="textlink" style="font-size:12px;padding:0" data-tgoset="1">Open Settings</button></div>`;
   else {
     const L = x.lock || {}, pr = PL.rangeProblem(L.from, L.to, x.dur);
     h += `<div class="tpr">${tTileSel(x.k, `data-tk="${i}"`)}${tSubSel(x.k, x.sub, `data-tsub="${i}"`)}</div>`;
@@ -2539,7 +2590,7 @@ function tPart(t, x, i) {
     if (pr) h += `<div class="warnline" style="padding:0">${pr}</div>`;
   }
   if (tNew === 'b:' + i) h += tNewRow(x.k);
-  if (unl) h += `<div class="chips" style="margin-top:4px">${x.work ? '' : `<button type="button" class="chip" data-tnorm="${i}">Make it a normal block</button>`}<button type="button" class="chip redc" data-tdelq="${i}">Delete…</button><button type="button" class="chip" data-tunl="${i}">🔒 Lock again</button></div>`;
+  if (unl) h += `<div class="chips" style="margin-top:4px">${x.work || c ? '' : `<button type="button" class="chip" data-tnorm="${i}">Make it a normal block</button>`}<button type="button" class="chip redc" data-tdelq="${i}">Delete…</button><button type="button" class="chip" data-tunl="${i}">🔒 Lock again</button></div>`;
   if (tDel === i) h += `<div class="tdelq"><b class="red">${tAskText(x)}</b><button type="button" class="btn small redb" data-tdelok="${i}">Delete</button><button type="button" class="btn small green" data-tdelno="1">Keep</button></div>`;
   return h + `</div><button type="button" class="lkb${unl ? '' : ' on'}" data-tunl="${i}" title="${unl ? 'unlocked: lock it again' : 'locked: tap to unlock (needed to delete it)'}" aria-label="${unl ? 'lock again' : 'unlock'}">${LOCKI(!unl)}</button></div>`;
 }
@@ -2571,11 +2622,11 @@ function renderTpl() {
   const ids = tplIds(); if (!TPLS[selTpl]) selTpl = ids[0];
   const t = TPLS[selTpl];
   let h = `<div class="tl"><div class="small muted" style="margin:2px 0 8px">A day type holds the <b>locked parts</b> of a day (🔒 meals, work: at least this long, somewhere in their range) and, if you like, <b>normal blocks</b> it always starts with. The rest of the day comes from your goals.</div><div class="tgrid">`;
-  ids.forEach(id => { const x = TPLS[id], n = (x.blocks || []).filter(isLk).length, m = (x.blocks || []).length - n;
+  ids.forEach(id => { const x = TPLS[id], all = (x.blocks || []).filter(b => !b.chainOnly || partChain(b)), n = all.filter(isLk).length, m = all.length - n;
     h += `<button type="button" class="tcard${id === selTpl ? ' on' : ''}" data-tsel="${id}"><span class="sw" style="background:${x.color}"></span>${tcardMark(x)}<span class="tn">${esc(x.name)}</span><small>${n} 🔒${m ? ` · ${m} ⠿` : ''}</small></button>`; });
   h += `<button type="button" class="tcard tnewc" data-tnewtype="1"><span class="sw" style="background:var(--line)"></span><span class="plus">＋</span><span class="tn">New day type</span><small>name, emoji, colour</small></button></div>`;
   if (t) {
-    const bl = (t.blocks || []).map((x, i) => ({ x, i })), own = !TPL_ORDER.includes(selTpl);
+    const bl = (t.blocks || []).map((x, i) => ({ x, i })).filter(o => !o.x.chainOnly || partChain(o.x)), own = !TPL_ORDER.includes(selTpl);
     h += `<div class="tedit"><div class="tlab">Name <span class="cnt">${String(t.name || '').length} / ${NAME_MAX}</span></div><input type="text" class="gin" id="tplName" maxlength="${NAME_MAX}" value="${esc(t.name)}" aria-label="Day type name" style="width:100%">`;
     h += `<div class="tlab">Emoji on calendar days <span class="cnt">optional</span></div><input type="text" class="gin" id="tplEmoji" value="${esc(PL.cleanEmoji(t.emoji))}" aria-label="Day type emoji" placeholder="tap, then use your emoji keyboard" style="width:100%">`;
     h += `<div class="tlab">Short name on calendar days <span class="cnt">${PL.cleanShort(t.short).length} / ${PL.SHORT_MAX}</span></div><input type="text" class="gin" id="tplShort" maxlength="${PL.SHORT_MAX}" value="${esc(PL.cleanShort(t.short))}" aria-label="Day type short name" placeholder="optional, max ${PL.SHORT_MAX} characters" style="width:100%"><div class="small muted">If both are filled, the emoji is shown. If neither, only the colour.</div>`;
@@ -2587,7 +2638,8 @@ function renderTpl() {
     const lk = bl.filter(o => isLk(o.x));
     if (!lk.length) h += '<div class="small muted">None.</div>';
     lk.forEach(o => { h += tPart(t, o.x, o.i); });
-    h += `<div class="chips" style="margin:4px 0 2px"><button type="button" class="chip" style="border-style:dashed" data-tadd="lock">＋ Add locked part</button></div>`;
+    h += `<div class="chips" style="margin:4px 0 2px"><button type="button" class="chip" style="border-style:dashed" data-tadd="lock">＋ Add locked part</button><button type="button" class="chip${tAddOpen || tLp === 'chain' ? ' on' : ''}" style="border-style:dashed" data-taddchain="1" aria-expanded="${tAddOpen}">＋ Add chain</button></div>`;
+    if (tAddOpen) h += chainBox('data-tchsel="1"', CH.slice().sort((a, b) => (a.order || 0) - (b.order || 0)), 'No chains yet.', c => (t.blocks || []).some(b => b.chain === c.id));
     h += `<div class="tlab">⠿ Normal blocks</div><div class="small muted" style="margin-bottom:4px">Length only. They are placed first; the rest of the day is goal time, Buffer or Unplanned. E.g. a sick day starts with Self Care and Family.</div>`;
     const nb = bl.filter(o => !isLk(o.x));
     if (!nb.length) h += '<div class="small muted">None yet.</div>';
@@ -2598,30 +2650,32 @@ function renderTpl() {
   return h + renderChains() + '</div>';
 }
 // ---- timed chains (rule 13): grouped by home tile (= the first step's tile) ----
-const chStepName = r => SUBNAME[r.sub] || r.d || TITLE[r.k] || r.k;
+const chStepName = r => SUBNAME[r.sub] || r.d || TITLE[r.k || r.c] || r.k;
 function renderChains() {
-  let h = `<h3 class="chh" id="chains">Chains</h3><div class="small muted" style="margin-bottom:6px">Timed steps. In Days, open a block of the chain's first tile and pick the chain; the tap screen then switches to the next step by itself. <b>∥ same time</b>: the step's length is taken out of the step above, so the window stays (Cooking 30 min + Dishes 10 min "same time" → Cooking 20 + Dishes 10 = 30 min). Chains save right away.</div>`;
+  let h = `<h3 class="chh" id="chains">Chains</h3><div class="small muted" style="margin-bottom:6px">Timed steps. In Days, open a block of the chain's first activity and pick the chain; the tap screen then switches to the next step by itself. <b>∥ same time</b>: the lengths are added up and shared. Chains save right away.</div>`;
   const by = PE.chainsByTile(CH), homes = ALL8.filter(k => by[k]).concat(Object.keys(by).filter(k => !ALL8.includes(k)));
   if (!homes.length) h += '<div class="small muted">No chains yet.</div>';
   homes.forEach(k => { h += `<div class="chhome">${art(k, 'xs')}From ${esc(TITLE[k] || k)}</div>`; by[k].forEach(c => { h += chainCard(c); }); });
-  return h + `<div class="chips" style="margin-top:8px"><button type="button" class="btn small" data-chnew="1">＋ New chain</button></div>`;
+  return h + `<div class="chips" style="margin-top:8px"><button type="button" class="btn small${tLp === 'new' ? ' primary' : ''}" data-chnew="1">＋ New chain</button></div>`;
 }
 function chainCard(c) {
-  const R = PL.chainRows(c), rows = R.rows;
+  const R = PL.chainRows(c), rows = R.rows, n = rows.length;
   let h = `<div class="chaincard"><div class="chtop"><input type="text" class="gin" value="${esc(c.name)}" maxlength="30" data-chname="${c.id}" aria-label="Chain name"><span class="small muted" style="white-space:nowrap">${fmtD(R.window)}</span><button type="button" class="x" data-chdel="${c.id}" aria-label="delete this chain">×</button></div>`;
-  rows.forEach((r, si) => {
-    const key = c.id + '|' + si;
-    h += `<div class="cstep${r.par ? ' par' : ''}">${si ? `<button type="button" class="pbtn${r.par ? ' on' : ''}" data-chpar="${key}" title="then / at the same time">${r.par ? '∥ same time' : '› then'}</button>` : '<span class="pbtn first">start</span>'}${art(r.k, 'xs')}`
-      + tTileSel(r.k, `data-chk="${key}"`) + tSubSel(r.k, r.sub, `data-chsub="${key}"`)
-      + `<button type="button" class="x" data-chrm="${key}" aria-label="remove this step">×</button><span class="cdur">${lenField(r.dur, `data-chlen="${key}"`, 'Step length')}</span></div>`;
-    if (tNew === 'c:' + key) h += tNewRow(r.k);
-    if (r.par && !(rows[si + 1] && rows[si + 1].par)) {
-      let j = si; while (j > 0 && rows[j].par) j--;
-      const grp = [rows[j]].concat(rows[j].group.map(x => rows[x]));
-      h += `<div class="ctot">∥ together <b>${fmtD(rows[j].together || 0)}</b> = ${grp.map(x => esc(chStepName(x)) + ' ' + fmtD(x.dur)).join(' + ')}</div>`;
-    }
+  // ＋ under a step's button: a new step after it (the last step has none, "＋ step" does that)
+  const under = i => (i + 1 < n ? `<button type="button" class="chip addmid${lpOn('ins:' + c.id + '|' + (i + 1))}" data-chins="${c.id}|${i + 1}" aria-label="add a step here">＋</button>` : '');
+  const fields = (r, key) => art(r.k, 'xs') + tTileSel(r.k, `data-chk="${key}"`) + tSubSel(r.k, r.sub, `data-chsub="${key}"`)
+    + `<button type="button" class="x" data-chrm="${key}" aria-label="remove this step">×</button><span class="cdur">${lenField(r.dur, `data-chlen="${key}"`, 'Step length')}</span>`;
+  const newRow = (r, key) => (tNew === 'c:' + key ? tNewRow(r.k) : '');
+  PL.chainGroups(c).forEach(g => {
+    const first = g.at ? `<button type="button" class="pbtn" data-chpar="${c.id}|${g.at}" title="then / at the same time">› then</button>` : '<span class="pbtn first">start</span>';
+    if (g.m.length === 1) { const key = c.id + '|' + g.at; h += `<div class="cstep">${first}${fields(g.m[0], key)}${under(g.at)}</div>` + newRow(g.m[0], key); return; }
+    h += `<div class="cghead">${first}<b>${g.m.map(x => esc(chStepName(x))).join(' + ')}</b><span class="cdur">${lenField(g.dur, `data-chtot="${c.id}|${g.at}"`, 'Length together')}</span></div>`;
+    g.m.forEach((r, j) => {
+      const i = g.at + j, key = c.id + '|' + i;
+      h += `<div class="cstep par">${j ? `<button type="button" class="pbtn on" data-chpar="${key}" title="then / at the same time">∥ same time</button>` : '<span></span>'}${fields(r, key)}${under(i)}</div>` + newRow(r, key);
+    });
   });
-  return h + `<button type="button" class="chip" data-chstep="${c.id}" style="border-style:dashed;margin-top:4px">＋ step</button></div>`;
+  return h + `<button type="button" class="chip${lpOn('step:' + c.id)}" data-chstep="${c.id}" style="border-style:dashed;margin-top:4px">＋ step</button></div>`;
 }
 function chPut(rec, msg) {   // save one chain right away (rec.deleted: delete); msg = plain toast
   writing = true;
@@ -2631,13 +2685,24 @@ function chPut(rec, msg) {   // save one chain right away (rec.deleted: delete);
   if (msg) toast(msg);
 }
 // take a template block out; day records of this day type that point at part indexes (`at`, `skip`) follow (same change)
+function tDayRecords(tid, fn) {   // every day record of this day type; fn → changed record or null
+  savedDays.filter(r => !nd[r.id]).concat(Object.values(nd)).forEach(r => {
+    if (!r || PL.typeIdFor(r.id, r, TPLS, WD()) !== tid) return;
+    const y = fn(r); if (y) nd[r.id] = Object.assign(normDay(y), r._cal ? { _cal: true } : {});
+  });
+}
+// the chain leaves part i of a day type: the original part is back; a part that existed only for the chain goes
+function tDropChain(tid, i) {
+  const x = TPLS[tid].blocks[i];
+  if (x.chainOnly) { TPLS[tid].blocks.splice(i, 1); tDayRecords(tid, r => PL.dropPartIndex(r, i)); }
+  else { delete x.chain; tDayRecords(tid, r => PL.dayForgetChain(r, i)); }
+}
 function tDropBlock(i) {
   const t = TPLS[selTpl]; if (!t || !t.blocks[i]) return;
+  const c = partChain(t.blocks[i]);
+  if (c) { tDropChain(selTpl, i); tDel = tUnl = tNew = null; tLp = null; render(); toast(`${c.name} taken out of ${t.name}.`); return; }
   const x = t.blocks.splice(i, 1)[0];
-  savedDays.filter(r => !nd[r.id]).concat(Object.values(nd)).forEach(r => {
-    if (!r || PL.typeIdFor(r.id, r, TPLS, WD()) !== selTpl) return;
-    const y = PL.dropPartIndex(r, i); if (y) nd[r.id] = Object.assign(normDay(y), r._cal ? { _cal: true } : {});
-  });
+  tDayRecords(selTpl, r => PL.dropPartIndex(r, i));
   tDel = tUnl = tNew = null; render();
   toast(`${x.work ? 'Work' : (TITLE[x.k] || x.k) + (x.d ? ' · ' + x.d : '')} taken out of ${t.name}.`);
 }
@@ -2649,7 +2714,8 @@ function tSetSub(key, s) {   // key 'b:<i>' or 'c:<chainId>|<step>' · s = subca
 function tplClick(ev) {
   const q = s => ev.target.closest(s); let e;
   const t = TPLS[selTpl];
-  if ((e = q('[data-tsel]'))) { selTpl = e.dataset.tsel; tDel = tUnl = tNew = null; render(); return true; }
+  if ((e = q('[data-tsel]'))) { selTpl = e.dataset.tsel; tDel = tUnl = tNew = null; tAddOpen = false; tLp = null; render(); return true; }
+  if ((e = q('[data-taddchain]'))) { tAddOpen = !tAddOpen; tLp = null; render(); return true; }
   if ((e = q('[data-tnewtype]'))) {
     const id = 'type_' + TBData.uid(), n = tplIds().length;
     TPLS[id] = { id, kind: 'base', name: 'My day', color: PALETTE[n % PALETTE.length], wake: 480, bed: 1380,
@@ -2667,6 +2733,7 @@ function tplClick(ev) {
   if ((e = q('[data-tfmode]'))) { const m = e.dataset.tfmode, was = t.fill || {}; tFillSet(t, m, (was.off || []).slice()); return true; }
   if ((e = q('[data-tfopen]'))) { const k = e.dataset.tfopen; tfOpen[k] = !tfOpen[k]; render(); return true; }
   if ((e = q('[data-tadd]'))) {
+    tAddOpen = false; tLp = null;
     const lock = e.dataset.tadd === 'lock', k = lock ? 'a06' : 'a03', s = (SUBS[k] || [])[0];
     t.blocks = (t.blocks || []).concat(Object.assign({ k, d: s ? s.name : null, sub: s ? s.id : null, dur: lock ? 30 : 60, pin: null }, lock ? { lock: {} } : {}));
     tDel = tUnl = null; render(); return true;
@@ -2692,17 +2759,24 @@ function tplClick(ev) {
   // chains
   if ((e = q('[data-chnew]'))) {
     const k = ALL8.includes('a06') ? 'a06' : ALL8[0], s = (SUBS[k] || [])[0], order = CH.reduce((m, c) => Math.max(m, (c.order ?? -1) + 1), 0);
-    chPut({ id: 'chain_' + TBData.uid(), name: 'New chain', order, steps: [PL.chStep(k, s && s.id, s && s.name, 20)] }); toast('New chain saved. Name it and add steps.'); return true;
+    tLp = 'new';
+    chPut({ id: 'chain_' + TBData.uid(), name: 'New chain', order, steps: [PL.chStep(k, s && s.id, s && s.name, 15)] }); toast('New chain saved. Name it and add steps.'); return true;
   }
-  if ((e = q('[data-chdel]'))) { const c = CH.find(y => y.id === e.dataset.chdel); if (c) chPut({ id: c.id, deleted: true }, `Chain ${c.name} deleted.`); return true; }
-  if ((e = q('[data-chstep]'))) {
-    const c = CH.find(y => y.id === e.dataset.chstep); if (!c) return true;
-    const k = ALL8.includes('a05') ? 'a05' : ALL8[0], s = (SUBS[k] || [])[0], n = cp(c);
-    n.steps.push(PL.chStep(k, s && s.id, s && s.name, 10)); chPut(n); return true;
+  if ((e = q('[data-chdel]'))) {
+    const c = CH.find(y => y.id === e.dataset.chdel); if (!c) return true;
+    Object.keys(TPLS).forEach(tid => { for (let i = (TPLS[tid].blocks || []).length - 1; i >= 0; i--) if (TPLS[tid].blocks[i].chain === c.id) tDropChain(tid, i); });
+    chPut({ id: c.id, deleted: true }, `Chain ${c.name} deleted.`); return true;
+  }
+  if ((e = q('[data-chstep]')) || (e = q('[data-chins]'))) {   // a new 15 min step: at the end, or after the step above the ＋
+    const ins = e.dataset.chins, [id, at] = (ins || e.dataset.chstep).split('|'), c = CH.find(y => y.id === id); if (!c) return true;
+    const k = ALL8.includes('a05') ? 'a05' : ALL8[0], s = (SUBS[k] || [])[0];
+    tLp = ins ? 'ins:' + ins : 'step:' + id; tNew = null;
+    chPut(PL.chainInsertStep(c, ins ? +at : c.steps.length, PL.chStep(k, s && s.id, s && s.name, 15)).chain); return true;
   }
   if ((e = q('[data-chpar]')) || (e = q('[data-chrm]'))) {
     const [id, si] = (e.dataset.chpar || e.dataset.chrm).split('|'), c = CH.find(y => y.id === id); if (!c) return true;
     const r = e.dataset.chpar ? PL.chainTogglePar(c, +si) : PL.chainRemoveStep(c, +si);
+    tLp = null; tNew = null;
     if (r.msg) toast(r.msg);
     if (r.ok) chPut(r.chain, e.dataset.chrm ? 'Step removed.' : null);
     return true;
@@ -2721,6 +2795,10 @@ document.addEventListener('change', ev => {
   const el = ev.target, ds = el.dataset || {}, t = TPLS[selTpl];
   if (el.id === 'tplName') { render(); return; }
   if (!t) return;
+  if (ds.tchsel != null) {   // a chain into the day type
+    const c = CH.find(y => y.id === el.value); if (!c) return;
+    t.blocks = PL.chainAddPart(t.blocks, c).blocks; tAddOpen = false; tLp = 'chain'; tDel = tUnl = null; render(); return;
+  }
   if (ds.tfcat != null || ds.tfsub != null) {   // F-071: tick / untick a category or an activity in "Only chosen"
     const off = new Set((t.fill && t.fill.off) || []), key = ds.tfcat != null ? 'cat:' + ds.tfcat : 'sub:' + ds.tfsub;
     if (el.checked) off.delete(key); else off.add(key);
@@ -2782,11 +2860,12 @@ document.addEventListener('focusout', ev => {
     const x = (TPLS[selTpl] || { blocks: [] }).blocks[+w.dataset.tlen]; if (!x || x.dur === v) return;
     x.dur = v; render(); return;
   }
-  if (w.dataset.chlen != null) {
-    const [id, si] = w.dataset.chlen.split('|'), c = CH.find(y => y.id === id); if (!c) return;
-    if (PL.chainRows(c).rows[+si].dur === v) return;
-    const r = PL.chainSetLen(c, +si, v); if (r.msg) toast(r.msg);
-    if (r.ok) chPut(r.chain); else render();
+  const tot = w.dataset.chtot, key = tot || w.dataset.chlen;
+  if (key != null) {
+    const [id, si] = key.split('|'), c = CH.find(y => y.id === id); if (!c) return;
+    if ((tot ? PL.chainGroups(c).find(g => g.at === +si) : PL.chainRows(c).rows[+si]).dur === v) return;
+    const r = (tot ? PL.chainSetTotal : PL.chainSetLen)(c, +si, v);
+    tLp = null; if (r.ok) chPut(r.chain); else render();
   }
 });
 
@@ -2801,7 +2880,7 @@ const BAR_LBL = [   // data attribute → what the bar says
   ['gonly', 'Only this week'], ['dup', 'Block moved up'], ['ddn', 'Block moved down'], ['dsug', 'Suggest for this day'], ['skipok', 'Part left out'], ['unskip', 'Part put back'],
   ['gdel', 'Block taken out'], ['nbadd', 'Entry added'], ['afgoal', 'Goal time added'], ['rlen', 'Block length'], ['rlenf', 'Block length'], ['lssplit', 'Locked entry split'], ['evstart', 'Calendar item start'], ['evdur', 'Calendar item length'],
   ['gyeskeep', 'Said yes'], ['gcdur', 'Length'], ['gfxcal', 'Added to calendar'],
-  ['xsub', 'Activity'], ['pmv', 'Part start'], ['pauto', 'Part start'], ['chainpick', 'Chain placed'], ['chainrm', 'Chain removed'],
+  ['xsub', 'Activity'], ['pmv', 'Part start'], ['pauto', 'Part start'], ['dchsel', 'Chain placed'], ['cmv', 'Chain start'], ['cstart', 'Chain start'], ['chainrm', 'Chain removed'],
   ['dwake', 'Wake up'], ['dbed', 'Bedtime'], ['dnwake', 'Wake up'], ['dset', 'Time'], ['dtype', 'Day type'], ['caldel', 'Calendar item removed'], ['cdel', 'Calendar item removed'], ['afadd', 'Added to calendar'], ['calk', 'Calendar date approved'],
   ['gup', 'Category moved up'], ['gdn', 'Category moved down'], ['gsup', 'Activity moved up'], ['gsdn', 'Activity moved down'], ['gmoveto', 'Category moved'], ['gaddent', 'Category added'],
   ['ggoal', 'Goal per week'], ['ggoalf', 'Goal per week'], ['gbuf', 'Buffer'], ['gbuff', 'Buffer'], ['glock', 'Lock'], ['gsug', 'Suggest'],
@@ -2810,7 +2889,7 @@ const BAR_LBL = [   // data attribute → what the bar says
   ['ctype', 'Day changed'],
   ['tbdel', 'Part removed'], ['tdelok', 'Part removed'], ['tadd', 'Block added'], ['tnorm', 'Part'], ['tlock', 'Part'], ['tk', 'Part'], ['tsub', 'Part'], ['tnewok', 'Part'], ['tfrom', 'Part range'], ['tto', 'Part range'], ['tlen', 'Part length'],
   ['tnewtype', 'Day type added'], ['tdeltype', 'Day type deleted'], ['tcolor', 'Colour'], ['tclock', 'Wake up / bedtime'],
-  ['chnew', 'Chain added'], ['chdel', 'Chain removed'], ['chstep', 'Step added'], ['chrm', 'Step removed'], ['chpar', 'Step timing'], ['chname', 'Chain name'], ['chk', 'Step'], ['chsub', 'Step'], ['chlen', 'Step length']
+  ['tchsel', 'Chain added'], ['chins', 'Step added'], ['chtot', 'Step length'], ['chnew', 'Chain added'], ['chdel', 'Chain removed'], ['chstep', 'Step added'], ['chrm', 'Step removed'], ['chpar', 'Step timing'], ['chname', 'Chain name'], ['chk', 'Step'], ['chsub', 'Step'], ['chlen', 'Step length']
 ];
 const PAGE_W = { day: 'Days', goals: 'Goals', month: 'Calendar', templates: 'Templates' };
 const BARS = {};
@@ -2857,7 +2936,7 @@ function viewPic(page) {
   if (page === 'day') {
     const W = weekFor(cur), p = W.fr[cur];
     return PL.dayPicture({ date: dateLbl(cur), type: typeName(typeOf(cur)), wake: fmtT(p.wake), bed: fmtT(p.bed),
-      blocks: dayB(cur).filter(b => b.kind !== 'gap').map(b => ({ name: b.d || SUBNAME[b.sub] || TITLE[b.k] || b.k, start: fmtT(b.start), len: fmtD(b.dur) })) });
+      blocks: PL.chainDayRows(dayB(cur)).filter(b => b.kind !== 'gap').map(b => ({ name: b.members ? b.members.map(oneName).join(' ∥ ') : oneName(b), start: fmtT(b.start), len: fmtD(b.dur) })) });
   }
   return null;
 }
@@ -3020,7 +3099,8 @@ function leaveTo(key, hash) { TBDefaults.go(key, hash); }
 document.addEventListener('click', ev => {
   const q = s => ev.target.closest(s); let e;
   if ((e = q('[data-tab]'))) { $('toast').hidden = true; if (e.dataset.tab !== tab) flow = null; tab = e.dataset.tab;
-  openK = insK = askK = null; addF = null; gAddSec = null; lsp = null; if (tab !== 'goals') Object.keys(gYes).forEach(gYesBack); if (tab === 'month') { cPaintStop(); selDay = TODAY; cPanel = null; } tDel = tUnl = tNew = null; render(); return; }   // 04m (row 9): Month opens on today · 04u: an open yes check is put back when Goals is left
+  openK = insK = askK = null; addF = null; gAddSec = null; lsp = null; if (tab !== 'goals') Object.keys(gYes).forEach(gYesBack); if (tab === 'month') { cPaintStop(); selDay = TODAY; cPanel = null; } tDel = tUnl = tNew = null; tAddOpen = false; tLp = null; render(); return; }   // 04m (row 9): Month opens on today · 04u: an open yes check is put back when Goals is left
+  if ((e = q('[data-gochains]'))) { tab = 'templates'; openK = insK = askK = null; addF = null; lsp = null; tAddOpen = false; render(); $('chains').scrollIntoView(); return; }
   if ((e = q('[data-shift]'))) { cur = PL.addDays(cur, +e.dataset.shift); render(); return; }
   if ((e = q('[data-day]'))) { cur = e.dataset.day; render(); return; }
   if ((e = q('[data-openday]')) || (e = q('[data-planday]'))) { cur = e.dataset.openday || e.dataset.planday; tab = 'day'; render(); return; }
@@ -3039,6 +3119,24 @@ document.addEventListener('change', ev => {
   const ds = ev.target.closest('[data-dset]');   // 04q2: Days times
   if (ds) { setTypedDay(ds.dataset.dset, ds.value, ds); return; }
   const t = ev.target, dd = t.dataset || {};   // 04u: new entry (category → activity) · a calendar item's start
+  if (dd.cstart != null && tab === 'day') {
+    const f = frameOf(cur), v = PL.parseClock(t.value);
+    if (v == null) { toast('Could not read that. Type e.g. 07:30.'); render(); return; }
+    setChainStart(dd.cstart, v < f.wake ? v + 1440 : v); return;
+  }
+  if (dd.dchsel != null && tab === 'day') {   // pick (the block is replaced) or swap the chain
+    if (!t.value) return;
+    if (dd.dchsel === '1') {
+      const b = dayB(cur).find(x => x.kind !== 'gap' && bKey(x) === openK); if (!b) return;
+      const x = PL.dayChainPick(editRec(cur), tplBlocks(), b, t.value);
+      nd[cur] = Object.assign(x.rec, { id: cur }); openK = 'frame:h' + x.ref + ':0';
+      toast(`Chain ${chainName(t.value)} added to ${dayW(true)}.`);
+    } else {
+      nd[cur] = Object.assign(PL.dayChainSet(editRec(cur), tplBlocks(), dd.dchsel, { id: t.value }), { id: cur });
+      openK = 'frame:h' + dd.dchsel + ':0';
+    }
+    render(); return;
+  }
   if (dd.nbk != null && nb) { nb.k = t.value; nb.sub = ''; render(); return; }
   if (dd.nbsub != null && nb) {
     if (t.value === '+') {   // D3: "＋ Add activity…" → Goals → Something came up, then back here with category + activity filled in
@@ -3063,6 +3161,10 @@ function applyHash() {   // from the Daily check, #today / #tomorrow / #day=YYYY
   else if (['day', 'days', 'week'].includes(h)) tab = 'day';
   else if (['month', 'calendar'].includes(h)) tab = 'month';
   else if (['goals', 'templates'].includes(h)) tab = h;
+  else if (/^chains(=|$)/.test(h)) {   // v0.15.002: the tap screen's "Go to chains"
+    tab = 'templates'; openK = insK = askK = null; addF = null; lsp = null; tAddOpen = false;
+    setTimeout(() => { const el = $('chains'); if (el) el.scrollIntoView(); }, 60);
+  }
   else if (h === 'goals=next') gNextWeek();   // F-150
   else if (/^goals=a\d\d(:.+)?$/.test(h)) {   // F-079: #goals=<cat>:<activity> also scrolls to that activity and highlights it
     tab = 'goals'; const cat = h.slice(6, 9), sub = h.length > 10 ? h.slice(10) : null;

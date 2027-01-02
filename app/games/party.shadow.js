@@ -6,19 +6,22 @@ TBG.ART.party_a = (g, W) => {
   let hole = '#ffe3a0';
   const pin = (x, y) => dot(x, y, 1.6, hole);
   function limb(x, y, a, l1, b, l2, t) { const mx = x + Math.sin(a) * l1, my = y + Math.cos(a) * l1, ex = mx + Math.sin(b) * l2, ey = my + Math.cos(b) * l2; line(INK, t, () => { g.moveTo(x, y); g.lineTo(mx, my); }); line(INK, t * .75, () => { g.moveTo(mx, my); g.lineTo(ex, ey); }); pin(mx, my); return [ex, ey]; }
-  // a jointed puppet, feet at (x, y); i = which friend, r = run phase or null (cheering)
-  function puppet(x, y, i, r, T, H) {
+  // a jointed puppet, feet at (x, y); i = which friend, r = run phase or null (standing: cheering, or sad)
+  function puppet(x, y, i, r, T, H, sad) {
     const s = r === null ? 0 : Math.sin(r), hx = x, hy = y - 27, sy = y - 50;
     line('#1c0806aa', 2, () => { g.moveTo(hx, hy); g.lineTo(hx - 12, H); });
-    [[s, 1], [-s, -1]].forEach(([q]) => { const f = limb(hx, hy, r === null ? q * .3 + .12 * (q || 1) : q * .85, 14, r === null ? 0 : q * .85 - Math.max(0, -q) * 1.1 - .25, 14, 6); path(INK, () => { g.ellipse(f[0] + 3, f[1], 5.5, 2.4, 0, 0, 7); }); });
+    [[s, 1], [-s, -1]].forEach(([q, d]) => { const f = limb(hx, hy, sad ? d * .1 : r === null ? q * .3 + .12 * (q || 1) : q * .85, 14, r === null ? 0 : q * .85 - Math.max(0, -q) * 1.1 - .25, 14, 6); path(INK, () => { g.ellipse(f[0] + 3, f[1], 5.5, 2.4, 0, 0, 7); }); });
     // body: a different robe for everyone
     path(INK, () => { g.moveTo(x - 6, sy - 3); g.quadraticCurveTo(x + 9, sy - 4, x + 7, sy + 6); if (i % 3 === 0) { g.lineTo(x + 13, y - 20); g.lineTo(x - 15 - s * 3, y - 17); } else if (i % 3 === 1) { g.quadraticCurveTo(x + 17, y - 34, x + 9, y - 22); g.lineTo(x - 10, y - 22); g.quadraticCurveTo(x - 14, y - 34, x - 9, sy + 6); } else { g.lineTo(x + 8, y - 24); g.lineTo(x - 4, y - 24); g.lineTo(x - 22 - s * 4, y - 12); } g.closePath(); });
     for (let j = 0; j < 4; j++) dot(x - 5 + j * 4, y - 27 + (i % 2) * 2, 1.2, hole); path(hole, () => { g.moveTo(x, sy + 2); g.lineTo(x + 3, sy + 7); g.lineTo(x, sy + 12); g.lineTo(x - 3, sy + 7); });
-    // head in profile
+    // head in profile; a sad one hangs forward
+    g.save(); if (sad) { g.translate(x, sy - 3); g.rotate(.65); g.translate(-x, 3 - sy); }
     path(INK, () => { g.moveTo(x - 5, sy - 2); g.lineTo(x - 6, sy - 10); g.quadraticCurveTo(x - 12, sy - 25, x + 2, sy - 26); g.quadraticCurveTo(x + 9, sy - 25, x + 9, sy - 18); g.lineTo(x + 18 - (i % 2) * 4, sy - 13 + (i % 2)); g.lineTo(x + 10, sy - 10); g.quadraticCurveTo(x + 11, sy - 5, x + 3, sy - 4); });
     path(hole, () => { g.ellipse(x + 4, sy - 17, 3, 1.5, .2, 0, 7); });
     [() => path(INK, () => { g.moveTo(x - 9, sy - 21); g.lineTo(x + 9, sy - 23); g.lineTo(x - 4 - s * 2, sy - 45); }), () => { dot(x - 8, sy - 27, 6, INK); dot(x - 8, sy - 27, 1.6, hole); }, () => { rr(x - 7, sy - 41, 14, 17, 1, INK); rr(x - 13, sy - 27, 27, 4, 2, INK); rr(x - 5, sy - 31, 10, 2, 0, hole); }, () => { for (let j = 0; j < 5; j++) line(INK, 2.5, () => { g.moveTo(x - 6 + j * 3, sy - 23); g.lineTo(x - 14 + j * 6, sy - 38 + Math.abs(j - 2) * 3); }); }, () => path(INK, () => { g.moveTo(x - 8, sy - 20); g.quadraticCurveTo(x - 24 - s * 4, sy - 14, x - 19 - s * 5, sy + 6); g.quadraticCurveTo(x - 12, sy - 4, x - 4, sy - 8); })][i % 5]();
-    if (r === null) { limb(x, sy + 1, 2.6 + Math.sin(T * 9 + i) * .3, 11, 2.9 + Math.sin(T * 9 + i) * .5, 12, 4.5); limb(x, sy + 1, -2.6 - Math.sin(T * 9 + i) * .3, 11, -2.9, 12, 4.5); }
+    g.restore();
+    if (sad) { limb(x - 2, sy + 2, -.22, 11, -.08, 12, 4.5); limb(x + 2, sy + 2, .25, 11, .1, 12, 4.5); }
+    else if (r === null) { limb(x, sy + 1, 2.6 + Math.sin(T * 9 + i) * .3, 11, 2.9 + Math.sin(T * 9 + i) * .5, 12, 4.5); limb(x, sy + 1, -2.6 - Math.sin(T * 9 + i) * .3, 11, -2.9, 12, 4.5); }
     else { limb(x - 1, sy + 1, -s * .9 - .5, 11, -s * .9 + .5, 11, 4.5); if (i === 0) { limb(x, sy + 1, 1.1, 10, 1.7, 10, 4.5); rr(x + 17, sy - 12, 20, 18, 1, INK); rr(x + 20, sy - 9, 5.5, 12, 0, GEL[0]); rr(x + 28.5, sy - 9, 5.5, 12, 0, GEL[1]); path(INK, () => { g.ellipse(x + 23, sy - 15, 5, 3, .5, 0, 7); g.ellipse(x + 31, sy - 15, 5, 3, -.5, 0, 7); }); } else limb(x, sy + 1, s * .9 + .4, 11, s * .9 + 1.4, 11, 4.5); }
   }
   const OB = {
@@ -39,7 +42,7 @@ TBG.ART.party_a = (g, W) => {
     g.globalAlpha = .62; const b = x * .5; for (let i = Math.floor(b / 128) - 1; i < b / 128 + 4; i++) { const q = i * 128 - b + R(i) * 40, h = 96 + R(i + 9) * 50; line(INK, 7, () => { g.moveTo(q, base); g.quadraticCurveTo(q + 8, base - h * .5, q, base - h); }); for (let j = 0; j < 11; j++) { const t = j / 10 * Math.PI, l = 34 + R(i * 11 + j) * 16; line(INK, 2.5, () => { g.moveTo(q, base - h); g.quadraticCurveTo(q - Math.cos(t) * l * .5, base - h - Math.sin(t) * l * .8, q - Math.cos(t) * l, base - h - Math.sin(t) * l + 7); }); path(INK, () => { g.ellipse(q - Math.cos(t) * l, base - h - Math.sin(t) * l + 11, 4, 7, 0, 0, 7); }); } }
     g.globalAlpha = 1;
     v.doors.forEach(d => { const q = d.sx; path(INK, () => { g.moveTo(q - 14, base - 150); g.quadraticCurveTo(q + 40, base - 168, q + 70, base - 226); g.quadraticCurveTo(q + 100, base - 168, q + 154, base - 150); g.closePath(); g.rect(q, base - 152, 140, 152); }); rr(q + 8, base - 106, 124, 106, [30, 30, 0, 0], '#ffe08a'); [0, 1, 2, 3, 4].forEach(i => { line(INK, 1.5, () => { g.moveTo(q + 20 + i * 25, base - 112); g.lineTo(q + 20 + i * 25, base - 96 + i % 2 * 8); }); dot(q + 20 + i * 25, base - 90 + i % 2 * 8, 7, INK); dot(q + 20 + i * 25, base - 90 + i % 2 * 8, 5, GEL[(i + d.L) % 5]); }); dot(q + 70, base - 180, 9, GEL[0]);
-      d.guests.forEach((i, n) => puppet(q + 30 + n * 40, base, i, null, T, base)); if (v.party) puppet(q + 34, base, d.L, null, T, base); if (v.party) { puppet(q + 88, base, d.L + 1, null, T, base); puppet(q + 120, base, d.L + 2, null, T, base); } });
+      d.guests.forEach((i, n) => puppet(q + 30 + n * 40, base, i, null, T, base)); });
     // upper paths: carved boards on sticks, paper lamps below
     v.plats.forEach(p => { const y = base - p.y, a = p.sx, e = a + p.w; for (let q = a + 26; q < e - 10; q += 92) line('#1c0806aa', 3, () => { g.moveTo(q, y + 8); g.lineTo(q, H); });
       path(INK, () => { g.moveTo(a - 13, y - 7); g.quadraticCurveTo(a - 5, y, a + 4, y); g.lineTo(e - 4, y); g.quadraticCurveTo(e + 5, y, e + 13, y - 7); g.quadraticCurveTo(e + 8, y + 11, e - 6, y + 11); g.lineTo(a + 6, y + 11); g.quadraticCurveTo(a - 8, y + 11, a - 13, y - 7); });
@@ -47,12 +50,14 @@ TBG.ART.party_a = (g, W) => {
     v.pals.forEach(q => { const u = Math.abs(Math.sin(T * 5 + q.i)) * 5; g.fillStyle = '#fff4c855'; g.beginPath(); g.arc(q.sx, base - q.y - 42, 46, 0, 7); g.fill(); puppet(q.sx, base - q.y - u, q.i, null, T, H); });
     g.save(); g.translate(0, base); v.obs.forEach(o => { g.save(); g.translate(0, -o.y); if (o.hit && o.n !== 'over') { g.translate(o.sx, 0); g.rotate(.16); g.translate(-o.sx, 0); } (o.n === 'low' ? OB.low[o.v] : OB[o.n])(o.sx, T, o.v, -base); g.restore(); }); g.restore();
     v.bal.forEach(q => { const y = base - q.y; line(INK, 1.5, () => { g.moveTo(q.sx, y + 14); g.lineTo(q.sx - 3, H); }); dot(q.sx, y, 15, INK); dot(q.sx, y, 12, GEL[q.c]); dot(q.sx - 4, y - 4, 3, '#fff8'); });
-    v.crew.forEach(p => { if (!p.lead || !v.blink) puppet(p.x + (v.stumble && p.lead ? Math.sin(T * 40) * 3 : 0), base - p.y, p.i, p.run, T, H); });
+    v.crew.forEach(p => { if (!p.lead || !v.blink) puppet(p.x + (v.stumble && p.lead ? Math.sin(T * 40) * 3 : 0), base - p.y, p.i, p.run, T, H, v.sad); });
     v.bits.forEach(q => q.text ? (g.font = '20px Rye, serif', g.fillStyle = INK, g.fillText(q.text, q.x - 16, base - q.y)) : (g.save(), g.translate(q.x, base - q.y), g.rotate(q.r), rr(-5, -3, 10, 6, 0, GEL[q.c]), g.restore()));
     // stage: carved edge, boards, curtain
     path(INK, () => { g.moveTo(0, base); g.lineTo(W, base); g.lineTo(W, H); g.lineTo(0, H); }); for (let i = Math.floor(x / 26), n = i + 16; i < n; i++) path(hole, () => { const q = i * 26 - x; g.moveTo(q, base + 14); g.lineTo(q + 5, base + 9); g.lineTo(q + 10, base + 14); g.lineTo(q + 5, base + 19); });
     const F = g.createLinearGradient(0, base + 30, 0, H); F.addColorStop(0, '#7a3d1c'); F.addColorStop(1, '#3a1609'); g.fillStyle = F; g.fillRect(0, base + 30, W, H); for (let i = 0; i < 7; i++) rr(i * 60, base + 30, 1.5, 90, 0, '#0006'); for (let i = 0; i < 9; i++) dot(20 + i * 40, base + 33, 5, i / 8 <= (v.prog === null ? -1 : v.prog) ? '#ffe9a0' : '#5a2610');
     [0, 1].forEach(s => { g.save(); if (s) { g.translate(W, 0); g.scale(-1, 1); } for (let i = 0; i < 3; i++) path(['#8f1420', '#6d0d18', '#a81c28'][i], () => { g.moveTo(i * 9, 0); g.lineTo(i * 9 + 11, 0); g.quadraticCurveTo(i * 7 + 13, H * .5, i * 4 + 6 + Math.sin(T + i) * 1.5, base + 30); g.lineTo(i * 4, base + 30); }); g.restore(); });
     for (let i = 0; i < 6; i++) path(i % 2 ? '#8f1420' : '#a81c28', () => { g.moveTo(i * 60, 0); g.lineTo(i * 60 + 60, 0); g.quadraticCurveTo(i * 60 + 30, 34, i * 60, 0); }); 
+    // no lives left: one word above the group, below the top bar; a light edge keeps it readable on dark paper
+    if (v.sad) { const y = Math.max(140, base - Math.max(...v.crew.map(p => p.y)) - 100), q = v.crew.reduce((s, p) => s + p.x, 0) / v.crew.length; g.save(); g.font = '30px Rye, serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = hole; g.strokeText('Aww....', q, y); g.fillStyle = INK; g.fillText('Aww....', q, y); g.restore(); }
   };
 };

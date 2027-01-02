@@ -164,7 +164,7 @@ function pic() {
   const recs = {}, taps = {};
   REC_T.forEach(t => TBData.list(t).forEach(r => TBBar.recFields(recs, t, r)));
   let es = []; try { es = TBData.entries(); } catch (e) { es = []; }
-  es.forEach(t => { taps[t.id] = { cat: t.cat ?? null, tile: t.tile ?? null, sub: t.sub ?? null, detail: t.detail ?? null }; });
+  es.forEach(t => { taps[t.id] = { cat: t.cat ?? null, tile: t.tile ?? null, sub: t.sub ?? null, detail: t.detail ?? null }; if (t.shares) taps[t.id].shares = t.shares; });
   return TBBar.flat({ rec: recs, tap: taps });
 }
 function undoDiff(d) {
